@@ -1,5 +1,5 @@
 const mongoose = require('mongoose');
-const { SUBMISSION_STATUS, REVIEW_STATUS } = require('../utils/constants');
+const { SUBMISSION_STATUS, REVIEW_STATUS } = require('../shared/utils/constants');
 
 const evaluationSchema = new mongoose.Schema(
   {

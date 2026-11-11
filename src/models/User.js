@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
-const { ROLES } = require('../utils/constants');
+const { ROLES } = require('../shared/utils/constants');
 
 const userSchema = new mongoose.Schema(
   {

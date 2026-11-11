@@ -1,5 +1,5 @@
 const mongoose = require('mongoose');
-const { QUESTION_STATUS, DIFFICULTY } = require('../utils/constants');
+const { QUESTION_STATUS, DIFFICULTY } = require('../shared/utils/constants');
 
 const exampleSchema = new mongoose.Schema(
   {
