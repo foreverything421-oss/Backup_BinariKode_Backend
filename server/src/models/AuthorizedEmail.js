@@ -1,5 +1,5 @@
 const mongoose = require('mongoose');
-const { ROLES } = require('../utils/constants');
+const { ROLES } = require('../shared/utils/constants');
 
 const authorizedEmailSchema = new mongoose.Schema(
   {
