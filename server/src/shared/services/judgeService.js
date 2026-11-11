@@ -95,10 +95,10 @@ const executeLocally = async (sourceCode, language, stdin = '', timeLimitMs = 50
       const filePath = path.join(tmpDir, `${className}.java`);
       fs.writeFileSync(filePath, sourceCode);
 
-      // Compile
+      // Compile (using --release 21 if available to match Java 21 runtime)
       try {
         await new Promise((resolve, reject) => {
-          exec(`javac ${className}.java`, { cwd: tmpDir, timeout: 8000, env: process.env }, (err, stdout, stderr) => {
+          exec(`javac --release 21 ${className}.java 2>/dev/null || javac ${className}.java`, { cwd: tmpDir, timeout: 8000, env: process.env }, (err, stdout, stderr) => {
             if (err) return reject({ compile: true, stderr: stderr || err.message });
             resolve();
           });
