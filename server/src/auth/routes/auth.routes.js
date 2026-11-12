@@ -8,18 +8,18 @@ const {
   me,
   verifyEmail,
   resendVerification,
-} = require('../controllers/authController');
+} = require('../controllers/auth.controller');
 
-const authenticate = require('../middleware/authenticate');
-const validate = require('../middleware/validate');
-const { loginLimiter, registerLimiter } = require('../middleware/rateLimiter');
+const authenticate = require('../../shared/middleware/authenticate');
+const validate = require('../../shared/middleware/validate');
+const { loginLimiter, registerLimiter } = require('../../shared/middleware/rateLimiter');
 
 const {
   registerValidators,
   loginValidators,
   verifyEmailValidators,
   resendVerificationValidators,
-} = require('../validators/authValidators');
+} = require('../validators/auth.validator');
 
 // POST /api/v1/auth/register
 router.post('/register', registerLimiter, registerValidators, validate, register);
@@ -30,7 +30,7 @@ router.post('/login', loginLimiter, loginValidators, validate, login);
 // POST /api/v1/auth/logout
 router.post('/logout', logout);
 
-// GET /api/v1/auth/me   (protected)
+// GET /api/v1/auth/me (protected)
 router.get('/me', authenticate, me);
 
 // POST /api/v1/auth/verify-email
@@ -40,3 +40,4 @@ router.post('/verify-email', verifyEmailValidators, validate, verifyEmail);
 router.post('/resend-verification', resendVerificationValidators, validate, resendVerification);
 
 module.exports = router;
+
