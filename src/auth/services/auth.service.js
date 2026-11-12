@@ -1,22 +1,13 @@
-const crypto = require('crypto');
-const jwt = require('jsonwebtoken');
 const User = require('../../models/User');
 const AuthorizedEmail = require('../../models/AuthorizedEmail');
 const { sendVerificationEmail } = require('../../shared/services/emailService');
 const ApiError = require('../../shared/utils/ApiError');
+const { generateRandomToken, signAuthToken } = require('../utils/token.util');
 
 const SKIP_EMAIL = process.env.DEV_SKIP_EMAIL_VERIFY === 'true';
 
-const generateToken = () => {
-  const rawToken = crypto.randomBytes(32).toString('hex');
-  const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
-  return { rawToken, tokenHash };
-};
-
-const signJWT = (userId) =>
-  jwt.sign({ userId }, process.env.JWT_SECRET, {
-    expiresIn: process.env.JWT_EXPIRES_IN || '7d',
-  });
+const generateToken = generateRandomToken;
+const signJWT = signAuthToken;
 
 const registerUser = async ({ email, password, fullName }) => {
   const normalizedEmail = email.toLowerCase().trim();
