@@ -1,0 +1,18 @@
+const userManagementService = require('../services/userManagement.service');
+const ApiResponse = require('../../../../shared/utils/ApiResponse');
+const asyncHandler = require('../../../../shared/utils/asyncHandler');
+
+/**
+ * GET /api/v1/admin/users
+ */
+const getUsers = asyncHandler(async (req, res) => {
+  const result = await userManagementService.listUsers(req.query);
+  return res.status(200).json(
+    new ApiResponse(200, result, 'Users retrieved successfully.')
+  );
+});
+
+module.exports = {
+  getUsers,
+};
+

@@ -1,5 +1,5 @@
 const { body, param } = require('express-validator');
-const { ROLES } = require('../utils/constants');
+const { ROLES } = require('../../../../shared/utils/constants');
 
 const addEmailValidators = [
   body('email')
