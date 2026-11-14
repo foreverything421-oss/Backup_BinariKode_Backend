@@ -1,0 +1,112 @@
+const Submission = require('../../../../models/Submission');
+const Question = require('../../../../models/Question');
+const User = require('../../../../models/User');
+const ApiError = require('../../../../shared/utils/ApiError');
+
+const listQuestionSubmissions = async (questionId, user, queryParams) => {
+  const page = parseInt(queryParams.page, 10) || 1;
+  const limit = Math.min(parseInt(queryParams.limit, 10) || 20, 100);
+  const skip = (page - 1) * limit;
+
+  const { status, reviewStatus, search } = queryParams;
+
+  const question = await Question.findById(questionId);
+  if (!question) {
+    throw new ApiError(404, 'Question not found.');
+  }
+
+  if (
+    question.createdBy.toString() !== user._id.toString() &&
+    user.role !== 'admin'
+  ) {
+    throw new ApiError(403, 'You do not have permission to view submissions for this question.');
+  }
+
+  const query = { questionId };
+  if (status) query.status = status;
+  if (reviewStatus) query['teacherReview.status'] = reviewStatus;
+
+  let studentIds = null;
+  if (search) {
+    const searchRegex = new RegExp(search.trim(), 'i');
+    const matchedStudents = await User.find({
+      role: 'student',
+      $or: [
+        { fullName: searchRegex },
+        { email: searchRegex },
+        { rollNumber: searchRegex },
+      ],
+    }).select('_id');
+    studentIds = matchedStudents.map((s) => s._id);
+    query.studentId = { $in: studentIds };
+  }
+
+  const [submissions, total] = await Promise.all([
+    Submission.find(query)
+      .populate('studentId', 'fullName email rollNumber')
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit),
+    Submission.countDocuments(query),
+  ]);
+
+  return {
+    submissions,
+    pagination: {
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit) || 1,
+    },
+  };
+};
+
+const getSubmissionDetailsForReview = async (id, user) => {
+  const submission = await Submission.findById(id)
+    .populate('questionId', 'title slug difficulty createdBy starterCode testCases')
+    .populate('studentId', 'fullName email rollNumber');
+
+  if (!submission) {
+    throw new ApiError(404, 'Submission not found.');
+  }
+
+  if (
+    submission.questionId.createdBy.toString() !== user._id.toString() &&
+    user.role !== 'admin'
+  ) {
+    throw new ApiError(403, 'You do not have permission to review this submission.');
+  }
+
+  return submission;
+};
+
+const submitReview = async (id, user, { feedback, status = 'reviewed' }) => {
+  const submission = await Submission.findById(id).populate('questionId', 'createdBy');
+  if (!submission) {
+    throw new ApiError(404, 'Submission not found.');
+  }
+
+  if (
+    submission.questionId.createdBy.toString() !== user._id.toString() &&
+    user.role !== 'admin'
+  ) {
+    throw new ApiError(403, 'You do not have permission to review this submission.');
+  }
+
+  submission.teacherReview = {
+    status,
+    feedback: feedback ? feedback.trim() : '',
+    reviewedBy: user._id,
+    reviewedAt: new Date(),
+  };
+
+  await submission.save();
+  return submission;
+};
+
+module.exports = {
+  listQuestionSubmissions,
+  getSubmissionDetailsForReview,
+  submitReview,
+};
+

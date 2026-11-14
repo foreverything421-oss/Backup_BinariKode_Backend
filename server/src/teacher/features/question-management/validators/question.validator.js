@@ -1,5 +1,5 @@
 const { body, param } = require('express-validator');
-const { DIFFICULTY, QUESTION_STATUS } = require('../utils/constants');
+const { DIFFICULTY, QUESTION_STATUS } = require('../../../../shared/utils/constants');
 
 const createQuestionValidators = [
   body('title')
