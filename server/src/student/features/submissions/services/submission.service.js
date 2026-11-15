@@ -1,0 +1,199 @@
+const Question = require('../../../../models/Question');
+const Submission = require('../../../../models/Submission');
+const ApiError = require('../../../../shared/utils/ApiError');
+const { QUESTION_STATUS, SUBMISSION_STATUS } = require('../../../../shared/utils/constants');
+const { runCode } = require('../../../../shared/services/judgeService');
+
+const submitAndEvaluateCode = async (questionId, user, { sourceCode, language = 'java' }) => {
+  if (!sourceCode || !sourceCode.trim()) {
+    throw new ApiError(400, 'Source code is required.');
+  }
+
+  const question = await Question.findById(questionId);
+  if (!question) {
+    throw new ApiError(404, 'Question not found.');
+  }
+
+  if (question.status !== QUESTION_STATUS.PUBLISHED && user.role === 'student') {
+    throw new ApiError(403, 'This question is not currently open for submissions.');
+  }
+
+  // 1. Immediately create submission record in DB as QUEUED
+  const submission = await Submission.create({
+    questionId: question._id,
+    studentId: user._id,
+    sourceCode,
+    language: language.toLowerCase(),
+    status: SUBMISSION_STATUS.QUEUED,
+    evaluation: {
+      passedTests: 0,
+      totalTests: question.testCases.length,
+    },
+  });
+
+  // 2. Begin evaluation
+  submission.status = SUBMISSION_STATUS.RUNNING;
+  await submission.save();
+
+  const testCases = question.testCases || [];
+  const timeLimitMs = question.timeLimitMs || 5000;
+  const memoryLimitKb = question.memoryLimitKb || 262144;
+
+  let passedTests = 0;
+  let overallStatus = SUBMISSION_STATUS.ACCEPTED;
+  let maxTimeMs = 0;
+  let compileErrorOutput = null;
+  const testResults = [];
+
+  for (let i = 0; i < testCases.length; i++) {
+    const tc = testCases[i];
+    const execRes = await runCode(sourceCode, language, tc.input, timeLimitMs, memoryLimitKb);
+
+    if (execRes.executionTimeMs && execRes.executionTimeMs > maxTimeMs) {
+      maxTimeMs = execRes.executionTimeMs;
+    }
+
+    if (execRes.status === SUBMISSION_STATUS.COMPILE_ERROR) {
+      overallStatus = SUBMISSION_STATUS.COMPILE_ERROR;
+      compileErrorOutput = execRes.compile_output;
+      testResults.push({
+        testCaseIndex: i + 1,
+        passed: false,
+        isHidden: tc.isHidden,
+        error: 'Compilation Error',
+      });
+      break;
+    }
+
+    if (execRes.status === SUBMISSION_STATUS.TIME_LIMIT_EXCEEDED) {
+      overallStatus = SUBMISSION_STATUS.TIME_LIMIT_EXCEEDED;
+      testResults.push({
+        testCaseIndex: i + 1,
+        passed: false,
+        isHidden: tc.isHidden,
+        error: 'Time Limit Exceeded',
+      });
+      break;
+    }
+
+    if (execRes.status === SUBMISSION_STATUS.RUNTIME_ERROR) {
+      overallStatus = SUBMISSION_STATUS.RUNTIME_ERROR;
+      testResults.push({
+        testCaseIndex: i + 1,
+        passed: false,
+        isHidden: tc.isHidden,
+        error: execRes.stderr || 'Runtime Error',
+      });
+      break;
+    }
+
+    const actualNormalized = (execRes.stdout || '').replace(/\r\n/g, '\n').trim();
+    const expectedNormalized = (tc.expectedOutput || '').replace(/\r\n/g, '\n').trim();
+    const isMatch = actualNormalized === expectedNormalized;
+
+    if (isMatch) {
+      passedTests++;
+      testResults.push({
+        testCaseIndex: i + 1,
+        passed: true,
+        isHidden: tc.isHidden,
+      });
+    } else {
+      overallStatus = SUBMISSION_STATUS.WRONG_ANSWER;
+      testResults.push({
+        testCaseIndex: i + 1,
+        passed: false,
+        isHidden: tc.isHidden,
+        input: tc.isHidden ? undefined : tc.input,
+        expectedOutput: tc.isHidden ? undefined : tc.expectedOutput,
+        actualOutput: tc.isHidden ? undefined : execRes.stdout,
+      });
+    }
+  }
+
+  submission.status = overallStatus;
+  submission.evaluation = {
+    passedTests,
+    totalTests: testCases.length,
+    executionTimeMs: maxTimeMs,
+    errorMessage: compileErrorOutput,
+    publicOutput: testResults.length > 0 && !testResults[0].isHidden ? testResults[0].actualOutput : null,
+  };
+  submission.evaluatedAt = new Date();
+  await submission.save();
+
+  return {
+    submissionId: submission._id,
+    status: submission.status,
+    passedTests,
+    totalTests: testCases.length,
+    executionTimeMs: maxTimeMs,
+    testResults,
+    errorMessage: compileErrorOutput,
+    createdAt: submission.createdAt,
+  };
+};
+
+const listUserSubmissions = async (userId, queryParams) => {
+  const page = parseInt(queryParams.page, 10) || 1;
+  const limit = Math.min(parseInt(queryParams.limit, 10) || 20, 100);
+  const skip = (page - 1) * limit;
+
+  const [submissions, total] = await Promise.all([
+    Submission.find({ studentId: userId })
+      .populate('questionId', 'title slug difficulty')
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit),
+    Submission.countDocuments({ studentId: userId }),
+  ]);
+
+  return {
+    submissions,
+    pagination: {
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit) || 1,
+    },
+  };
+};
+
+const listQuestionSubmissionsForUser = async (questionId, userId) => {
+  const submissions = await Submission.find({
+    questionId,
+    studentId: userId,
+  })
+    .sort({ createdAt: -1 })
+    .limit(20);
+
+  return { submissions };
+};
+
+const getSubmissionDetail = async (submissionId, user) => {
+  const submission = await Submission.findById(submissionId).populate(
+    'questionId',
+    'title slug difficulty'
+  );
+
+  if (!submission) {
+    throw new ApiError(404, 'Submission not found.');
+  }
+
+  if (
+    user.role === 'student' &&
+    submission.studentId.toString() !== user._id.toString()
+  ) {
+    throw new ApiError(403, 'You do not have permission to view this submission.');
+  }
+
+  return submission;
+};
+
+module.exports = {
+  submitAndEvaluateCode,
+  listUserSubmissions,
+  listQuestionSubmissionsForUser,
+  getSubmissionDetail,
+};
+

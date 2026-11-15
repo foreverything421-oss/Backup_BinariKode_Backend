@@ -1,0 +1,61 @@
+const submissionService = require('../services/submission.service');
+const ApiResponse = require('../../../../shared/utils/ApiResponse');
+const asyncHandler = require('../../../../shared/utils/asyncHandler');
+
+/**
+ * POST /api/v1/questions/:id/submissions
+ */
+const submitCode = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  const sourceCode = req.body.sourceCode || req.body.code;
+  const { language = 'java' } = req.body;
+
+  const result = await submissionService.submitAndEvaluateCode(id, req.user, {
+    sourceCode,
+    language,
+  });
+
+  return res.status(200).json(
+    new ApiResponse(
+      200,
+      result,
+      `Evaluation complete: ${result.passedTests}/${result.totalTests} tests passed.`
+    )
+  );
+});
+
+/**
+ * GET /api/v1/submissions/mine
+ */
+const getMySubmissions = asyncHandler(async (req, res) => {
+  const result = await submissionService.listUserSubmissions(req.user._id, req.query);
+  return res.status(200).json(
+    new ApiResponse(200, result, 'Submissions history retrieved.')
+  );
+});
+
+/**
+ * GET /api/v1/questions/:id/submissions/mine
+ */
+const getMySubmissionsForQuestion = asyncHandler(async (req, res) => {
+  const result = await submissionService.listQuestionSubmissionsForUser(req.params.id, req.user._id);
+  return res
+    .status(200)
+    .json(new ApiResponse(200, result, 'Question submissions retrieved.'));
+});
+
+/**
+ * GET /api/v1/submissions/:id
+ */
+const getSubmissionById = asyncHandler(async (req, res) => {
+  const submission = await submissionService.getSubmissionDetail(req.params.id, req.user);
+  return res.status(200).json(new ApiResponse(200, submission, 'Submission details retrieved.'));
+});
+
+module.exports = {
+  submitCode,
+  getMySubmissions,
+  getMySubmissionsForQuestion,
+  getSubmissionById,
+};
+
