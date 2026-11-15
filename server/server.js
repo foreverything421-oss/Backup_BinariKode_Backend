@@ -1,6 +1,6 @@
 require('dotenv').config();
-const validateEnv = require('./src/config/env');
-const connectDB = require('./src/config/db');
+const validateEnv = require('./src/shared/config/env');
+const connectDB = require('./src/shared/config/db');
 const app = require('./src/app');
 
 // Validate environment variables before anything else

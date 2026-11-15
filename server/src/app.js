@@ -5,15 +5,15 @@ const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
 const cookieParser = require('cookie-parser');
-const { apiLimiter } = require('./middleware/rateLimiter');
-const errorHandler = require('./middleware/errorHandler');
-const ApiError = require('./utils/ApiError');
+const { apiLimiter } = require('./shared/middleware/rateLimiter');
+const errorHandler = require('./shared/middleware/errorHandler');
+const ApiError = require('./shared/utils/ApiError');
 
-// Route imports (will be added as phases progress)
-const authRoutes = require('./routes/authRoutes');
-const adminRoutes = require('./routes/adminRoutes');
-const teacherRoutes = require('./routes/teacherRoutes');
-const studentRoutes = require('./routes/studentRoutes');
+// Route imports
+const authRoutes = require('./auth/routes/auth.routes');
+const adminRoutes = require('./admin/routes/admin.routes');
+const teacherRoutes = require('./teacher/routes/teacher.routes');
+const studentRoutes = require('./student/routes/student.routes');
 
 const app = express();
 
@@ -61,6 +61,10 @@ app.get('/health', (req, res) => {
 });
 
 // ─── API Routes ────────────────────────────────────────────────────────────
+app.get('/', (req, res) => {
+  res.send("Working");
+})
+
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/admin', adminRoutes);
 app.use('/api/v1/teacher', teacherRoutes);
