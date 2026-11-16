@@ -6,7 +6,7 @@ require('dotenv').config();
 const http = require('http');
 const mongoose = require('mongoose');
 const app = require('./src/app');
-const connectDB = require('./src/config/db');
+const connectDB = require('./src/shared/config/db');
 const User = require('./src/models/User');
 const AuthorizedEmail = require('./src/models/AuthorizedEmail');
 const Question = require('./src/models/Question');
