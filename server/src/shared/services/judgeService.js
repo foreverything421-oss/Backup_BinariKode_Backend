@@ -240,21 +240,33 @@ const runProcessWithStdin = (command, args, cwd, stdin, timeoutMs) => {
   });
 };
 
+const clampTimeLimit = (ms, min = 500, max = 15000) => {
+  const val = Number(ms) || 5000;
+  return Math.min(Math.max(val, min), max);
+};
+
 /**
  * Primary code execution function with Judge0 detection & local sandbox fallback
  */
 const runCode = async (sourceCode, language = 'java', stdin = '', timeLimitMs = 5000, memoryLimitKb = 262144) => {
   const isJudge0Available = await checkJudge0Health();
+  const safeTimeLimit = clampTimeLimit(timeLimitMs);
 
   if (isJudge0Available) {
-    return executeViaJudge0(sourceCode, language, stdin, timeLimitMs, memoryLimitKb);
+    return executeViaJudge0(sourceCode, language, stdin, safeTimeLimit, memoryLimitKb);
   }
 
   // Graceful fallback: sandbox local execution
-  return executeLocally(sourceCode, language, stdin, timeLimitMs);
+  return executeLocally(sourceCode, language, stdin, safeTimeLimit);
+};
+
+const getExecutionEngine = async () => {
+  const isJudge0Available = await checkJudge0Health();
+  return isJudge0Available ? 'judge0' : 'local-sandbox';
 };
 
 module.exports = {
   runCode,
   checkJudge0Health,
+  getExecutionEngine,
 };
