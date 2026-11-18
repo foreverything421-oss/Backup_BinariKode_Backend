@@ -52,10 +52,16 @@ app.use('/api', apiLimiter);
 
 // ─── Health Check ──────────────────────────────────────────────────────────
 app.get('/health', (req, res) => {
+  const mem = process.memoryUsage();
   res.json({
     success: true,
     message: 'Server is running',
     timestamp: new Date().toISOString(),
+    uptime: Math.floor(process.uptime()),
+    memoryUsage: {
+      rssMb: Math.round(mem.rss / (1024 * 1024)),
+      heapUsedMb: Math.round(mem.heapUsed / (1024 * 1024)),
+    },
     env: process.env.NODE_ENV,
   });
 });
