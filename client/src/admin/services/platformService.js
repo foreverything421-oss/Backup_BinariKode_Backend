@@ -1,0 +1,80 @@
+import api from '@/shared/services/api';
+
+export const platformService = {
+  getOverview: async () => {
+    const res = await api.get('/platform/analytics/overview');
+    return res.data;
+  },
+
+  getOrganizations: async (params = {}) => {
+    const res = await api.get('/platform/colleges', { params });
+    return res.data;
+  },
+
+  getOrganization: async (id) => {
+    const res = await api.get(`/platform/colleges/${id}`);
+    return res.data;
+  },
+
+  createOrganization: async (data) => {
+    const res = await api.post('/platform/colleges', data);
+    return res.data;
+  },
+
+  updateOrganization: async (id, data) => {
+    const res = await api.patch(`/platform/colleges/${id}`, data);
+    return res.data;
+  },
+
+  updateOrganizationPlan: async (id, plan) => {
+    const res = await api.patch(`/platform/colleges/${id}/plan`, plan);
+    return res.data;
+  },
+
+  getOrganizationSeats: async (id) => {
+    const res = await api.get(`/platform/colleges/${id}/seats`);
+    return res.data;
+  },
+
+  suspendOrganization: async (id, { suspend = true, reason = '' } = {}) => {
+    const res = await api.patch(`/platform/colleges/${id}/suspend`, { suspend, reason });
+    return res.data;
+  },
+
+  getOrganizationUsers: async (id, params = {}) => {
+    const res = await api.get(`/platform/colleges/${id}/users`, { params });
+    return res.data;
+  },
+
+  impersonateOrganization: async (id, { reason }) => {
+    const res = await api.post(`/platform/colleges/${id}/impersonate`, { reason });
+    return res.data;
+  },
+
+  exportOrganizationData: async (id) => {
+    const res = await api.get(`/platform/colleges/${id}/export`);
+    return res.data;
+  },
+
+  deleteOrganization: async (id) => {
+    const res = await api.delete(`/platform/colleges/${id}`);
+    return res.data;
+  },
+
+  restoreOrganization: async (id) => {
+    const res = await api.post(`/platform/colleges/${id}/restore`);
+    return res.data;
+  },
+
+  purgeOrganization: async (id) => {
+    const res = await api.delete(`/platform/colleges/${id}/purge`);
+    return res.data;
+  },
+
+  getRecycleBin: async (params = {}) => {
+    const res = await api.get('/platform/colleges/recycle-bin', { params });
+    return res.data;
+  },
+};
+
+export default platformService;
