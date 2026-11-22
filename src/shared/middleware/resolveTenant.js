@@ -20,6 +20,22 @@ const RESERVED_SUBDOMAINS = new Set([
   '127',
 ]);
 
+// Cloud hosting provider domains that host backend APIs and should never be treated as tenant subdomains
+const CLOUD_HOST_PATTERNS = [
+  'railway.app',
+  'up.railway.app',
+  'onrender.com',
+  'herokuapp.com',
+  'vercel.app',
+  'fly.dev',
+  'netlify.app',
+  'azurewebsites.net',
+  'elasticbeanstalk.com',
+  'ngrok.io',
+  'ngrok-free.app',
+  'trycloudflare.com',
+];
+
 /**
  * Extracts the tenant slug or identifier from the request:
  * 1. Host subdomain (e.g. abc-engg.platform.com -> abc-engg)
@@ -76,8 +92,10 @@ function extractTenantIdentifier(req) {
   const host = req.hostname || req.headers.host || '';
   const cleanHost = host.split(':')[0].toLowerCase();
 
-  // If host is an IP or localhost, do not treat it as a subdomain unless test custom domain
-  if (!cleanHost.includes('localhost') && !/^\d+\.\d+\.\d+\.\d+$/.test(cleanHost)) {
+  const isCloudHost = CLOUD_HOST_PATTERNS.some((pattern) => cleanHost.endsWith(pattern));
+
+  // If host is an IP, localhost, or known cloud hosting domain, do not treat as college subdomain
+  if (!cleanHost.includes('localhost') && !/^\d+\.\d+\.\d+\.\d+$/.test(cleanHost) && !isCloudHost) {
     const parts = cleanHost.split('.');
     if (parts.length >= 3) {
       const subdomain = parts[0];
@@ -87,12 +105,8 @@ function extractTenantIdentifier(req) {
     }
   }
 
-  // 5. In development or test, fall back to default college
-  if (process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test') {
-    return 'default';
-  }
-
-  return null;
+  // 5. Fallback to default college when no tenant is explicitly identified
+  return 'default';
 }
 
 /**
@@ -101,10 +115,46 @@ function extractTenantIdentifier(req) {
  * to an isolated AsyncLocalStorage tenant context.
  */
 const resolveTenant = asyncHandler(async (req, res, next) => {
+  const isAuthRoute =
+    req.baseUrl === '/api/v1/auth' ||
+    req.originalUrl?.includes('/api/v1/auth') ||
+    req.path.startsWith('/auth');
+
+  const isPublicAuthEndpoint =
+    isAuthRoute &&
+    (req.path === '/login' ||
+      req.path === '/register' ||
+      req.path === '/verify-email' ||
+      req.path === '/verify-otp' ||
+      req.path === '/resend-otp' ||
+      req.path === '/resend-verification' ||
+      req.path === '/logout' ||
+      req.path === '/me');
+
   const identifier = extractTenantIdentifier(req);
 
   if (identifier === 'PLATFORM') {
     return runWithTenantContext({ isPlatform: true }, () => next());
+  }
+
+  // If public auth endpoint and no specific tenant was explicitly provided in header/query,
+  // allow through in platform context so auth controller/service can authenticate user
+  const hasExplicitTenant = Boolean(
+    req.headers['x-college-code'] ||
+    req.headers['x-tenant-slug'] ||
+    req.headers['x-tenant-id'] ||
+    req.query?.tenant ||
+    req.query?.college
+  );
+
+  if (isPublicAuthEndpoint && !hasExplicitTenant) {
+    const raw =
+      req.cookies?.token ||
+      (req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.split(' ')[1] : null);
+    if (!raw) {
+      // Unauthenticated request to /auth/login, /auth/me, etc. -> allow through in platform context
+      return runWithTenantContext({ isPlatform: true }, () => next());
+    }
   }
 
   // Platform super-admin sessions; let them through in platform context
