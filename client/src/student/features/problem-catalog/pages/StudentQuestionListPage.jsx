@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
   BookOpen, Search, CheckCircle2, AlertCircle,
-  Code2, ArrowRight, RefreshCw, ChevronLeft, ChevronRight
+  Terminal, ArrowRight, RefreshCw, ChevronLeft, ChevronRight
 } from 'lucide-react';
 import { studentService } from '@/student/services/studentService';
 import toast from 'react-hot-toast';
@@ -67,32 +67,32 @@ const StudentQuestionListPage = () => {
         );
       default:
         return (
-          <span className="text-zinc-500 text-xs">
-            Not attempted
+          <span className="text-stone-400 dark:text-stone-500 font-ibm-mono text-[11px]">
+            Unattempted
           </span>
         );
     }
   };
 
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="space-y-6 animate-fade-in font-ibm-sans">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold text-white flex items-center gap-2.5">
-            <Code2 className="text-emerald-400" size={26} />
+          <h2 className="text-2xl font-extrabold text-stone-900 dark:text-stone-100 flex items-center gap-2.5 tracking-tight">
+            <Terminal className="text-amber-700 dark:text-amber-400" size={24} />
             Coding Problem Catalog
           </h2>
-          <p className="text-zinc-400 text-sm mt-1">
-            Browse all teacher-published problems. Solve challenges in Java and submit for instant evaluation.
+          <p className="text-stone-600 dark:text-stone-400 text-sm mt-1">
+            Browse published challenges. Code and run tests in Java, Python, or C++ with automated sandboxed evaluation.
           </p>
         </div>
       </div>
 
-      {/* Search & Filters */}
-      <div className="card p-4 flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+      {/* Search & Filters (Contextual Search for Problems) */}
+      <div className="card p-3.5 flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
         <div className="relative flex-1">
-          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400" />
+          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400 dark:text-stone-500" />
           <input
             type="text"
             placeholder="Search problems by title, keywords, or topics..."
@@ -103,7 +103,7 @@ const StudentQuestionListPage = () => {
         </div>
 
         {/* Difficulty Filter Tabs */}
-        <div className="flex items-center gap-1.5 bg-zinc-800/80 p-1 rounded-xl border border-zinc-700">
+        <div className="flex items-center gap-1 bg-[#f6f4ee] dark:bg-[#1c1917] p-1 rounded-lg border border-[#e0dbce] dark:border-[#292524]">
           {[
             { label: 'All', value: '' },
             { label: 'Easy', value: 'Easy' },
@@ -113,10 +113,10 @@ const StudentQuestionListPage = () => {
             <button
               key={tab.label}
               onClick={() => setDifficulty(tab.value)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+              className={`px-3 py-1.5 rounded-md text-xs font-ibm-mono font-medium transition-colors cursor-pointer ${
                 difficulty === tab.value
-                  ? 'bg-violet-600 text-white shadow-sm'
-                  : 'text-zinc-400 hover:text-white'
+                  ? 'bg-amber-700 dark:bg-amber-600 text-white shadow-2xs font-bold'
+                  : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100'
               }`}
             >
               {tab.label}
@@ -124,7 +124,7 @@ const StudentQuestionListPage = () => {
           ))}
           <button
             onClick={() => fetchQuestions(pagination.page)}
-            className="p-1.5 text-zinc-400 hover:text-white ml-1"
+            className="p-1.5 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200 ml-1 cursor-pointer"
             title="Refresh"
           >
             <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
@@ -134,15 +134,15 @@ const StudentQuestionListPage = () => {
 
       {/* Question Cards Grid */}
       {loading ? (
-        <div className="py-24 text-center text-zinc-400">
+        <div className="py-24 text-center text-stone-500 dark:text-stone-400">
           <div className="spinner w-8 h-8 mx-auto mb-2" />
           Loading challenges...
         </div>
       ) : questions.length === 0 ? (
-        <div className="card text-center py-16 border-zinc-800">
-          <BookOpen size={40} className="mx-auto mb-3 text-zinc-600" />
-          <h3 className="text-base font-semibold text-white">No questions available</h3>
-          <p className="text-zinc-500 text-xs mt-1">
+        <div className="card text-center py-16">
+          <BookOpen size={40} className="mx-auto mb-3 text-stone-400 dark:text-stone-600" />
+          <h3 className="text-base font-bold text-stone-900 dark:text-stone-100">No questions available</h3>
+          <p className="text-stone-500 dark:text-stone-400 text-xs mt-1 font-ibm-mono">
             There are currently no published questions matching your search filters.
           </p>
         </div>
@@ -152,7 +152,7 @@ const StudentQuestionListPage = () => {
             <Link
               key={q._id}
               to={`/student/questions/${q._id}`}
-              className="card-hover flex flex-col justify-between group p-5"
+              className="card hover:border-[#cac4b5] dark:hover:border-stone-700 hover:shadow-md transition-all flex flex-col justify-between group p-5"
             >
               <div>
                 <div className="flex items-center justify-between gap-2 mb-2.5">
@@ -160,31 +160,31 @@ const StudentQuestionListPage = () => {
                   {getUserStatusBadge(q.userStatus)}
                 </div>
 
-                <h3 className="font-bold text-white text-base group-hover:text-violet-300 transition-colors line-clamp-1">
+                <h3 className="font-bold text-stone-900 dark:text-stone-100 text-base group-hover:text-amber-700 dark:group-hover:text-amber-400 transition-colors line-clamp-1 font-ibm-sans">
                   {q.title}
                 </h3>
 
-                <p className="text-zinc-400 text-xs mt-2 line-clamp-2 leading-relaxed">
+                <p className="text-stone-600 dark:text-stone-400 text-xs mt-2 line-clamp-2 leading-relaxed">
                   {q.description}
                 </p>
               </div>
 
-              <div className="pt-4 border-t border-zinc-800/80 mt-4 flex items-center justify-between">
+              <div className="pt-4 border-t border-[#e0dbce] dark:border-[#292524] mt-4 flex items-center justify-between">
                 <div className="flex items-center gap-1.5 flex-wrap">
                   {q.tags?.slice(0, 2).map((t) => (
                     <span
                       key={t}
-                      className="text-[10px] bg-zinc-800 text-zinc-400 px-2 py-0.5 rounded border border-zinc-700/60"
+                      className="text-[10px] font-ibm-mono bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 px-2 py-0.5 rounded border border-stone-200 dark:border-stone-700"
                     >
                       {t}
                     </span>
                   ))}
                   {q.tags?.length > 2 && (
-                    <span className="text-[10px] text-zinc-500">+{q.tags.length - 2}</span>
+                    <span className="text-[10px] font-ibm-mono text-stone-400 dark:text-stone-500">+{q.tags.length - 2}</span>
                   )}
                 </div>
 
-                <span className="text-xs font-semibold text-violet-400 group-hover:text-violet-300 inline-flex items-center gap-1">
+                <span className="text-xs font-semibold font-ibm-mono text-amber-700 dark:text-amber-400 group-hover:text-amber-800 dark:group-hover:text-amber-300 inline-flex items-center gap-1">
                   Solve <ArrowRight size={13} className="transition-transform group-hover:translate-x-1" />
                 </span>
               </div>
@@ -195,7 +195,7 @@ const StudentQuestionListPage = () => {
 
       {/* Pagination */}
       {!loading && pagination.total > 0 && (
-        <div className="flex items-center justify-between card p-3 text-xs text-zinc-400">
+        <div className="flex items-center justify-between card p-3 text-xs text-stone-600 dark:text-stone-300 font-ibm-mono">
           <div>
             Showing {((pagination.page - 1) * pagination.limit) + 1} to{' '}
             {Math.min(pagination.page * pagination.limit, pagination.total)} of {pagination.total} questions
@@ -208,7 +208,7 @@ const StudentQuestionListPage = () => {
             >
               <ChevronLeft size={14} /> Previous
             </button>
-            <span className="px-2 font-medium text-zinc-300">
+            <span className="px-2 font-medium text-stone-800 dark:text-stone-200">
               Page {pagination.page} of {pagination.totalPages}
             </span>
             <button

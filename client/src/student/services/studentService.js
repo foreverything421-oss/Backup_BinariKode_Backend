@@ -7,6 +7,15 @@ export const studentService = {
   submitCode: (id, data) => api.post(`/questions/${id}/submissions`, data),
   getMySubmissions: (params) => api.get('/submissions/mine', { params }),
   getMySubmissionsForQuestion: (id) => api.get(`/questions/${id}/submissions/mine`),
+  // Assessments
+  getAssessments: (params) => api.get('/student/assessments', { params }),
+  registerAssessment: (id) => api.post(`/student/assessments/${id}/register`),
+  startAssessment: (id) => api.post(`/student/assessments/${id}/start`),
+  autosaveDraft: (id, data) => api.put(`/student/assessments/${id}/autosave`, data),
+  recordViolation: (id, data) => api.post(`/student/assessments/${id}/violation`, data),
+  submitAssessment: (id, data) => api.post(`/student/assessments/${id}/submit`, data),
+  getAssessmentSession: (id) => api.get(`/student/assessments/${id}/session`),
+  getAssessmentLeaderboard: (id) => api.get(`/student/assessments/${id}/leaderboard`),
 };
 
 export default studentService;

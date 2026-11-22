@@ -2,12 +2,16 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Shield, Users, Upload, GraduationCap, UserCheck,
-  ChevronRight, ArrowUpRight, Sparkles, RefreshCw
+  ChevronRight, ArrowUpRight, Terminal, RefreshCw, Building2
 } from 'lucide-react';
 import { adminService } from '@/admin/services/adminService';
+import { useAuth } from '@/auth/hooks/useAuth';
+import SuperAdminDashboardHub from '../../organizations/pages/SuperAdminDashboardHub';
 import toast from 'react-hot-toast';
 
 const AdminDashboardPage = () => {
+  const { user } = useAuth();
+  const [viewMode, setViewMode] = useState('auto'); // 'auto' | 'campus'
   const [stats, setStats] = useState({
     totalAuthorized: 0,
     activeAuthorized: 0,
@@ -16,15 +20,20 @@ const AdminDashboardPage = () => {
     totalTeachers: 0,
   });
   const [recentEmails, setRecentEmails] = useState([]);
+  const [seats, setSeats] = useState(null);
   const [loading, setLoading] = useState(true);
+
+  const isSuperAdmin = user?.role === 'super_admin';
 
   const loadDashboardData = async () => {
     setLoading(true);
     try {
-      const [statsRes, emailsRes] = await Promise.all([
+      const [statsRes, emailsRes, seatsRes] = await Promise.all([
         adminService.getStats(),
         adminService.getAuthorizedEmails({ limit: 5 }),
+        adminService.getSeats().catch(() => null),
       ]);
+      setSeats(seatsRes?.data?.data || null);
       setStats(statsRes.data.data);
       setRecentEmails(emailsRes.data.data.authorizedEmails || []);
     } catch (err) {
@@ -35,44 +44,110 @@ const AdminDashboardPage = () => {
   };
 
   useEffect(() => {
-    loadDashboardData();
-  }, []);
+    if (!isSuperAdmin || viewMode === 'campus') {
+      loadDashboardData();
+    }
+  }, [viewMode, isSuperAdmin]);
+
+  // If Super Admin and not manually toggled to campus view, show the Multi-Tenant Organizations Hub
+  if (isSuperAdmin && viewMode !== 'campus') {
+    return <SuperAdminDashboardHub onSwitchToCampusView={() => setViewMode('campus')} />;
+  }
 
   return (
-    <div className="space-y-8 animate-fade-in">
-      {/* Welcome Banner */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-violet-900/40 via-purple-900/20 to-zinc-900 border border-violet-500/20 p-6 md:p-8">
-        <div className="relative z-10 max-w-2xl">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-violet-500/10 border border-violet-500/20 text-violet-300 text-xs font-medium mb-3">
-            <Sparkles size={13} /> Platform Administration
+    <div className="space-y-6 animate-fade-in font-ibm-sans">
+      {/* Super Admin Campus Mode Notice */}
+      {isSuperAdmin && (
+        <div className="p-3.5 rounded-xl bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800/60 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Building2 size={16} className="text-purple-600" />
+            <span className="text-xs font-semibold text-purple-900 dark:text-purple-300">
+              Viewing Default Campus View. Multi-tenant control plane is active.
+            </span>
           </div>
-          <h2 className="text-3xl font-extrabold text-white tracking-tight">
-            Admin Management Console
-          </h2>
-          <p className="text-zinc-300 text-sm mt-2 leading-relaxed">
-            Manage who is authorized to join the platform, invite faculty and student cohorts via CSV,
-            and monitor platform participation.
-          </p>
-          <div className="flex flex-wrap items-center gap-3 mt-6">
-            <Link to="/admin/emails" className="btn-primary">
-              <Shield size={16} /> Manage Allowlist
-            </Link>
-            <Link to="/admin/users" className="btn-secondary">
-              <Users size={16} /> View All Users
-            </Link>
-            <button
-              onClick={loadDashboardData}
-              className="btn-ghost text-zinc-400 hover:text-zinc-200"
-              title="Refresh stats"
-            >
-              <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
-            </button>
-          </div>
+          <button
+            onClick={() => setViewMode('auto')}
+            className="text-xs font-bold text-purple-700 dark:text-purple-300 hover:underline flex items-center gap-1"
+          >
+            Switch to Organizations Hub →
+          </button>
         </div>
+      )}
 
-        {/* Ambient background blur */}
-        <div className="absolute right-0 top-0 -mr-16 -mt-16 w-80 h-80 rounded-full bg-violet-600/10 blur-3xl pointer-events-none" />
+      {/* Page Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-extrabold text-stone-900 dark:text-stone-100 flex items-center gap-2.5 tracking-tight">
+            <Terminal className="text-amber-700 dark:text-amber-400" size={24} />
+            Admin Overview
+          </h2>
+          <p className="text-stone-600 dark:text-stone-400 text-sm mt-0.5">
+            Campus enrollment governance, allowlist permissions, and account activation metrics.
+          </p>
+        </div>
+        <div className="flex items-center gap-2.5">
+          <Link to="/admin/emails" className="btn-primary btn-sm">
+            <Shield size={14} /> Manage Allowlist
+          </Link>
+          <Link to="/admin/users" className="btn-secondary btn-sm">
+            <Users size={14} /> View Users
+          </Link>
+          <button
+            onClick={loadDashboardData}
+            className="btn-secondary btn-sm cursor-pointer"
+            title="Refresh stats"
+          >
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+            <span>Refresh</span>
+          </button>
+        </div>
       </div>
+
+      {/* Student seat usage (admins, HODs and teachers are not counted) */}
+      {seats && (() => {
+        const pct = Math.min(100, Math.round((seats.usedSeats / Math.max(1, seats.maxStudents)) * 100));
+        const full = seats.remainingSeats === 0;
+        const low = !full && pct >= 85;
+        const bar = full ? 'bg-red-600' : low ? 'bg-amber-500' : 'bg-emerald-600';
+        return (
+          <div className="p-5 rounded-xl bg-white dark:bg-[#141210] border border-[#e0dbce] dark:border-[#292524] shadow-2xs">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-stone-500 font-ibm-mono">
+                  Student Seats · {seats.planCode} plan
+                </p>
+                <p className="text-3xl font-extrabold text-stone-900 dark:text-stone-100 font-ibm-mono mt-1">
+                  {seats.activeStudents.toLocaleString()}
+                  <span className="text-stone-400"> / {seats.maxStudents.toLocaleString()}</span>
+                </p>
+              </div>
+              <div className="text-right">
+                <p className={`text-sm font-bold ${full ? 'text-red-600' : low ? 'text-amber-600' : 'text-emerald-700 dark:text-emerald-400'}`}>
+                  {seats.remainingSeats.toLocaleString()} seat{seats.remainingSeats === 1 ? '' : 's'} left
+                </p>
+                {seats.expiresAt && (
+                  <p className="text-[11px] text-stone-500 mt-0.5">
+                    Plan renews / expires {new Date(seats.expiresAt).toLocaleDateString()}
+                  </p>
+                )}
+              </div>
+            </div>
+            <div className="h-2.5 rounded-full bg-stone-200 dark:bg-stone-800 overflow-hidden mt-3">
+              <div className={`h-full transition-all ${bar}`} style={{ width: `${pct}%` }} />
+            </div>
+            <p className="text-[11px] text-stone-500 mt-2">
+              {seats.pendingInvites > 0
+                ? `${seats.pendingInvites.toLocaleString()} seat${seats.pendingInvites === 1 ? ' is' : 's are'} reserved by pending invitations. `
+                : ''}
+              {full
+                ? 'Seat limit reached: no more students can be invited. Contact the platform team to upgrade.'
+                : low
+                  ? 'Running low on seats. Contact the platform team to upgrade.'
+                  : 'Admins, HODs and teachers do not use seats.'}
+            </p>
+          </div>
+        );
+      })()}
 
       {/* Metrics Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -82,43 +157,43 @@ const AdminDashboardPage = () => {
             value: stats.totalAuthorized,
             subtitle: `${stats.activeAuthorized} active accounts`,
             icon: Shield,
-            color: 'text-violet-400',
-            bg: 'bg-violet-500/10 border-violet-500/20',
+            color: 'text-amber-800 dark:text-amber-400',
+            bg: 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800/50',
           },
           {
             label: 'Registered Users',
             value: stats.totalUsers,
-            subtitle: 'Activated user logins',
+            subtitle: 'Activated logins',
             icon: UserCheck,
-            color: 'text-emerald-400',
-            bg: 'bg-emerald-500/10 border-emerald-500/20',
+            color: 'text-emerald-700 dark:text-emerald-400',
+            bg: 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800/50',
           },
           {
             label: 'Faculty & Teachers',
             value: stats.totalTeachers,
-            subtitle: 'Course question creators',
+            subtitle: 'Question creators',
             icon: GraduationCap,
-            color: 'text-blue-400',
-            bg: 'bg-blue-500/10 border-blue-500/20',
+            color: 'text-stone-700 dark:text-stone-300',
+            bg: 'bg-stone-100 dark:bg-stone-800 border-stone-300 dark:border-stone-700',
           },
           {
             label: 'Enrolled Students',
             value: stats.totalStudents,
-            subtitle: 'Coding participants',
+            subtitle: 'Active participants',
             icon: Users,
-            color: 'text-amber-400',
-            bg: 'bg-amber-500/10 border-amber-500/20',
+            color: 'text-amber-700 dark:text-amber-400',
+            bg: 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/50',
           },
         ].map(({ label, value, subtitle, icon: Icon, color, bg }) => (
-          <div key={label} className="stat-card hover:border-zinc-700 transition-all">
+          <div key={label} className="stat-card">
             <div className="flex items-center justify-between">
-              <span className="stat-label font-medium">{label}</span>
-              <div className={`w-9 h-9 rounded-xl ${bg} border flex items-center justify-center`}>
-                <Icon size={18} className={color} />
+              <span className="stat-label">{label}</span>
+              <div className={`w-8 h-8 rounded-lg ${bg} border flex items-center justify-center`}>
+                <Icon size={16} className={color} />
               </div>
             </div>
             <div className="stat-value">{loading ? '...' : value}</div>
-            <p className="text-xs text-zinc-500">{subtitle}</p>
+            <p className="text-xs text-stone-500 dark:text-stone-400 font-ibm-mono">{subtitle}</p>
           </div>
         ))}
       </div>
@@ -127,81 +202,81 @@ const AdminDashboardPage = () => {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Quick Action Highlights */}
         <div className="lg:col-span-1 space-y-4">
-          <h3 className="text-base font-semibold text-white">Administrative Actions</h3>
+          <h3 className="text-base font-bold text-stone-900 dark:text-stone-100">Administrative Actions</h3>
 
           <Link
             to="/admin/emails"
-            className="card-hover flex items-center justify-between p-4 group"
+            className="card p-4 hover:border-amber-600/50 hover:shadow-sm transition-all flex items-center justify-between group"
           >
             <div className="flex items-center gap-3.5">
-              <div className="w-10 h-10 rounded-xl bg-violet-500/10 border border-violet-500/20 text-violet-400 flex items-center justify-center flex-shrink-0">
+              <div className="w-10 h-10 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/50 text-amber-800 dark:text-amber-400 flex items-center justify-center flex-shrink-0">
                 <Upload size={18} />
               </div>
               <div>
-                <p className="text-sm font-semibold text-white group-hover:text-violet-300 transition-colors">
+                <p className="text-sm font-bold text-stone-900 dark:text-stone-100 group-hover:text-amber-800 dark:group-hover:text-amber-400 transition-colors">
                   Bulk CSV Import
                 </p>
-                <p className="text-xs text-zinc-400">Upload spreadsheet of email IDs</p>
+                <p className="text-xs text-stone-500 dark:text-stone-400">Upload spreadsheet of email IDs</p>
               </div>
             </div>
-            <ChevronRight size={18} className="text-zinc-500 group-hover:text-zinc-300 transition-transform group-hover:translate-x-0.5" />
+            <ChevronRight size={18} className="text-stone-400 group-hover:text-stone-700 dark:group-hover:text-stone-200 transition-transform group-hover:translate-x-0.5" />
           </Link>
 
           <Link
             to="/admin/emails"
-            className="card-hover flex items-center justify-between p-4 group"
+            className="card p-4 hover:border-amber-600/50 hover:shadow-sm transition-all flex items-center justify-between group"
           >
             <div className="flex items-center gap-3.5">
-              <div className="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-400 flex items-center justify-center flex-shrink-0">
+              <div className="w-10 h-10 rounded-lg bg-stone-100 dark:bg-stone-800 border border-stone-300 dark:border-stone-700 text-stone-700 dark:text-stone-300 flex items-center justify-center flex-shrink-0">
                 <Shield size={18} />
               </div>
               <div>
-                <p className="text-sm font-semibold text-white group-hover:text-blue-300 transition-colors">
+                <p className="text-sm font-bold text-stone-900 dark:text-stone-100 group-hover:text-amber-800 dark:group-hover:text-amber-400 transition-colors">
                   Authorize Email
                 </p>
-                <p className="text-xs text-zinc-400">Add faculty or student manually</p>
+                <p className="text-xs text-stone-500 dark:text-stone-400">Add faculty or student manually</p>
               </div>
             </div>
-            <ChevronRight size={18} className="text-zinc-500 group-hover:text-zinc-300 transition-transform group-hover:translate-x-0.5" />
+            <ChevronRight size={18} className="text-stone-400 group-hover:text-stone-700 dark:group-hover:text-stone-200 transition-transform group-hover:translate-x-0.5" />
           </Link>
 
           <Link
             to="/admin/users"
-            className="card-hover flex items-center justify-between p-4 group"
+            className="card p-4 hover:border-amber-600/50 hover:shadow-sm transition-all flex items-center justify-between group"
           >
             <div className="flex items-center gap-3.5">
-              <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center flex-shrink-0">
+              <div className="w-10 h-10 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800/50 text-emerald-700 dark:text-emerald-400 flex items-center justify-center flex-shrink-0">
                 <Users size={18} />
               </div>
               <div>
-                <p className="text-sm font-semibold text-white group-hover:text-emerald-300 transition-colors">
+                <p className="text-sm font-bold text-stone-900 dark:text-stone-100 group-hover:text-amber-800 dark:group-hover:text-amber-400 transition-colors">
                   User Directory
                 </p>
-                <p className="text-xs text-zinc-400">Review all registered accounts</p>
+                <p className="text-xs text-stone-500 dark:text-stone-400">Review all registered accounts</p>
               </div>
             </div>
-            <ChevronRight size={18} className="text-zinc-500 group-hover:text-zinc-300 transition-transform group-hover:translate-x-0.5" />
+            <ChevronRight size={18} className="text-stone-400 group-hover:text-stone-700 dark:group-hover:text-stone-200 transition-transform group-hover:translate-x-0.5" />
           </Link>
         </div>
 
         {/* Recently Added Allowlist Table */}
         <div className="lg:col-span-2 card p-5 space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between border-b border-[#e0dbce] dark:border-[#292524] pb-3">
             <div>
-              <h3 className="text-base font-semibold text-white">Recently Authorized Emails</h3>
-              <p className="text-xs text-zinc-400 mt-0.5">Most recent accounts approved for registration</p>
+              <h3 className="text-base font-bold text-stone-900 dark:text-stone-100">Recently Authorized Emails</h3>
+              <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">Most recent accounts approved for registration</p>
             </div>
             <Link
               to="/admin/emails"
-              className="text-xs text-violet-400 hover:text-violet-300 font-medium inline-flex items-center gap-1"
+              className="text-xs text-amber-700 dark:text-amber-400 hover:text-amber-800 dark:hover:text-amber-300 font-semibold font-ibm-mono inline-flex items-center gap-1 group"
             >
-              View all <ArrowUpRight size={14} />
+              View all <ArrowUpRight size={14} className="group-hover:translate-x-0.5 transition-transform" />
             </Link>
           </div>
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="text-xs text-zinc-500 uppercase border-b border-zinc-800">
+              <thead className="text-xs text-stone-600 dark:text-stone-400 uppercase border-b border-[#e0dbce] dark:border-[#292524] bg-[#f6f4ee]/70 dark:bg-[#1c1917]/70 font-ibm-sans">
                 <tr>
                   <th className="py-2.5 px-3">Name</th>
                   <th className="py-2.5 px-3">Email</th>
@@ -209,34 +284,34 @@ const AdminDashboardPage = () => {
                   <th className="py-2.5 px-3">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-800/60">
+              <tbody className="divide-y divide-[#e0dbce]/60 dark:divide-[#292524]/60 font-ibm-sans">
                 {recentEmails.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="py-6 text-center text-zinc-500 text-xs">
+                    <td colSpan={4} className="py-6 text-center text-stone-500 dark:text-stone-400 text-xs font-ibm-mono">
                       No emails authorized yet.
                     </td>
                   </tr>
                 ) : (
                   recentEmails.map((item) => (
-                    <tr key={item._id} className="text-xs hover:bg-zinc-800/30">
-                      <td className="py-2.5 px-3 font-medium text-white">{item.fullName}</td>
-                      <td className="py-2.5 px-3 font-mono text-zinc-300">{item.email}</td>
+                    <tr key={item._id} className="text-xs hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors">
+                      <td className="py-2.5 px-3 font-semibold text-stone-900 dark:text-stone-100">{item.fullName}</td>
+                      <td className="py-2.5 px-3 font-ibm-mono text-stone-600 dark:text-stone-400">{item.email}</td>
                       <td className="py-2.5 px-3">
-                        <span className={`capitalize font-medium ${
+                        <span className={`capitalize font-ibm-mono text-[11px] font-semibold ${
                           item.role === 'admin'
-                            ? 'text-violet-400'
+                            ? 'text-stone-800 dark:text-stone-300'
                             : item.role === 'teacher'
-                            ? 'text-blue-400'
-                            : 'text-emerald-400'
+                            ? 'text-amber-800 dark:text-amber-400'
+                            : 'text-emerald-700 dark:text-emerald-400'
                         }`}>
                           {item.role}
                         </span>
                       </td>
                       <td className="py-2.5 px-3">
-                        <span className={`inline-flex items-center gap-1 text-[11px] font-medium ${
-                          item.isActive ? 'text-emerald-400' : 'text-zinc-500'
+                        <span className={`inline-flex items-center gap-1 text-[11px] font-ibm-mono font-medium ${
+                          item.isActive ? 'text-emerald-700 dark:text-emerald-400' : 'text-stone-400 dark:text-stone-500'
                         }`}>
-                          <span className={`w-1.5 h-1.5 rounded-full ${item.isActive ? 'bg-emerald-400' : 'bg-zinc-500'}`} />
+                          <span className={`w-1.5 h-1.5 rounded-full ${item.isActive ? 'bg-emerald-600' : 'bg-stone-300 dark:bg-stone-600'}`} />
                           {item.isActive ? 'Active' : 'Inactive'}
                         </span>
                       </td>

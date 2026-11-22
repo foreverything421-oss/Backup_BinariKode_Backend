@@ -1,15 +1,25 @@
 import { Routes, Route } from 'react-router-dom';
+import NotificationsPage from '@/shared/pages/NotificationsPage';
 import DashboardLayout from '@/shared/layout/DashboardLayout';
 import AdminDashboardPage from '../features/dashboard/pages/AdminDashboardPage';
+import ManageDepartmentsPage from '../features/departments/pages/ManageDepartmentsPage';
 import ManageEmailsPage from '../features/email-allowlist/pages/ManageEmailsPage';
 import ManageUsersPage from '../features/user-management/pages/ManageUsersPage';
+import OrganizationDetailPage from '../features/organizations/pages/OrganizationDetailPage';
+import AdminAssessmentListPage from '../features/assessments/pages/AdminAssessmentListPage';
+import TeacherAssessmentResultsPage from '@/teacher/features/assessments/pages/TeacherAssessmentResultsPage';
 
 export const AdminRoutes = () => (
   <DashboardLayout>
     <Routes>
       <Route path="/" element={<AdminDashboardPage />} />
+      <Route path="/assessments" element={<AdminAssessmentListPage />} />
+      <Route path="/assessments/:id/results" element={<TeacherAssessmentResultsPage />} />
+      <Route path="/organizations/:id" element={<OrganizationDetailPage />} />
+      <Route path="/departments" element={<ManageDepartmentsPage />} />
       <Route path="/emails" element={<ManageEmailsPage />} />
       <Route path="/users" element={<ManageUsersPage />} />
+      <Route path="/notifications" element={<NotificationsPage />} />
       <Route path="/*" element={<AdminDashboardPage />} />
     </Routes>
   </DashboardLayout>

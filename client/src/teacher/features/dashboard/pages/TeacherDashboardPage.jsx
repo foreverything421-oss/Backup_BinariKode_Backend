@@ -2,25 +2,37 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
   BookOpen, Users, Plus, ChevronRight,
-  Sparkles, RefreshCw, Code2, ArrowUpRight
+  Terminal, RefreshCw, ClipboardCheck, ArrowUpRight, Shield, UserPlus
 } from 'lucide-react';
+import { useAuth } from '@/auth/hooks/useAuth';
 import { teacherService } from '@/teacher/services/teacherService';
 import toast from 'react-hot-toast';
 
 const TeacherDashboardPage = () => {
+  const { user } = useAuth();
   const [questions, setQuestions] = useState([]);
+  const [totalQuestions, setTotalQuestions] = useState(0);
   const [studentCount, setStudentCount] = useState(0);
+  const [assessments, setAssessments] = useState([]);
+  const [totalAssessments, setTotalAssessments] = useState(0);
   const [loading, setLoading] = useState(true);
 
   const loadData = async () => {
     setLoading(true);
     try {
-      const [qRes, sRes] = await Promise.all([
-        teacherService.getMyQuestions({ limit: 5 }),
+      const [qRes, sRes, aRes] = await Promise.all([
+        teacherService.getMyQuestions({ limit: 10 }),
         teacherService.getStudents({ limit: 1 }),
+        teacherService.getMyAssessments({ limit: 50 }),
       ]);
-      setQuestions(qRes.data.data.questions || []);
-      setStudentCount(sRes.data.data.pagination?.total || 0);
+      const qList = qRes.data?.data?.questions || [];
+      setQuestions(qList);
+      setTotalQuestions(qRes.data?.data?.pagination?.total ?? qList.length);
+      setStudentCount(sRes.data?.data?.pagination?.total || 0);
+
+      const aList = aRes.data?.data?.assessments || [];
+      setAssessments(aList);
+      setTotalAssessments(aRes.data?.data?.pagination?.total ?? aList.length);
     } catch (err) {
       toast.error('Failed to load dashboard data.');
     } finally {
@@ -34,128 +46,229 @@ const TeacherDashboardPage = () => {
 
   const publishedCount = questions.filter((q) => q.status === 'published').length;
 
+  const now = new Date();
+  const liveAssessments = assessments.filter((a) => {
+    const start = new Date(a.startTime);
+    const end = new Date(a.endTime);
+    return a.status !== 'archived' && now >= start && now <= end;
+  });
+  const upcomingAssessments = assessments.filter((a) => {
+    const start = new Date(a.startTime);
+    return a.status !== 'archived' && now < start;
+  });
+
   return (
-    <div className="space-y-8 animate-fade-in">
-      {/* Banner */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-blue-900/40 via-indigo-900/20 to-zinc-900 border border-blue-500/20 p-6 md:p-8">
-        <div className="relative z-10 max-w-2xl">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-300 text-xs font-medium mb-3">
-            <Sparkles size={13} /> Faculty Assessment Suite
+    <div className="space-y-6 animate-fade-in font-ibm-sans">
+      {/* Page Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2 mb-1">
+            <h2 className="text-2xl font-extrabold text-stone-900 dark:text-stone-100 flex items-center gap-2.5 tracking-tight">
+              <Terminal className="text-amber-700 dark:text-amber-400" size={24} />
+              {user?.role === 'hod' ? 'HOD & Faculty Overview' : 'Teacher Overview'}
+            </h2>
+            {user?.role === 'hod' && (
+              <span className="badge bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 text-[10px] font-semibold px-2 py-0.5 rounded font-ibm-mono">
+                HOD
+              </span>
+            )}
           </div>
-          <h2 className="text-3xl font-extrabold text-white tracking-tight">
-            Teacher Workspace
-          </h2>
-          <p className="text-zinc-300 text-sm mt-2 leading-relaxed">
-            Create coding challenges, build automated test suites, and provide feedback on student programming submissions.
+          <p className="text-stone-600 dark:text-stone-400 text-sm mt-0.5">
+            {user?.role === 'hod'
+              ? 'Lead departmental curriculum, invite and oversee faculty, and track student code evaluations.'
+              : 'Monitor curriculum challenges, scheduled assessments, and enrolled student cohorts.'}
           </p>
-          <div className="flex flex-wrap items-center gap-3 mt-6">
-            <Link to="/teacher/questions/new" className="btn-primary">
-              <Plus size={16} /> Create New Question
-            </Link>
-            <Link to="/teacher/questions" className="btn-secondary">
-              <BookOpen size={16} /> View All Questions
-            </Link>
-            <button
-              onClick={loadData}
-              className="btn-ghost text-zinc-400 hover:text-zinc-200"
-              title="Refresh"
-            >
-              <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
-            </button>
-          </div>
         </div>
-        <div className="absolute right-0 top-0 -mr-16 -mt-16 w-80 h-80 rounded-full bg-blue-600/10 blur-3xl pointer-events-none" />
+        <div className="flex items-center gap-2.5">
+          {user?.role === 'hod' && (
+            <Link to="/teacher/faculty" className="btn-primary btn-sm flex items-center gap-1.5">
+              <UserPlus size={14} /> Invite Teacher
+            </Link>
+          )}
+          <Link to="/teacher/tests" className="btn-secondary btn-sm">
+            <ClipboardCheck size={14} /> Assessments
+          </Link>
+          <Link to="/teacher/questions/new" className="btn-secondary btn-sm">
+            <Plus size={14} /> Create Question
+          </Link>
+          <Link to="/teacher/questions" className="btn-secondary btn-sm">
+            <BookOpen size={14} /> Questions Library
+          </Link>
+          <button
+            onClick={loadData}
+            className="btn-secondary btn-sm cursor-pointer"
+            title="Refresh"
+          >
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+            <span>Refresh</span>
+          </button>
+        </div>
       </div>
+
+      {/* HOD Command Center Banner */}
+      {user?.role === 'hod' && (
+        <div className="card p-4.5 bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent border border-amber-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <div className="w-11 h-11 rounded-xl bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 border border-amber-500/30">
+              <Users size={22} />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100">
+                  Department Faculty &amp; Staff Management
+                </h3>
+                <span className="badge bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 text-[10px] font-semibold px-2 py-0.5 rounded">
+                  HOD Command Center
+                </span>
+              </div>
+              <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
+                Invite teachers by email only, manage active faculty roster, and monitor pending registration invitations.
+              </p>
+            </div>
+          </div>
+          <Link
+            to="/teacher/faculty"
+            className="btn-primary text-xs shrink-0 flex items-center gap-2"
+          >
+            <span>Faculty Roster</span>
+            <ChevronRight size={14} />
+          </Link>
+        </div>
+      )}
 
       {/* Metrics */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="stat-card">
+        <Link to="/teacher/questions" className="stat-card hover:border-amber-500/40 transition-colors group">
           <div className="flex items-center justify-between">
-            <span className="stat-label">Authored Questions</span>
-            <div className="w-9 h-9 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center">
-              <BookOpen size={18} className="text-blue-400" />
+            <span className="stat-label group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors">
+              Authored Questions
+            </span>
+            <div className="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800/50 flex items-center justify-center text-amber-800 dark:text-amber-400">
+              <BookOpen size={16} />
             </div>
           </div>
-          <div className="stat-value">{loading ? '...' : questions.length}</div>
-          <p className="text-xs text-zinc-500">{publishedCount} published live</p>
-        </div>
+          <div className="stat-value text-stone-900 dark:text-stone-100">{loading ? '...' : totalQuestions}</div>
+          <p className="text-xs text-stone-500 dark:text-stone-400 font-ibm-mono">{publishedCount} published live</p>
+        </Link>
 
-        <div className="stat-card">
+        <Link to="/teacher/students" className="stat-card hover:border-amber-500/40 transition-colors group">
           <div className="flex items-center justify-between">
-            <span className="stat-label">Active Students</span>
-            <div className="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center">
-              <Users size={18} className="text-emerald-400" />
+            <span className="stat-label group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors">
+              Active Students
+            </span>
+            <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800/50 flex items-center justify-center text-emerald-700 dark:text-emerald-400">
+              <Users size={16} />
             </div>
           </div>
-          <div className="stat-value">{loading ? '...' : studentCount}</div>
-          <p className="text-xs text-zinc-500">Enrolled platform cohort</p>
-        </div>
+          <div className="stat-value text-emerald-800 dark:text-emerald-400">{loading ? '...' : studentCount}</div>
+          <p className="text-xs text-stone-500 dark:text-stone-400 font-ibm-mono">Enrolled student cohort</p>
+        </Link>
 
-        <div className="stat-card">
+        <Link to="/teacher/tests" className="stat-card hover:border-sky-500/40 transition-colors group">
           <div className="flex items-center justify-between">
-            <span className="stat-label">Evaluation Engine</span>
-            <div className="w-9 h-9 rounded-xl bg-violet-500/10 border border-violet-500/20 flex items-center justify-center">
-              <Code2 size={18} className="text-violet-400" />
+            <span className="stat-label group-hover:text-sky-600 dark:group-hover:text-sky-400 transition-colors">
+              Scheduled Assessments
+            </span>
+            <div className="w-8 h-8 rounded-lg bg-sky-50 dark:bg-sky-950/40 border border-sky-300 dark:border-sky-800/50 flex items-center justify-center text-sky-700 dark:text-sky-400">
+              <ClipboardCheck size={16} />
             </div>
           </div>
-          <div className="stat-value text-emerald-400 text-2xl font-semibold">Active</div>
-          <p className="text-xs text-zinc-500">Automated test evaluation</p>
-        </div>
+          <div className="stat-value text-sky-700 dark:text-sky-400">
+            {loading ? '...' : totalAssessments}
+          </div>
+          <p className="text-xs text-stone-500 dark:text-stone-400 font-ibm-mono">
+            {liveAssessments.length > 0
+              ? `${liveAssessments.length} currently live`
+              : `${upcomingAssessments.length} upcoming scheduled`}
+          </p>
+        </Link>
       </div>
 
       {/* Quick shortcuts & Recent Questions */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-1 space-y-4">
-          <h3 className="text-base font-semibold text-white">Course Actions</h3>
+          <h3 className="text-base font-bold text-stone-900 dark:text-stone-100">Course Actions</h3>
 
-          <Link to="/teacher/questions/new" className="card-hover flex items-center justify-between p-4 group">
+          {user?.role === 'hod' && (
+            <Link to="/teacher/faculty" className="card p-4 hover:border-amber-600/50 hover:shadow-sm transition-all flex items-center justify-between group border-amber-500/30">
+              <div className="flex items-center gap-3.5">
+                <div className="w-10 h-10 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center flex-shrink-0">
+                  <UserPlus size={18} />
+                </div>
+                <div>
+                  <p className="text-sm font-bold text-stone-900 dark:text-stone-100 group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors">
+                    Faculty Roster &amp; Invites
+                  </p>
+                  <p className="text-xs text-stone-500 dark:text-stone-400">Invite &amp; manage department teachers</p>
+                </div>
+              </div>
+              <ChevronRight size={18} className="text-stone-400 group-hover:text-stone-700 dark:group-hover:text-stone-200 transition-transform group-hover:translate-x-0.5" />
+            </Link>
+          )}
+
+          <Link to="/teacher/tests" className="card p-4 hover:border-amber-600/50 hover:shadow-sm transition-all flex items-center justify-between group">
             <div className="flex items-center gap-3.5">
-              <div className="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-400 flex items-center justify-center flex-shrink-0">
+              <div className="w-10 h-10 rounded-lg bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/50 text-sky-700 dark:text-sky-400 flex items-center justify-center flex-shrink-0">
+                <ClipboardCheck size={18} />
+              </div>
+              <div>
+                <p className="text-sm font-bold text-stone-900 dark:text-stone-100 group-hover:text-amber-800 dark:group-hover:text-amber-400 transition-colors">
+                  Assessments &amp; Scheduled Exams
+                </p>
+                <p className="text-xs text-stone-500 dark:text-stone-400">Schedule &amp; monitor proctored tests</p>
+              </div>
+            </div>
+            <ChevronRight size={18} className="text-stone-400 group-hover:text-stone-700 dark:group-hover:text-stone-200 transition-transform group-hover:translate-x-0.5" />
+          </Link>
+
+          <Link to="/teacher/questions/new" className="card p-4 hover:border-amber-600/50 hover:shadow-sm transition-all flex items-center justify-between group">
+            <div className="flex items-center gap-3.5">
+              <div className="w-10 h-10 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/50 text-amber-800 dark:text-amber-400 flex items-center justify-center flex-shrink-0">
                 <Plus size={18} />
               </div>
               <div>
-                <p className="text-sm font-semibold text-white group-hover:text-blue-300 transition-colors">
+                <p className="text-sm font-bold text-stone-900 dark:text-stone-100 group-hover:text-amber-800 dark:group-hover:text-amber-400 transition-colors">
                   New Challenge
                 </p>
-                <p className="text-xs text-zinc-400">Add question and test cases</p>
+                <p className="text-xs text-stone-500 dark:text-stone-400">Add question and test cases</p>
               </div>
             </div>
-            <ChevronRight size={18} className="text-zinc-500 group-hover:text-zinc-300 transition-transform group-hover:translate-x-0.5" />
+            <ChevronRight size={18} className="text-stone-400 group-hover:text-stone-700 dark:group-hover:text-stone-200 transition-transform group-hover:translate-x-0.5" />
           </Link>
 
-          <Link to="/teacher/students" className="card-hover flex items-center justify-between p-4 group">
+          <Link to="/teacher/students" className="card p-4 hover:border-amber-600/50 hover:shadow-sm transition-all flex items-center justify-between group">
             <div className="flex items-center gap-3.5">
-              <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center flex-shrink-0">
+              <div className="w-10 h-10 rounded-lg bg-stone-100 dark:bg-stone-800 border border-stone-300 dark:border-stone-700 text-stone-700 dark:text-stone-300 flex items-center justify-center flex-shrink-0">
                 <Users size={18} />
               </div>
               <div>
-                <p className="text-sm font-semibold text-white group-hover:text-emerald-300 transition-colors">
+                <p className="text-sm font-bold text-stone-900 dark:text-stone-100 group-hover:text-amber-800 dark:group-hover:text-amber-400 transition-colors">
                   Class Roster
                 </p>
-                <p className="text-xs text-zinc-400">View enrolled students</p>
+                <p className="text-xs text-stone-500 dark:text-stone-400">View enrolled students</p>
               </div>
             </div>
-            <ChevronRight size={18} className="text-zinc-500 group-hover:text-zinc-300 transition-transform group-hover:translate-x-0.5" />
+            <ChevronRight size={18} className="text-stone-400 group-hover:text-stone-700 dark:group-hover:text-stone-200 transition-transform group-hover:translate-x-0.5" />
           </Link>
         </div>
 
         <div className="lg:col-span-2 card p-5 space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between border-b border-[#e0dbce] dark:border-[#292524] pb-3">
             <div>
-              <h3 className="text-base font-semibold text-white">Recent Questions</h3>
-              <p className="text-xs text-zinc-400 mt-0.5">Your recently created challenges</p>
+              <h3 className="text-base font-bold text-stone-900 dark:text-stone-100">Recent Questions</h3>
+              <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">Your recently created challenges</p>
             </div>
             <Link
               to="/teacher/questions"
-              className="text-xs text-blue-400 hover:text-blue-300 font-medium inline-flex items-center gap-1"
+              className="text-xs text-amber-700 dark:text-amber-400 hover:text-amber-800 dark:hover:text-amber-300 font-semibold font-ibm-mono inline-flex items-center gap-1 group"
             >
-              View all <ArrowUpRight size={14} />
+              View all <ArrowUpRight size={14} className="group-hover:translate-x-0.5 transition-transform" />
             </Link>
           </div>
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="text-xs text-zinc-500 uppercase border-b border-zinc-800">
+              <thead className="text-xs text-stone-600 dark:text-stone-400 uppercase border-b border-[#e0dbce] dark:border-[#292524] bg-[#f6f4ee]/70 dark:bg-[#1c1917]/70 font-ibm-sans">
                 <tr>
                   <th className="py-2.5 px-3">Question</th>
                   <th className="py-2.5 px-3">Difficulty</th>
@@ -163,36 +276,36 @@ const TeacherDashboardPage = () => {
                   <th className="py-2.5 px-3 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-800/60">
+              <tbody className="divide-y divide-[#e0dbce]/60 dark:divide-[#292524]/60 font-ibm-sans">
                 {questions.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="py-8 text-center text-zinc-500 text-xs">
+                    <td colSpan={4} className="py-8 text-center text-stone-500 dark:text-stone-400 text-xs font-ibm-mono">
                       No questions created yet. Click &quot;Create New Question&quot; to begin.
                     </td>
                   </tr>
                 ) : (
                   questions.map((q) => (
-                    <tr key={q._id} className="text-xs hover:bg-zinc-800/30">
-                      <td className="py-2.5 px-3 font-medium text-white">{q.title}</td>
+                    <tr key={q._id} className="text-xs hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors">
+                      <td className="py-2.5 px-3 font-semibold text-stone-900 dark:text-stone-100">{q.title}</td>
                       <td className="py-2.5 px-3">
-                        <span className={`capitalize font-medium ${
-                          q.difficulty === 'Easy' ? 'text-emerald-400' : q.difficulty === 'Medium' ? 'text-amber-400' : 'text-red-400'
+                        <span className={`capitalize font-ibm-mono text-[11px] font-semibold ${
+                          q.difficulty === 'Easy' ? 'text-emerald-700 dark:text-emerald-400' : q.difficulty === 'Medium' ? 'text-amber-800 dark:text-amber-400' : 'text-rose-700 dark:text-rose-400'
                         }`}>
                           {q.difficulty}
                         </span>
                       </td>
                       <td className="py-2.5 px-3">
-                        <span className={`inline-flex items-center gap-1 text-[11px] font-medium ${
-                          q.status === 'published' ? 'text-emerald-400' : 'text-amber-400'
+                        <span className={`inline-flex items-center gap-1 text-[11px] font-ibm-mono font-medium ${
+                          q.status === 'published' ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-800 dark:text-amber-400'
                         }`}>
-                          <span className={`w-1.5 h-1.5 rounded-full ${q.status === 'published' ? 'bg-emerald-400' : 'bg-amber-400'}`} />
+                          <span className={`w-1.5 h-1.5 rounded-full ${q.status === 'published' ? 'bg-emerald-600' : 'bg-amber-600'}`} />
                           {q.status}
                         </span>
                       </td>
                       <td className="py-2.5 px-3 text-right">
                         <Link
                           to={`/teacher/questions/${q._id}/edit`}
-                          className="text-blue-400 hover:text-blue-300 font-medium"
+                          className="text-amber-700 dark:text-amber-400 hover:text-amber-900 dark:hover:text-amber-300 font-semibold font-ibm-mono"
                         >
                           Edit
                         </Link>

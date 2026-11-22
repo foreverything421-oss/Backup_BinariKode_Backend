@@ -3,13 +3,17 @@ import { useParams, Link } from 'react-router-dom';
 import Editor from '@monaco-editor/react';
 import {
   ArrowLeft, Play, Send, CheckCircle2, AlertCircle,
-  XCircle, ChevronUp, ChevronDown, RotateCcw, Terminal
+  XCircle, ChevronUp, ChevronDown, RotateCcw, Terminal,
+  Sun, Moon
 } from 'lucide-react';
 import { studentService } from '@/student/services/studentService';
+import { useTheme } from '@/shared/context/ThemeContext';
+import { LogoBadge } from '@/shared/components/Logo';
 import toast from 'react-hot-toast';
 
 const CodingWorkspacePage = () => {
   const { id } = useParams();
+  const { isDark, toggleTheme } = useTheme();
   const [question, setQuestion] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -148,10 +152,10 @@ const CodingWorkspacePage = () => {
 
   if (loading) {
     return (
-      <div className="h-screen bg-zinc-950 flex items-center justify-center text-zinc-400">
+      <div className="h-screen bg-[#f6f4ee] dark:bg-[#09090b] flex items-center justify-center text-stone-500 dark:text-stone-400 font-ibm-sans">
         <div className="text-center">
-          <div className="spinner w-8 h-8 mx-auto mb-2" />
-          <p className="text-sm">Initializing code workspace...</p>
+          <div className="spinner w-8 h-8 mx-auto mb-2 border-stone-300 dark:border-stone-700 border-t-amber-600 dark:border-t-amber-500" />
+          <p className="text-sm font-medium">Initializing code workspace...</p>
         </div>
       </div>
     );
@@ -159,9 +163,9 @@ const CodingWorkspacePage = () => {
 
   if (!question) {
     return (
-      <div className="h-screen bg-zinc-950 flex items-center justify-center text-zinc-400 p-4">
-        <div className="card max-w-md w-full text-center">
-          <h2 className="text-white font-bold text-lg">Challenge not found</h2>
+      <div className="h-screen bg-[#f6f4ee] dark:bg-[#09090b] flex items-center justify-center text-stone-600 dark:text-stone-300 p-4 font-ibm-sans">
+        <div className="card max-w-md w-full text-center bg-white dark:bg-[#141210] border border-[#e0dbce] dark:border-[#292524] shadow-sm p-6">
+          <h2 className="text-stone-900 dark:text-stone-100 font-bold text-lg">Challenge not found</h2>
           <Link to="/student/questions" className="btn-primary mt-4 inline-flex">
             Back to Catalog
           </Link>
@@ -171,26 +175,27 @@ const CodingWorkspacePage = () => {
   }
 
   return (
-    <div className="h-screen flex flex-col bg-zinc-950 text-white overflow-hidden">
+    <div className="h-screen flex flex-col bg-[#f6f4ee] dark:bg-[#09090b] text-stone-900 dark:text-stone-100 font-ibm-sans overflow-hidden transition-colors duration-150">
       {/* Top Workspace Navbar */}
-      <header className="h-14 bg-zinc-900 border-b border-zinc-800 px-4 flex items-center justify-between flex-shrink-0 z-20">
+      <header className="h-14 bg-white dark:bg-[#141210] border-b border-[#e0dbce] dark:border-[#292524] px-4 flex items-center justify-between flex-shrink-0 z-20">
         <div className="flex items-center gap-3">
           <Link
             to={`/student/questions/${question._id}`}
-            className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors"
+            className="p-1.5 rounded-lg text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-100 dark:hover:bg-[#1c1917] transition-colors"
             title="Back to problem details"
           >
             <ArrowLeft size={18} />
           </Link>
+          <LogoBadge size={26} />
           <div className="flex items-center gap-2">
-            <h1 className="text-sm font-bold text-white max-w-xs sm:max-w-md truncate">
+            <h1 className="text-sm font-bold text-stone-900 dark:text-stone-100 max-w-xs sm:max-w-md truncate">
               {question.title}
             </h1>
             <span
               className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${
                 question.difficulty === 'Easy'
-                  ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/20'
-                  : 'bg-amber-500/15 text-amber-400 border border-amber-500/20'
+                  ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/50'
+                  : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-400 border border-amber-200 dark:border-amber-800/50'
               }`}
             >
               {question.difficulty}
@@ -199,12 +204,21 @@ const CodingWorkspacePage = () => {
         </div>
 
         {/* Action Buttons */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
+          {/* Theme Switcher Button */}
+          <button
+            onClick={toggleTheme}
+            className="p-1.5 text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 rounded-lg hover:bg-stone-100 dark:hover:bg-[#1c1917] transition-colors"
+            title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+          >
+            {isDark ? <Sun size={16} className="text-amber-400" /> : <Moon size={16} />}
+          </button>
+
           {/* Language selector */}
           <select
             value={language}
             onChange={(e) => handleLanguageChange(e.target.value)}
-            className="bg-zinc-800 border border-zinc-700 text-zinc-200 text-xs rounded-lg px-2.5 py-1.5 outline-none cursor-pointer"
+            className="bg-[#f6f4ee] dark:bg-[#1c1917] border border-[#e0dbce] dark:border-[#292524] text-stone-800 dark:text-stone-200 text-xs rounded-lg px-2.5 py-1.5 outline-none cursor-pointer focus:border-amber-600 font-ibm-sans"
           >
             <option value="java">Java (OpenJDK 21)</option>
             <option value="python">Python 3.12</option>
@@ -214,7 +228,7 @@ const CodingWorkspacePage = () => {
           {/* Reset button */}
           <button
             onClick={handleResetCode}
-            className="p-1.5 text-zinc-400 hover:text-zinc-200 rounded hover:bg-zinc-800 transition-colors"
+            className="p-1.5 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200 rounded hover:bg-stone-100 dark:hover:bg-[#1c1917] transition-colors"
             title="Reset code template"
           >
             <RotateCcw size={15} />
@@ -234,7 +248,7 @@ const CodingWorkspacePage = () => {
           <button
             disabled={running || submitting}
             onClick={handleSubmit}
-            className="btn-primary btn-sm bg-emerald-600 hover:bg-emerald-500 shadow-emerald-500/20"
+            className="btn-primary btn-sm bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm border border-emerald-700"
           >
             <Send size={13} className={submitting ? 'animate-spin' : ''} />
             {submitting ? 'Submitting...' : 'Submit'}
@@ -245,15 +259,15 @@ const CodingWorkspacePage = () => {
       {/* Main Split-Pane Workspace */}
       <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
         {/* Left Pane: Question Description / Past Submissions */}
-        <div className="w-full md:w-[45%] h-full border-r border-zinc-800 flex flex-col bg-zinc-900/40 overflow-hidden">
+        <div className="w-full md:w-[45%] h-full border-r border-[#e0dbce] dark:border-[#292524] flex flex-col bg-[#faf8f4] dark:bg-[#0c0a09] overflow-hidden">
           {/* Left Tabs Header */}
-          <div className="flex items-center border-b border-zinc-800 bg-zinc-900 px-4 text-xs font-semibold">
+          <div className="flex items-center border-b border-[#e0dbce] dark:border-[#292524] bg-white dark:bg-[#141210] px-4 text-xs font-semibold">
             <button
               onClick={() => setActiveTab('problem')}
               className={`py-3 px-3 border-b-2 transition-colors ${
                 activeTab === 'problem'
-                  ? 'border-violet-500 text-white'
-                  : 'border-transparent text-zinc-400 hover:text-zinc-200'
+                  ? 'border-amber-600 dark:border-amber-500 text-stone-900 dark:text-stone-100 font-bold'
+                  : 'border-transparent text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200'
               }`}
             >
               Problem Description
@@ -262,13 +276,13 @@ const CodingWorkspacePage = () => {
               onClick={() => setActiveTab('submissions')}
               className={`py-3 px-3 border-b-2 transition-colors flex items-center gap-1.5 ${
                 activeTab === 'submissions'
-                  ? 'border-violet-500 text-white'
-                  : 'border-transparent text-zinc-400 hover:text-zinc-200'
+                  ? 'border-amber-600 dark:border-amber-500 text-stone-900 dark:text-stone-100 font-bold'
+                  : 'border-transparent text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200'
               }`}
             >
               My Submissions
               {submissionsHistory.length > 0 && (
-                <span className="w-4 h-4 rounded-full bg-zinc-800 text-[10px] flex items-center justify-center">
+                <span className="px-1.5 py-0.5 rounded-full bg-stone-100 dark:bg-stone-800 border border-[#e0dbce] dark:border-stone-700 text-[10px] text-stone-600 dark:text-stone-400 font-ibm-mono">
                   {submissionsHistory.length}
                 </span>
               )}
@@ -280,26 +294,26 @@ const CodingWorkspacePage = () => {
             {activeTab === 'problem' ? (
               <>
                 <div className="space-y-3">
-                  <h3 className="text-xs font-bold text-zinc-400 uppercase tracking-wider">
+                  <h3 className="text-xs font-bold text-stone-400 dark:text-stone-500 uppercase tracking-wider font-ibm-mono">
                     Description
                   </h3>
-                  <div className="text-zinc-300 text-xs sm:text-sm leading-relaxed whitespace-pre-wrap font-sans">
+                  <div className="text-stone-800 dark:text-stone-300 text-xs sm:text-sm leading-relaxed whitespace-pre-wrap font-ibm-sans">
                     {question.description}
                   </div>
                 </div>
 
                 {(question.inputFormat || question.outputFormat) && (
-                  <div className="space-y-3 bg-zinc-900 p-3.5 rounded-xl border border-zinc-800 text-xs">
+                  <div className="space-y-3 bg-white dark:bg-[#141210] p-3.5 rounded-xl border border-[#e0dbce] dark:border-[#292524] text-xs shadow-sm">
                     {question.inputFormat && (
                       <div>
-                        <span className="font-semibold text-zinc-300 block mb-1">Input Format:</span>
-                        <p className="text-zinc-400 whitespace-pre-wrap">{question.inputFormat}</p>
+                        <span className="font-semibold text-stone-900 dark:text-stone-100 block mb-1">Input Format:</span>
+                        <p className="text-stone-600 dark:text-stone-400 whitespace-pre-wrap">{question.inputFormat}</p>
                       </div>
                     )}
                     {question.outputFormat && (
-                      <div className="pt-2 border-t border-zinc-800">
-                        <span className="font-semibold text-zinc-300 block mb-1">Output Format:</span>
-                        <p className="text-zinc-400 whitespace-pre-wrap">{question.outputFormat}</p>
+                      <div className="pt-2 border-t border-[#e0dbce] dark:border-[#292524]">
+                        <span className="font-semibold text-stone-900 dark:text-stone-100 block mb-1">Output Format:</span>
+                        <p className="text-stone-600 dark:text-stone-400 whitespace-pre-wrap">{question.outputFormat}</p>
                       </div>
                     )}
                   </div>
@@ -307,10 +321,10 @@ const CodingWorkspacePage = () => {
 
                 {question.constraints?.length > 0 && (
                   <div className="space-y-2">
-                    <h3 className="text-xs font-bold text-zinc-400 uppercase tracking-wider">
+                    <h3 className="text-xs font-bold text-stone-400 dark:text-stone-500 uppercase tracking-wider font-ibm-mono">
                       Constraints
                     </h3>
-                    <ul className="list-disc list-inside space-y-1 text-xs font-mono text-zinc-400 bg-zinc-900 p-3 rounded-lg border border-zinc-800">
+                    <ul className="list-disc list-inside space-y-1 text-xs font-ibm-mono text-stone-700 dark:text-stone-300 bg-white dark:bg-[#141210] p-3 rounded-lg border border-[#e0dbce] dark:border-[#292524]">
                       {question.constraints.map((c, i) => (
                         <li key={i}>{c}</li>
                       ))}
@@ -320,27 +334,27 @@ const CodingWorkspacePage = () => {
 
                 {question.examples?.length > 0 && (
                   <div className="space-y-3">
-                    <h3 className="text-xs font-bold text-zinc-400 uppercase tracking-wider">
+                    <h3 className="text-xs font-bold text-stone-400 dark:text-stone-500 uppercase tracking-wider font-ibm-mono">
                       Examples
                     </h3>
                     {question.examples.map((ex, idx) => (
-                      <div key={idx} className="bg-zinc-900 p-3.5 rounded-xl border border-zinc-800 space-y-2 text-xs">
-                        <span className="font-bold text-violet-400 uppercase">Example {idx + 1}</span>
+                      <div key={idx} className="bg-white dark:bg-[#141210] p-3.5 rounded-xl border border-[#e0dbce] dark:border-[#292524] space-y-2 text-xs shadow-sm">
+                        <span className="font-bold text-amber-700 dark:text-amber-400 uppercase font-ibm-mono text-[11px]">Example {idx + 1}</span>
                         <div>
-                          <span className="text-zinc-500 font-semibold block mb-0.5">Input:</span>
-                          <pre className="bg-zinc-950 p-2 rounded text-zinc-200 font-mono whitespace-pre-wrap">
+                          <span className="text-stone-500 dark:text-stone-400 font-semibold block mb-0.5">Input:</span>
+                          <pre className="bg-[#f6f4ee] dark:bg-[#1c1917] p-2 rounded text-stone-800 dark:text-stone-200 font-ibm-mono whitespace-pre-wrap border border-[#e0dbce] dark:border-[#292524]">
                             {ex.input}
                           </pre>
                         </div>
                         <div>
-                          <span className="text-zinc-500 font-semibold block mb-0.5">Output:</span>
-                          <pre className="bg-zinc-950 p-2 rounded text-zinc-200 font-mono whitespace-pre-wrap">
+                          <span className="text-stone-500 dark:text-stone-400 font-semibold block mb-0.5">Output:</span>
+                          <pre className="bg-[#f6f4ee] dark:bg-[#1c1917] p-2 rounded text-stone-800 dark:text-stone-200 font-ibm-mono whitespace-pre-wrap border border-[#e0dbce] dark:border-[#292524]">
                             {ex.output}
                           </pre>
                         </div>
                         {ex.explanation && (
-                          <p className="text-zinc-400 text-[11px] pt-1 border-t border-zinc-800/80">
-                            <strong>Explanation: </strong>{ex.explanation}
+                          <p className="text-stone-600 dark:text-stone-400 text-[11px] pt-1 border-t border-[#e0dbce] dark:border-[#292524]">
+                            <strong className="text-stone-800 dark:text-stone-200">Explanation: </strong>{ex.explanation}
                           </p>
                         )}
                       </div>
@@ -351,36 +365,36 @@ const CodingWorkspacePage = () => {
             ) : (
               /* Past Submissions Tab */
               <div className="space-y-3">
-                <h3 className="text-xs font-bold text-zinc-400 uppercase tracking-wider">
+                <h3 className="text-xs font-bold text-stone-400 dark:text-stone-500 uppercase tracking-wider font-ibm-mono">
                   Submission History
                 </h3>
                 {submissionsHistory.length === 0 ? (
-                  <p className="text-zinc-500 text-xs py-6 text-center">
+                  <p className="text-stone-500 dark:text-stone-400 text-xs py-6 text-center">
                     No submissions made yet for this question.
                   </p>
                 ) : (
                   submissionsHistory.map((sub) => (
                     <div
                       key={sub._id}
-                      className="p-3 bg-zinc-900 border border-zinc-800 rounded-xl space-y-1.5 text-xs"
+                      className="p-3 bg-white dark:bg-[#141210] border border-[#e0dbce] dark:border-[#292524] rounded-xl space-y-1.5 text-xs shadow-sm"
                     >
                       <div className="flex items-center justify-between">
                         <span
-                          className={`font-semibold inline-flex items-center gap-1 ${
-                            sub.status === 'accepted' ? 'text-emerald-400' : 'text-amber-400'
+                          className={`font-semibold inline-flex items-center gap-1 font-ibm-mono text-xs ${
+                            sub.status === 'accepted' ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'
                           }`}
                         >
                           {sub.status === 'accepted' ? <CheckCircle2 size={13} /> : <AlertCircle size={13} />}
                           {sub.status.toUpperCase()}
                         </span>
-                        <span className="text-zinc-500 font-mono text-[10px]">
+                        <span className="text-stone-400 dark:text-stone-500 font-ibm-mono text-[10px]">
                           {new Date(sub.createdAt).toLocaleTimeString()}
                         </span>
                       </div>
-                      <div className="flex items-center justify-between text-[11px] text-zinc-400">
+                      <div className="flex items-center justify-between text-[11px] text-stone-600 dark:text-stone-400">
                         <span>Language: {sub.language}</span>
                         {sub.evaluation && (
-                          <span>
+                          <span className="font-ibm-mono font-medium text-stone-800 dark:text-stone-200">
                             {sub.evaluation.passedTests}/{sub.evaluation.totalTests} Passed
                           </span>
                         )}
@@ -394,14 +408,14 @@ const CodingWorkspacePage = () => {
         </div>
 
         {/* Right Pane: Code Editor + Bottom Console Drawer */}
-        <div className="w-full md:w-[55%] h-full flex flex-col bg-zinc-950 overflow-hidden">
+        <div className="w-full md:w-[55%] h-full flex flex-col bg-white dark:bg-[#141210] overflow-hidden">
           {/* Monaco Editor Wrapper */}
-          <div className="flex-1 relative overflow-hidden">
+          <div className="flex-1 relative overflow-hidden bg-white dark:bg-[#141210]">
             <Editor
               height="100%"
               language={language === 'java' ? 'java' : language === 'python' ? 'python' : 'cpp'}
               value={code}
-              theme="vs-dark"
+              theme={isDark ? 'vs-dark' : 'vs'}
               onChange={(val) => setCode(val || '')}
               options={{
                 fontSize,
@@ -410,40 +424,40 @@ const CodingWorkspacePage = () => {
                 wordWrap: 'on',
                 automaticLayout: true,
                 padding: { top: 12 },
-                fontFamily: "'JetBrains Mono', 'Fira Code', monospace",
+                fontFamily: "'IBM Plex Mono', 'JetBrains Mono', 'Fira Code', monospace",
               }}
             />
           </div>
 
           {/* Bottom Console Drawer */}
           <div
-            className={`border-t border-zinc-800 bg-zinc-900/90 backdrop-blur-md flex flex-col transition-all duration-200 ${
+            className={`border-t border-[#e0dbce] dark:border-[#292524] bg-white dark:bg-[#141210] flex flex-col transition-all duration-200 ${
               isConsoleOpen ? 'h-64' : 'h-10'
             }`}
           >
             {/* Console Header Bar */}
-            <div className="h-10 bg-zinc-900 px-4 flex items-center justify-between border-b border-zinc-800 text-xs">
+            <div className="h-10 bg-[#faf8f4] dark:bg-[#1c1917] px-4 flex items-center justify-between border-b border-[#e0dbce] dark:border-[#292524] text-xs">
               <div className="flex items-center gap-4">
                 <button
                   onClick={() => { setBottomTab('run'); setIsConsoleOpen(true); }}
-                  className={`font-semibold flex items-center gap-1.5 transition-colors ${
-                    bottomTab === 'run' ? 'text-white' : 'text-zinc-400 hover:text-zinc-200'
+                  className={`font-semibold flex items-center gap-1.5 transition-colors font-ibm-sans ${
+                    bottomTab === 'run' ? 'text-amber-800 dark:text-amber-400 font-bold border-b-2 border-amber-600 dark:border-amber-500 py-2' : 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200 py-2'
                   }`}
                 >
                   <Terminal size={14} /> Console Output
                 </button>
                 <button
                   onClick={() => { setBottomTab('submit'); setIsConsoleOpen(true); }}
-                  className={`font-semibold flex items-center gap-1.5 transition-colors ${
-                    bottomTab === 'submit' ? 'text-white' : 'text-zinc-400 hover:text-zinc-200'
+                  className={`font-semibold flex items-center gap-1.5 transition-colors font-ibm-sans ${
+                    bottomTab === 'submit' ? 'text-amber-800 dark:text-amber-400 font-bold border-b-2 border-amber-600 dark:border-amber-500 py-2' : 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200 py-2'
                   }`}
                 >
                   <CheckCircle2 size={14} /> Evaluation Results
                 </button>
                 <button
                   onClick={() => { setBottomTab('custom'); setIsConsoleOpen(true); }}
-                  className={`font-semibold flex items-center gap-1.5 transition-colors ${
-                    bottomTab === 'custom' ? 'text-white' : 'text-zinc-400 hover:text-zinc-200'
+                  className={`font-semibold flex items-center gap-1.5 transition-colors font-ibm-sans ${
+                    bottomTab === 'custom' ? 'text-amber-800 dark:text-amber-400 font-bold border-b-2 border-amber-600 dark:border-amber-500 py-2' : 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200 py-2'
                   }`}
                 >
                   Custom Stdin Input
@@ -452,7 +466,7 @@ const CodingWorkspacePage = () => {
 
               <button
                 onClick={() => setIsConsoleOpen((p) => !p)}
-                className="text-zinc-400 hover:text-white p-1"
+                className="text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 p-1 rounded hover:bg-stone-100 dark:hover:bg-[#292524] transition-colors"
                 title={isConsoleOpen ? 'Collapse console' : 'Expand console'}
               >
                 {isConsoleOpen ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
@@ -461,28 +475,28 @@ const CodingWorkspacePage = () => {
 
             {/* Console Content Area */}
             {isConsoleOpen && (
-              <div className="flex-1 p-4 overflow-y-auto text-xs font-mono">
+              <div className="flex-1 p-4 overflow-y-auto text-xs font-ibm-mono bg-[#f6f4ee] dark:bg-[#0c0a09]">
                 {bottomTab === 'run' && (
                   <div>
                     {running ? (
-                      <div className="text-zinc-400 flex items-center gap-2">
-                        <div className="spinner w-4 h-4" /> Running your code...
+                      <div className="text-stone-500 dark:text-stone-400 flex items-center gap-2">
+                        <div className="spinner w-4 h-4 border-stone-300 dark:border-stone-700 border-t-amber-600 dark:border-t-amber-500" /> Running your code...
                       </div>
                     ) : runResult ? (
                       <div className="space-y-3">
-                        <div className="flex items-center justify-between text-zinc-400 border-b border-zinc-800 pb-2">
-                          <span className="font-semibold text-zinc-200">
-                            Status: <strong className="uppercase text-emerald-400">{runResult.status}</strong>
+                        <div className="flex items-center justify-between text-stone-500 dark:text-stone-400 border-b border-[#e0dbce] dark:border-[#292524] pb-2">
+                          <span className="font-semibold text-stone-800 dark:text-stone-200">
+                            Status: <strong className="uppercase text-emerald-700 dark:text-emerald-400">{runResult.status}</strong>
                           </span>
                           {runResult.executionTimeMs && (
-                            <span>Time: {runResult.executionTimeMs}ms</span>
+                            <span className="font-ibm-mono text-stone-500 dark:text-stone-400">Time: {runResult.executionTimeMs}ms</span>
                           )}
                         </div>
 
                         {runResult.stdout && (
                           <div>
-                            <span className="text-zinc-500 font-sans block mb-1">Standard Output:</span>
-                            <pre className="bg-zinc-950 p-2.5 rounded border border-zinc-800 text-zinc-100 whitespace-pre-wrap">
+                            <span className="text-stone-500 dark:text-stone-400 font-ibm-sans font-medium block mb-1">Standard Output:</span>
+                            <pre className="bg-white dark:bg-[#141210] p-2.5 rounded border border-[#e0dbce] dark:border-[#292524] text-stone-800 dark:text-stone-200 whitespace-pre-wrap font-ibm-mono shadow-sm">
                               {runResult.stdout}
                             </pre>
                           </div>
@@ -490,8 +504,8 @@ const CodingWorkspacePage = () => {
 
                         {runResult.stderr && (
                           <div>
-                            <span className="text-red-400 font-sans block mb-1">Error Stream:</span>
-                            <pre className="bg-red-950/20 p-2.5 rounded border border-red-900/30 text-red-400 whitespace-pre-wrap">
+                            <span className="text-rose-700 dark:text-rose-400 font-ibm-sans font-medium block mb-1">Error Stream:</span>
+                            <pre className="bg-rose-50 dark:bg-rose-950/30 p-2.5 rounded border border-rose-200 dark:border-rose-900/40 text-rose-700 dark:text-rose-400 whitespace-pre-wrap font-ibm-mono">
                               {runResult.stderr}
                             </pre>
                           </div>
@@ -499,15 +513,15 @@ const CodingWorkspacePage = () => {
 
                         {runResult.compile_output && (
                           <div>
-                            <span className="text-amber-400 font-sans block mb-1">Compilation Output:</span>
-                            <pre className="bg-amber-950/20 p-2.5 rounded border border-amber-900/30 text-amber-400 whitespace-pre-wrap">
+                            <span className="text-amber-800 dark:text-amber-400 font-ibm-sans font-medium block mb-1">Compilation Output:</span>
+                            <pre className="bg-amber-50 dark:bg-amber-950/30 p-2.5 rounded border border-amber-200 dark:border-amber-900/40 text-amber-800 dark:text-amber-400 whitespace-pre-wrap font-ibm-mono">
                               {runResult.compile_output}
                             </pre>
                           </div>
                         )}
                       </div>
                     ) : (
-                      <p className="text-zinc-500">Click &quot;Run Code&quot; to test execution with your custom input.</p>
+                      <p className="text-stone-500 dark:text-stone-400 font-ibm-sans">Click &quot;Run Code&quot; to test execution with your custom input.</p>
                     )}
                   </div>
                 )}
@@ -515,24 +529,24 @@ const CodingWorkspacePage = () => {
                 {bottomTab === 'submit' && (
                   <div>
                     {submitting ? (
-                      <div className="text-zinc-400 flex items-center gap-2">
-                        <div className="spinner w-4 h-4" /> Evaluating all test cases against sandbox...
+                      <div className="text-stone-500 dark:text-stone-400 flex items-center gap-2">
+                        <div className="spinner w-4 h-4 border-stone-300 dark:border-stone-700 border-t-amber-600 dark:border-t-amber-500" /> Evaluating all test cases against sandbox...
                       </div>
                     ) : submissionResult ? (
                       <div className="space-y-3">
-                        <div className="flex items-center justify-between border-b border-zinc-800 pb-2">
-                          <span className={`text-sm font-bold uppercase ${
-                            submissionResult.status === 'accepted' ? 'text-emerald-400' : 'text-amber-400'
+                        <div className="flex items-center justify-between border-b border-[#e0dbce] dark:border-[#292524] pb-2">
+                          <span className={`text-sm font-bold uppercase font-ibm-mono ${
+                            submissionResult.status === 'accepted' ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'
                           }`}>
                             {submissionResult.status.replace(/_/g, ' ')}
                           </span>
-                          <span className="text-zinc-300 font-semibold">
+                          <span className="text-stone-700 dark:text-stone-300 font-semibold font-ibm-mono">
                             Passed: {submissionResult.passedTests} / {submissionResult.totalTests} Tests
                           </span>
                         </div>
 
                         {submissionResult.errorMessage && (
-                          <pre className="bg-red-950/20 border border-red-900/30 p-2.5 rounded text-red-400 whitespace-pre-wrap">
+                          <pre className="bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/40 p-2.5 rounded text-rose-700 dark:text-rose-400 whitespace-pre-wrap font-ibm-mono">
                             {submissionResult.errorMessage}
                           </pre>
                         )}
@@ -542,19 +556,19 @@ const CodingWorkspacePage = () => {
                           {submissionResult.testResults?.map((t) => (
                             <div
                               key={t.testCaseIndex}
-                              className={`p-2.5 rounded-lg border flex items-center justify-between ${
+                              className={`p-2.5 rounded-lg border flex items-center justify-between shadow-sm ${
                                 t.passed
-                                  ? 'bg-emerald-950/15 border-emerald-500/20 text-emerald-400'
-                                  : 'bg-red-950/15 border-red-500/20 text-red-400'
+                                  ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/40 text-emerald-800 dark:text-emerald-400'
+                                  : 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900/40 text-rose-800 dark:text-rose-400'
                               }`}
                             >
                               <div className="flex items-center gap-2">
                                 {t.passed ? <CheckCircle2 size={14} /> : <XCircle size={14} />}
-                                <span>
+                                <span className="font-ibm-sans">
                                   Test Case #{t.testCaseIndex} {t.isHidden ? '(Hidden Test)' : '(Visible Test)'}
                                 </span>
                               </div>
-                              <span className="font-bold text-[11px] uppercase">
+                              <span className="font-bold text-[11px] uppercase font-ibm-mono">
                                 {t.passed ? 'Passed' : t.error || 'Failed'}
                               </span>
                             </div>
@@ -562,20 +576,20 @@ const CodingWorkspacePage = () => {
                         </div>
                       </div>
                     ) : (
-                      <p className="text-zinc-500">Click &quot;Submit&quot; to evaluate your code against the full test suite.</p>
+                      <p className="text-stone-500 dark:text-stone-400 font-ibm-sans">Click &quot;Submit&quot; to evaluate your code against the full test suite.</p>
                     )}
                   </div>
                 )}
 
                 {bottomTab === 'custom' && (
-                  <div className="space-y-2">
-                    <span className="text-zinc-400 font-sans block">Custom Standard Input (stdin):</span>
+                  <div className="space-y-2 font-ibm-sans">
+                    <span className="text-stone-700 dark:text-stone-300 font-medium block">Custom Standard Input (stdin):</span>
                     <textarea
                       rows={4}
                       value={customInput}
                       onChange={(e) => setCustomInput(e.target.value)}
                       placeholder="Enter values to feed into standard input..."
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-zinc-100 font-mono text-xs outline-none focus:border-violet-500"
+                      className="w-full bg-white dark:bg-[#141210] border border-[#e0dbce] dark:border-[#292524] rounded-lg p-2.5 text-stone-900 dark:text-stone-100 font-ibm-mono text-xs outline-none focus:border-amber-600 focus:ring-1 focus:ring-amber-500/20 shadow-sm"
                     />
                   </div>
                 )}

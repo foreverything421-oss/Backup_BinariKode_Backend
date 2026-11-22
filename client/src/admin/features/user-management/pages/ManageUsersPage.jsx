@@ -1,16 +1,37 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
   Users, Search, Filter, RefreshCw, CheckCircle, Clock,
-  ChevronLeft, ChevronRight, GraduationCap, Shield, User as UserIcon
+  ChevronLeft, ChevronRight, Terminal, Building2
 } from 'lucide-react';
 import { adminService } from '@/admin/services/adminService';
+import { platformService } from '@/admin/services/platformService';
+import { useAuth } from '@/auth/hooks/useAuth';
+import RoleBadge from '@/shared/components/RoleBadge';
 import toast from 'react-hot-toast';
 
 const ManageUsersPage = () => {
+  const { user } = useAuth();
+  const isSuperAdmin = user?.role === 'super_admin';
+
   const [users, setUsers] = useState([]);
+  const [organizations, setOrganizations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [pagination, setPagination] = useState({ page: 1, limit: 15, total: 0, totalPages: 1 });
-  const [filters, setFilters] = useState({ search: '', role: '', isActive: '' });
+  const [filters, setFilters] = useState({ search: '', role: '', isActive: '', collegeId: '' });
+
+  useEffect(() => {
+    if (isSuperAdmin) {
+      const fetchOrgs = async () => {
+        try {
+          const res = await platformService.getOrganizations();
+          setOrganizations(res.data?.colleges || res.colleges || res.data || []);
+        } catch (err) {
+          console.error('Failed to load organizations', err);
+        }
+      };
+      fetchOrgs();
+    }
+  }, [isSuperAdmin]);
 
   const fetchUsers = useCallback(async (page = 1) => {
     setLoading(true);
@@ -21,6 +42,7 @@ const ManageUsersPage = () => {
         search: filters.search || undefined,
         role: filters.role || undefined,
         isActive: filters.isActive !== '' ? filters.isActive : undefined,
+        collegeId: filters.collegeId || undefined,
       };
       const res = await adminService.getUsers(params);
       setUsers(res.data.data.users || []);
@@ -39,48 +61,28 @@ const ManageUsersPage = () => {
     return () => clearTimeout(timer);
   }, [fetchUsers]);
 
-  const getRoleBadge = (role) => {
-    switch (role) {
-      case 'admin':
-        return (
-          <span className="badge-role-admin inline-flex items-center gap-1">
-            <Shield size={12} /> Admin
-          </span>
-        );
-      case 'teacher':
-        return (
-          <span className="badge-role-teacher inline-flex items-center gap-1">
-            <GraduationCap size={12} /> Teacher
-          </span>
-        );
-      default:
-        return (
-          <span className="badge-role-student inline-flex items-center gap-1">
-            <UserIcon size={12} /> Student
-          </span>
-        );
-    }
-  };
+  // Roll numbers only exist for students; hide the column when viewing staff only
+  const showRoll = !filters.role || filters.role === 'student';
 
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="space-y-6 animate-fade-in font-ibm-sans">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold text-white flex items-center gap-2.5">
-            <Users className="text-blue-400" size={26} />
+          <h2 className="text-2xl font-extrabold text-stone-900 dark:text-stone-100 flex items-center gap-2.5 tracking-tight">
+            <Terminal className="text-amber-700 dark:text-amber-400" size={24} />
             Registered Users Directory
           </h2>
-          <p className="text-zinc-400 text-sm mt-1">
-            View registered student and faculty accounts that have completed registration.
+          <p className="text-stone-500 dark:text-stone-400 text-sm mt-1">
+            View student, faculty and admin accounts that have completed registration and email verification.
           </p>
         </div>
       </div>
 
       {/* Filters & Search */}
-      <div className="card p-4 flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+      <div className="card p-3.5 flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
         <div className="relative flex-1">
-          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400" />
+          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400 dark:text-stone-500" />
           <input
             type="text"
             placeholder="Search registered users by name, email, or roll number..."
@@ -90,26 +92,43 @@ const ManageUsersPage = () => {
           />
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex items-center gap-1.5 text-zinc-400 text-xs font-medium pl-1">
+        <div className="flex items-center gap-2 flex-wrap font-ibm-mono">
+          <div className="flex items-center gap-1.5 text-stone-500 dark:text-stone-400 text-xs font-medium pl-1">
             <Filter size={14} /> Filter:
           </div>
+
+          {/* Super Admin Organization Filter */}
+          {isSuperAdmin && (
+            <select
+              value={filters.collegeId}
+              onChange={(e) => setFilters((p) => ({ ...p, collegeId: e.target.value }))}
+              className="input py-1.5 px-3 text-xs w-auto cursor-pointer border-purple-300 dark:border-purple-800/60 bg-purple-500/5 font-ibm-mono"
+            >
+              <option value="">All Organizations</option>
+              {organizations.map((org) => (
+                <option key={org._id} value={org._id}>
+                  {org.name}
+                </option>
+              ))}
+            </select>
+          )}
 
           <select
             value={filters.role}
             onChange={(e) => setFilters((p) => ({ ...p, role: e.target.value }))}
-            className="input py-2 text-xs w-auto cursor-pointer"
+            className="input py-1.5 px-3 text-xs w-auto cursor-pointer"
           >
             <option value="">All Roles</option>
             <option value="student">Students</option>
             <option value="teacher">Teachers</option>
-            <option value="admin">Admins</option>
+            <option value="hod">HODs</option>
+            <option value="college_admin">College Admins</option>
           </select>
 
           <select
             value={filters.isActive}
             onChange={(e) => setFilters((p) => ({ ...p, isActive: e.target.value }))}
-            className="input py-2 text-xs w-auto cursor-pointer"
+            className="input py-1.5 px-3 text-xs w-auto cursor-pointer"
           >
             <option value="">All Status</option>
             <option value="true">Active Only</option>
@@ -118,7 +137,7 @@ const ManageUsersPage = () => {
 
           <button
             onClick={() => fetchUsers(pagination.page)}
-            className="btn-ghost p-2 text-zinc-400 hover:text-zinc-200"
+            className="btn-ghost p-2 text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 cursor-pointer"
             title="Refresh"
           >
             <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
@@ -127,55 +146,70 @@ const ManageUsersPage = () => {
       </div>
 
       {/* Table */}
-      <div className="card p-0 overflow-hidden border-zinc-800">
+      <div className="card p-0 overflow-hidden shadow-sm">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-zinc-800/60 border-b border-zinc-800 text-xs uppercase text-zinc-400 font-semibold">
+          <table className="w-full text-left text-sm font-ibm-sans">
+            <thead className="bg-[#f6f4ee] dark:bg-[#1c1917] border-b border-[#e0dbce] dark:border-[#292524] text-xs uppercase text-stone-600 dark:text-stone-300 font-semibold font-ibm-mono">
               <tr>
                 <th className="px-5 py-3.5">User</th>
-                <th className="px-5 py-3.5">Roll No</th>
+                {showRoll && <th className="px-5 py-3.5">Roll No</th>}
                 <th className="px-5 py-3.5">Role</th>
+                {isSuperAdmin && <th className="px-5 py-3.5">Organization</th>}
                 <th className="px-5 py-3.5">Verification</th>
                 <th className="px-5 py-3.5">Account Status</th>
                 <th className="px-5 py-3.5">Last Login</th>
                 <th className="px-5 py-3.5">Registered</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-800/60">
+            <tbody className="divide-y divide-[#e0dbce]/60 dark:divide-[#292524]/60 font-ibm-sans">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-zinc-400">
+                  <td colSpan={(showRoll ? 7 : 6) + (isSuperAdmin ? 1 : 0)} className="py-12 text-center text-stone-500 dark:text-stone-400">
                     <div className="spinner w-8 h-8 mx-auto mb-2" />
                     Loading users...
                   </td>
                 </tr>
               ) : users.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-zinc-500">
-                    <Users size={36} className="mx-auto mb-2 opacity-30" />
+                  <td colSpan={(showRoll ? 7 : 6) + (isSuperAdmin ? 1 : 0)} className="py-12 text-center text-stone-400 dark:text-stone-500 font-ibm-mono text-xs">
+                    <Users size={36} className="mx-auto mb-2 opacity-40 text-stone-400" />
                     No registered users found matching the query.
                   </td>
                 </tr>
               ) : (
                 users.map((u) => (
-                  <tr key={u._id} className="hover:bg-zinc-800/30 transition-colors">
+                  <tr key={u._id} className="hover:bg-stone-50/70 dark:hover:bg-[#1c1917]/50 transition-colors">
                     <td className="px-5 py-3.5">
                       <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full bg-violet-600/20 text-violet-300 border border-violet-500/30 flex items-center justify-center font-bold text-xs">
+                        <div className="w-8 h-8 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-800/60 flex items-center justify-center font-bold font-ibm-mono text-xs">
                           {u.fullName?.charAt(0)?.toUpperCase() || 'U'}
                         </div>
                         <div>
-                          <p className="font-medium text-white">{u.fullName}</p>
-                          <p className="text-xs text-zinc-400 font-mono">{u.email}</p>
+                          <p className="font-semibold text-stone-900 dark:text-stone-100">{u.fullName}</p>
+                          <p className="text-xs text-stone-500 dark:text-stone-400 font-ibm-mono">{u.email}</p>
                         </div>
                       </div>
                     </td>
-                    <td className="px-5 py-3.5 font-mono text-zinc-300 text-xs">
-                      {u.rollNumber || <span className="text-zinc-600">—</span>}
-                    </td>
+                    {showRoll && (
+                      <td className="px-5 py-3.5 font-ibm-mono text-stone-700 dark:text-stone-300 text-xs">
+                        {u.role === 'student' && u.rollNumber ? u.rollNumber : <span className="text-stone-400 dark:text-stone-500">—</span>}
+                      </td>
+                    )}
                     <td className="px-5 py-3.5">
-                      {getRoleBadge(u.role)}
+                      <RoleBadge role={u.role} />
                     </td>
+                    {isSuperAdmin && (
+                      <td className="px-5 py-3.5">
+                        {u.collegeId ? (
+                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-purple-500/10 text-purple-700 dark:text-purple-300 border border-purple-500/20">
+                            <Building2 size={12} className="text-purple-600 dark:text-purple-400" />
+                            <span>{u.collegeId.name}</span>
+                          </span>
+                        ) : (
+                          <span className="text-xs text-stone-400 font-ibm-mono">Platform Admin</span>
+                        )}
+                      </td>
+                    )}
                     <td className="px-5 py-3.5">
                       {u.isEmailVerified ? (
                         <span className="badge-accepted">
@@ -188,16 +222,16 @@ const ManageUsersPage = () => {
                       )}
                     </td>
                     <td className="px-5 py-3.5">
-                      <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium ${
+                      <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-ibm-mono font-medium ${
                         u.isActive
-                          ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/20'
-                          : 'bg-zinc-500/15 text-zinc-400 border border-zinc-500/20'
+                          ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-800/50'
+                          : 'bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 border border-stone-300 dark:border-stone-700'
                       }`}>
-                        <span className={`w-1.5 h-1.5 rounded-full ${u.isActive ? 'bg-emerald-400' : 'bg-zinc-500'}`} />
+                        <span className={`w-1.5 h-1.5 rounded-full ${u.isActive ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-stone-400'}`} />
                         {u.isActive ? 'Active' : 'Deactivated'}
                       </span>
                     </td>
-                    <td className="px-5 py-3.5 text-zinc-400 text-xs">
+                    <td className="px-5 py-3.5 text-stone-500 dark:text-stone-400 text-xs font-ibm-mono">
                       {u.lastLoginAt ? (
                         new Date(u.lastLoginAt).toLocaleString(undefined, {
                           month: 'short',
@@ -206,10 +240,10 @@ const ManageUsersPage = () => {
                           minute: '2-digit',
                         })
                       ) : (
-                        <span className="text-zinc-600">Never</span>
+                        <span className="text-stone-400 dark:text-stone-500">Never</span>
                       )}
                     </td>
-                    <td className="px-5 py-3.5 text-zinc-400 text-xs">
+                    <td className="px-5 py-3.5 text-stone-500 dark:text-stone-400 text-xs font-ibm-mono">
                       {new Date(u.createdAt).toLocaleDateString(undefined, {
                         month: 'short',
                         day: 'numeric',
@@ -225,7 +259,7 @@ const ManageUsersPage = () => {
 
         {/* Pagination */}
         {!loading && pagination.total > 0 && (
-          <div className="flex items-center justify-between px-5 py-3.5 border-t border-zinc-800 bg-zinc-900/50 text-xs text-zinc-400">
+          <div className="flex items-center justify-between px-5 py-3.5 border-t border-[#e0dbce] dark:border-[#292524] bg-[#f6f4ee]/70 dark:bg-[#1c1917]/70 text-xs text-stone-600 dark:text-stone-300 font-ibm-mono">
             <div>
               Showing {((pagination.page - 1) * pagination.limit) + 1} to{' '}
               {Math.min(pagination.page * pagination.limit, pagination.total)} of {pagination.total} registered users
@@ -238,7 +272,7 @@ const ManageUsersPage = () => {
               >
                 <ChevronLeft size={14} /> Previous
               </button>
-              <span className="px-2 font-medium text-zinc-300">
+              <span className="px-2 font-medium text-stone-800 dark:text-stone-200">
                 Page {pagination.page} of {pagination.totalPages}
               </span>
               <button

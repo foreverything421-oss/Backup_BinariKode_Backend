@@ -1,16 +1,38 @@
+import RoleBadge from '@/shared/components/RoleBadge';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Shield, UserPlus, Upload, Search, Filter, CheckCircle2,
-  AlertCircle, Trash2, X, FileText, Download, RefreshCw, ChevronLeft, ChevronRight
+  AlertCircle, Trash2, X, FileText, Download, RefreshCw, ChevronLeft, ChevronRight, Terminal, Building2
 } from 'lucide-react';
 import { adminService } from '@/admin/services/adminService';
+import { platformService } from '@/admin/services/platformService';
+import { useAuth } from '@/auth/hooks/useAuth';
 import toast from 'react-hot-toast';
 
 const ManageEmailsPage = () => {
+  const { user } = useAuth();
+  const isSuperAdmin = user?.role === 'super_admin';
+
   const [emails, setEmails] = useState([]);
+  const [organizations, setOrganizations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [pagination, setPagination] = useState({ page: 1, limit: 15, total: 0, totalPages: 1 });
-  const [filters, setFilters] = useState({ search: '', role: '', isActive: '' });
+  const [filters, setFilters] = useState({ search: '', role: '', isActive: '', collegeId: '' });
+
+  // Fetch organizations if super admin
+  useEffect(() => {
+    if (isSuperAdmin) {
+      const fetchOrgs = async () => {
+        try {
+          const res = await platformService.getOrganizations();
+          setOrganizations(res.data?.colleges || res.colleges || res.data || []);
+        } catch (err) {
+          console.error('Failed to load organizations', err);
+        }
+      };
+      fetchOrgs();
+    }
+  }, [isSuperAdmin]);
 
   // Modal states
   const [showAddModal, setShowAddModal] = useState(false);
@@ -35,6 +57,7 @@ const ManageEmailsPage = () => {
         search: filters.search || undefined,
         role: filters.role || undefined,
         isActive: filters.isActive !== '' ? filters.isActive : undefined,
+        collegeId: filters.collegeId || undefined,
       };
       const res = await adminService.getAuthorizedEmails(params);
       setEmails(res.data.data.authorizedEmails || []);
@@ -142,28 +165,17 @@ const ManageEmailsPage = () => {
     URL.revokeObjectURL(url);
   };
 
-  const getRoleBadge = (role) => {
-    switch (role) {
-      case 'admin':
-        return <span className="badge-role-admin">Admin</span>;
-      case 'teacher':
-        return <span className="badge-role-teacher">Teacher</span>;
-      default:
-        return <span className="badge-role-student">Student</span>;
-    }
-  };
-
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="space-y-6 animate-fade-in font-ibm-sans">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold text-white flex items-center gap-2.5">
-            <Shield className="text-violet-400" size={26} />
+          <h2 className="text-2xl font-extrabold text-stone-900 dark:text-stone-100 flex items-center gap-2.5 tracking-tight">
+            <Terminal className="text-amber-700 dark:text-amber-400" size={24} />
             Authorized Emails Allowlist
           </h2>
-          <p className="text-zinc-400 text-sm mt-1">
-            Control which email addresses are eligible to create accounts on the platform.
+          <p className="text-stone-500 dark:text-stone-400 text-sm mt-1">
+            Govern which campus email addresses are authorized to register and access platform modules.
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -192,9 +204,9 @@ const ManageEmailsPage = () => {
       </div>
 
       {/* Filters & Search */}
-      <div className="card p-4 flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+      <div className="card p-3.5 flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
         <div className="relative flex-1">
-          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400" />
+          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400 dark:text-stone-500" />
           <input
             type="text"
             placeholder="Search by email, name, or roll number..."
@@ -204,15 +216,31 @@ const ManageEmailsPage = () => {
           />
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex items-center gap-1.5 text-zinc-400 text-xs font-medium pl-1">
+        <div className="flex items-center gap-2 flex-wrap font-ibm-mono">
+          <div className="flex items-center gap-1.5 text-stone-500 dark:text-stone-400 text-xs font-medium pl-1">
             <Filter size={14} /> Filter:
           </div>
+
+          {/* Super Admin Organization Filter */}
+          {isSuperAdmin && (
+            <select
+              value={filters.collegeId}
+              onChange={(e) => setFilters((p) => ({ ...p, collegeId: e.target.value }))}
+              className="input py-1.5 px-3 text-xs w-auto cursor-pointer border-purple-300 dark:border-purple-800/60 bg-purple-500/5 font-ibm-mono"
+            >
+              <option value="">All Organizations</option>
+              {organizations.map((org) => (
+                <option key={org._id} value={org._id}>
+                  {org.name}
+                </option>
+              ))}
+            </select>
+          )}
 
           <select
             value={filters.role}
             onChange={(e) => setFilters((p) => ({ ...p, role: e.target.value }))}
-            className="input py-2 text-xs w-auto cursor-pointer"
+            className="input py-1.5 px-3 text-xs w-auto cursor-pointer"
           >
             <option value="">All Roles</option>
             <option value="student">Students</option>
@@ -223,7 +251,7 @@ const ManageEmailsPage = () => {
           <select
             value={filters.isActive}
             onChange={(e) => setFilters((p) => ({ ...p, isActive: e.target.value }))}
-            className="input py-2 text-xs w-auto cursor-pointer"
+            className="input py-1.5 px-3 text-xs w-auto cursor-pointer"
           >
             <option value="">All Status</option>
             <option value="true">Active Only</option>
@@ -232,7 +260,7 @@ const ManageEmailsPage = () => {
 
           <button
             onClick={() => fetchEmails(pagination.page)}
-            className="btn-ghost p-2 text-zinc-400 hover:text-zinc-200"
+            className="btn-ghost p-2 text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 cursor-pointer"
             title="Refresh"
           >
             <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
@@ -241,66 +269,79 @@ const ManageEmailsPage = () => {
       </div>
 
       {/* Table */}
-      <div className="card p-0 overflow-hidden border-zinc-800">
+      <div className="card p-0 overflow-hidden shadow-sm">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-zinc-800/60 border-b border-zinc-800 text-xs uppercase text-zinc-400 font-semibold">
+          <table className="w-full text-left text-sm font-ibm-sans">
+            <thead className="bg-[#f6f4ee] dark:bg-[#1c1917] border-b border-[#e0dbce] dark:border-[#292524] text-xs uppercase text-stone-600 dark:text-stone-300 font-semibold font-ibm-mono">
               <tr>
-                <th className="px-5 py-3.5">Name & Roll No</th>
+                <th className="px-5 py-3.5">Name</th>
                 <th className="px-5 py-3.5">Email Address</th>
                 <th className="px-5 py-3.5">Assigned Role</th>
+                {isSuperAdmin && <th className="px-5 py-3.5">Organization</th>}
                 <th className="px-5 py-3.5">Status</th>
                 <th className="px-5 py-3.5">Added Date</th>
                 <th className="px-5 py-3.5 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-800/60">
+            <tbody className="divide-y divide-[#e0dbce]/60 dark:divide-[#292524]/60 font-ibm-sans">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-zinc-400">
+                  <td colSpan={isSuperAdmin ? 7 : 6} className="py-12 text-center text-stone-500 dark:text-stone-400">
                     <div className="spinner w-8 h-8 mx-auto mb-2" />
                     Loading authorized emails...
                   </td>
                 </tr>
               ) : emails.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-zinc-500">
-                    <Shield size={36} className="mx-auto mb-2 opacity-30" />
+                  <td colSpan={isSuperAdmin ? 7 : 6} className="py-12 text-center text-stone-400 dark:text-stone-500 font-ibm-mono text-xs">
+                    <Shield size={36} className="mx-auto mb-2 opacity-40 text-stone-400" />
                     No authorized emails found matching your filters.
                   </td>
                 </tr>
               ) : (
                 emails.map((item) => (
-                  <tr key={item._id} className="hover:bg-zinc-800/30 transition-colors">
+                  <tr key={item._id} className="hover:bg-stone-50/70 dark:hover:bg-[#1c1917]/50 transition-colors">
                     <td className="px-5 py-3.5">
-                      <div className="font-medium text-white">{item.fullName}</div>
-                      {item.rollNumber ? (
-                        <div className="text-xs text-zinc-400 font-mono mt-0.5">{item.rollNumber}</div>
+                      <div className="font-semibold text-stone-900 dark:text-stone-100">{item.fullName}</div>
+                      {item.role === 'student' && item.rollNumber ? (
+                        <div className="text-xs text-stone-500 dark:text-stone-400 font-ibm-mono mt-0.5">{item.rollNumber}</div>
                       ) : (
-                        <div className="text-xs text-zinc-600">—</div>
+                        <div className="text-xs text-stone-400 dark:text-stone-500 font-ibm-mono">—</div>
                       )}
                     </td>
-                    <td className="px-5 py-3.5 font-mono text-zinc-300 text-xs">
+                    <td className="px-5 py-3.5 font-ibm-mono text-stone-700 dark:text-stone-300 text-xs">
                       {item.email}
                     </td>
                     <td className="px-5 py-3.5">
-                      {getRoleBadge(item.role)}
+                      {<RoleBadge role={item.role} withIcon={false} />}
                     </td>
+                    {isSuperAdmin && (
+                      <td className="px-5 py-3.5">
+                        {item.collegeId ? (
+                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-purple-500/10 text-purple-700 dark:text-purple-300 border border-purple-500/20">
+                            <Building2 size={12} className="text-purple-600 dark:text-purple-400" />
+                            <span>{item.collegeId.name}</span>
+                          </span>
+                        ) : (
+                          <span className="text-xs text-stone-400 font-ibm-mono">—</span>
+                        )}
+                      </td>
+                    )}
                     <td className="px-5 py-3.5">
                       <button
                         onClick={() => handleToggleActive(item)}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium cursor-pointer transition-colors ${
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-ibm-mono font-medium cursor-pointer transition-colors ${
                           item.isActive
-                            ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/25'
-                            : 'bg-zinc-500/15 text-zinc-400 border border-zinc-500/20 hover:bg-zinc-500/25'
+                            ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-800/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'
+                            : 'bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 border border-stone-300 dark:border-stone-700 hover:bg-stone-200 dark:hover:bg-stone-700'
                         }`}
                         title="Click to toggle status"
                       >
-                        <span className={`w-1.5 h-1.5 rounded-full ${item.isActive ? 'bg-emerald-400' : 'bg-zinc-500'}`} />
+                        <span className={`w-1.5 h-1.5 rounded-full ${item.isActive ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-stone-400'}`} />
                         {item.isActive ? 'Active' : 'Inactive'}
                       </button>
                     </td>
-                    <td className="px-5 py-3.5 text-zinc-400 text-xs">
+                    <td className="px-5 py-3.5 text-stone-500 dark:text-stone-400 text-xs font-ibm-mono">
                       {new Date(item.createdAt).toLocaleDateString(undefined, {
                         year: 'numeric',
                         month: 'short',
@@ -310,7 +351,7 @@ const ManageEmailsPage = () => {
                     <td className="px-5 py-3.5 text-right">
                       <button
                         onClick={() => handleDelete(item._id, item.email)}
-                        className="p-1.5 text-zinc-500 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
+                        className="p-1.5 text-stone-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-md transition-colors cursor-pointer"
                         title="Remove from allowlist"
                       >
                         <Trash2 size={16} />
@@ -325,7 +366,7 @@ const ManageEmailsPage = () => {
 
         {/* Pagination Bar */}
         {!loading && pagination.total > 0 && (
-          <div className="flex items-center justify-between px-5 py-3.5 border-t border-zinc-800 bg-zinc-900/50 text-xs text-zinc-400">
+          <div className="flex items-center justify-between px-5 py-3.5 border-t border-[#e0dbce] dark:border-[#292524] bg-[#f6f4ee]/70 dark:bg-[#1c1917]/70 text-xs text-stone-600 dark:text-stone-300 font-ibm-mono">
             <div>
               Showing {((pagination.page - 1) * pagination.limit) + 1} to{' '}
               {Math.min(pagination.page * pagination.limit, pagination.total)} of {pagination.total} records
@@ -338,7 +379,7 @@ const ManageEmailsPage = () => {
               >
                 <ChevronLeft size={14} /> Previous
               </button>
-              <span className="px-2 font-medium text-zinc-300">
+              <span className="px-2 font-medium text-stone-800 dark:text-stone-200">
                 Page {pagination.page} of {pagination.totalPages}
               </span>
               <button
@@ -355,32 +396,32 @@ const ManageEmailsPage = () => {
 
       {/* Add Single Email Modal */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
-          <div className="card max-w-md w-full border-zinc-700 shadow-2xl relative animate-slide-up">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-fade-in font-ibm-sans">
+          <div className="card max-w-md w-full shadow-2xl relative animate-slide-up p-6">
             <button
               onClick={() => setShowAddModal(false)}
-              className="absolute right-4 top-4 text-zinc-400 hover:text-zinc-200"
+              className="absolute right-4 top-4 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 cursor-pointer p-1"
             >
               <X size={18} />
             </button>
-            <h3 className="text-lg font-bold text-white mb-1 flex items-center gap-2">
-              <UserPlus size={18} className="text-violet-400" />
+            <h3 className="text-lg font-bold text-stone-900 dark:text-stone-100 mb-1 flex items-center gap-2">
+              <UserPlus size={18} className="text-amber-700 dark:text-amber-400" />
               Authorize New Email
             </h3>
-            <p className="text-zinc-400 text-xs mb-4">
-              Allows this user to register with their pre-assigned role.
+            <p className="text-stone-500 dark:text-stone-400 text-xs mb-4">
+              Allows this campus member to register with their pre-assigned role.
             </p>
 
             {addError && (
-              <div className="flex items-start gap-2 bg-red-500/10 border border-red-500/20 text-red-400 text-xs p-3 rounded-lg mb-4">
-                <AlertCircle size={15} className="flex-shrink-0 mt-0.5" />
+              <div className="flex items-start gap-2 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/40 text-red-700 dark:text-red-400 text-xs p-3 rounded-lg mb-4">
+                <AlertCircle size={15} className="flex-shrink-0 mt-0.5 text-red-600 dark:text-red-400" />
                 <span>{addError}</span>
               </div>
             )}
 
             <form onSubmit={handleAddSubmit} className="space-y-4">
               <div className="form-group">
-                <label className="label">Full Name <span className="text-red-400">*</span></label>
+                <label className="label">Full Name <span className="text-red-600">*</span></label>
                 <input
                   type="text"
                   required
@@ -392,7 +433,7 @@ const ManageEmailsPage = () => {
               </div>
 
               <div className="form-group">
-                <label className="label">Email Address <span className="text-red-400">*</span></label>
+                <label className="label">Email Address <span className="text-red-600">*</span></label>
                 <input
                   type="email"
                   required
@@ -405,11 +446,11 @@ const ManageEmailsPage = () => {
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="form-group">
-                  <label className="label">Role <span className="text-red-400">*</span></label>
+                  <label className="label">Role <span className="text-red-600">*</span></label>
                   <select
                     value={addForm.role}
                     onChange={(e) => setAddForm((p) => ({ ...p, role: e.target.value }))}
-                    className="input cursor-pointer"
+                    className="input cursor-pointer font-ibm-mono text-xs"
                   >
                     <option value="student">Student</option>
                     <option value="teacher">Teacher</option>
@@ -424,7 +465,7 @@ const ManageEmailsPage = () => {
                     placeholder="e.g. CS2024-001"
                     value={addForm.rollNumber}
                     onChange={(e) => setAddForm((p) => ({ ...p, rollNumber: e.target.value }))}
-                    className="input font-mono text-xs"
+                    className="input font-ibm-mono text-xs"
                   />
                 </div>
               </div>
@@ -453,35 +494,35 @@ const ManageEmailsPage = () => {
 
       {/* CSV Bulk Import Modal */}
       {showImportModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
-          <div className="card max-w-lg w-full border-zinc-700 shadow-2xl relative animate-slide-up max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-fade-in font-ibm-sans">
+          <div className="card max-w-lg w-full shadow-2xl relative animate-slide-up max-h-[90vh] overflow-y-auto p-6">
             <button
               onClick={() => setShowImportModal(false)}
-              className="absolute right-4 top-4 text-zinc-400 hover:text-zinc-200"
+              className="absolute right-4 top-4 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 cursor-pointer p-1"
             >
               <X size={18} />
             </button>
-            <h3 className="text-lg font-bold text-white mb-1 flex items-center gap-2">
-              <Upload size={18} className="text-violet-400" />
+            <h3 className="text-lg font-bold text-stone-900 dark:text-stone-100 mb-1 flex items-center gap-2">
+              <Upload size={18} className="text-amber-700 dark:text-amber-400" />
               Bulk Import Authorized Emails
             </h3>
-            <p className="text-zinc-400 text-xs mb-4">
+            <p className="text-stone-500 dark:text-stone-400 text-xs mb-4">
               Upload a CSV containing email addresses, assigned roles, and student names.
             </p>
 
             {/* Sample guide */}
-            <div className="bg-zinc-800/60 border border-zinc-700/80 rounded-lg p-3 mb-4 text-xs">
-              <div className="flex items-center justify-between mb-1.5">
-                <span className="font-semibold text-zinc-200">Required CSV Columns:</span>
+            <div className="bg-[#f6f4ee] dark:bg-[#1c1917] border border-[#e0dbce] dark:border-[#292524] rounded-lg p-3 mb-4 text-xs font-ibm-mono">
+              <div className="flex items-center justify-between mb-1.5 font-ibm-sans">
+                <span className="font-semibold text-stone-800 dark:text-stone-200">Required CSV Columns:</span>
                 <button
                   type="button"
                   onClick={handleDownloadSample}
-                  className="text-violet-400 hover:text-violet-300 font-medium inline-flex items-center gap-1"
+                  className="text-amber-700 dark:text-amber-400 hover:text-amber-800 dark:hover:text-amber-300 font-semibold inline-flex items-center gap-1 font-ibm-mono cursor-pointer"
                 >
                   <Download size={13} /> Download Sample
                 </button>
               </div>
-              <code className="text-zinc-400 font-mono block bg-zinc-900 px-2 py-1 rounded">
+              <code className="text-stone-700 dark:text-stone-300 font-mono block bg-white dark:bg-[#0c0a09] px-2 py-1 rounded border border-[#e0dbce] dark:border-[#292524]">
                 email,role,fullName,rollNumber
               </code>
             </div>
@@ -497,8 +538,8 @@ const ManageEmailsPage = () => {
                 }}
                 className={`border-2 border-dashed rounded-xl p-6 text-center cursor-pointer transition-colors ${
                   csvFile
-                    ? 'border-violet-500 bg-violet-500/5'
-                    : 'border-zinc-700 hover:border-zinc-500 bg-zinc-900/50'
+                    ? 'border-amber-600 bg-amber-500/5 dark:bg-amber-500/10'
+                    : 'border-[#cac4b5] dark:border-[#292524] hover:border-amber-600 dark:hover:border-amber-500 bg-[#f6f4ee]/50 dark:bg-[#1c1917]/50'
                 }`}
               >
                 <input
@@ -512,42 +553,42 @@ const ManageEmailsPage = () => {
                 />
                 {csvFile ? (
                   <div className="flex flex-col items-center">
-                    <FileText className="text-violet-400 mb-2" size={32} />
-                    <p className="text-white text-sm font-medium">{csvFile.name}</p>
-                    <p className="text-zinc-500 text-xs mt-0.5">
+                    <FileText className="text-amber-700 dark:text-amber-400 mb-2" size={32} />
+                    <p className="text-stone-900 dark:text-stone-100 text-sm font-semibold">{csvFile.name}</p>
+                    <p className="text-stone-500 dark:text-stone-400 text-xs font-ibm-mono mt-0.5">
                       {(csvFile.size / 1024).toFixed(1)} KB — Click to change file
                     </p>
                   </div>
                 ) : (
                   <div className="flex flex-col items-center">
-                    <Upload className="text-zinc-500 mb-2" size={32} />
-                    <p className="text-zinc-300 text-sm font-medium">
+                    <Upload className="text-stone-400 dark:text-stone-500 mb-2" size={32} />
+                    <p className="text-stone-700 dark:text-stone-300 text-sm font-medium">
                       Drag and drop your .csv file here
                     </p>
-                    <p className="text-zinc-500 text-xs mt-1">or click to browse from your device</p>
+                    <p className="text-stone-500 dark:text-stone-400 text-xs mt-1">or click to browse from your device</p>
                   </div>
                 )}
               </div>
 
               {/* Import Results Banner */}
               {importResult && (
-                <div className="space-y-2 animate-fade-in text-xs">
-                  <div className="flex items-center gap-2 p-3 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 rounded-lg">
-                    <CheckCircle2 size={16} />
+                <div className="space-y-2 animate-fade-in text-xs font-ibm-mono">
+                  <div className="flex items-center gap-2 p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/50 text-emerald-800 dark:text-emerald-300 rounded-lg">
+                    <CheckCircle2 size={16} className="text-emerald-600 dark:text-emerald-400" />
                     <span>{importResult.inserted} new authorized email(s) successfully added.</span>
                   </div>
 
                   {importResult.duplicates?.length > 0 && (
-                    <div className="p-3 bg-amber-500/10 border border-amber-500/20 text-amber-400 rounded-lg">
+                    <div className="p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/50 text-amber-900 dark:text-amber-300 rounded-lg">
                       <span className="font-semibold">{importResult.duplicates.length} duplicate email(s) skipped:</span>
-                      <div className="mt-1 text-[11px] text-amber-300/80 truncate">
+                      <div className="mt-1 text-[11px] text-amber-800 dark:text-amber-400 truncate">
                         {importResult.duplicates.join(', ')}
                       </div>
                     </div>
                   )}
 
                   {importResult.errors?.length > 0 && (
-                    <div className="p-3 bg-red-500/10 border border-red-500/20 text-red-400 rounded-lg max-h-36 overflow-y-auto">
+                    <div className="p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/50 text-red-800 dark:text-red-300 rounded-lg max-h-36 overflow-y-auto">
                       <span className="font-semibold">{importResult.errors.length} row error(s):</span>
                       <ul className="mt-1 space-y-1 list-disc list-inside">
                         {importResult.errors.map((err, idx) => (

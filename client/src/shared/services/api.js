@@ -8,9 +8,35 @@ const api = axios.create({
   },
 });
 
-// Request interceptor (for future token refresh logic)
+// Request interceptor (for tenant header & future token refresh logic)
 api.interceptors.request.use(
-  (config) => config,
+  (config) => {
+    if (typeof window !== 'undefined') {
+      const urlParams = new URLSearchParams(window.location.search);
+      const queryCollege = urlParams.get('college') || urlParams.get('collegeCode');
+      if (queryCollege) {
+        localStorage.setItem('collegeCode', queryCollege);
+      }
+
+      const storedCollegeCode =
+        localStorage.getItem('collegeCode') ||
+        sessionStorage.getItem('collegeCode');
+
+      if (storedCollegeCode && !config.headers['X-College-Code']) {
+        config.headers['X-College-Code'] = storedCollegeCode;
+      }
+
+      // Dual-layer authentication defense: attach Bearer token if available
+      const storedToken =
+        localStorage.getItem('token') ||
+        sessionStorage.getItem('token');
+
+      if (storedToken && !config.headers['Authorization']) {
+        config.headers['Authorization'] = `Bearer ${storedToken}`;
+      }
+    }
+    return config;
+  },
   (error) => Promise.reject(error)
 );
 
@@ -23,10 +49,17 @@ api.interceptors.response.use(
       error.message ||
       'An unexpected error occurred';
 
+    // Force redirect if backend requires initial password setup
+    if (error.response?.data?.code === 'PASSWORD_CHANGE_REQUIRED') {
+      if (typeof window !== 'undefined' && !window.location.pathname.includes('/set-password')) {
+        window.location.href = '/set-password';
+      }
+    }
+
     // Auto-redirect on 401 (session expired), except on auth routes
     if (
       error.response?.status === 401 &&
-      !error.config.url.includes('/auth/')
+      !error.config?.url?.includes('/auth/')
     ) {
       window.location.href = '/login';
     }

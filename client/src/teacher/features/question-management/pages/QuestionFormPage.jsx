@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import {
-  BookOpen, Plus, Trash2, ArrowLeft, Save, Eye, EyeOff,
+  Terminal, Plus, Trash2, ArrowLeft, Save, Eye, EyeOff,
   Code2, Clock, Cpu
 } from 'lucide-react';
 import { teacherService } from '@/teacher/services/teacherService';
@@ -214,7 +214,7 @@ const QuestionFormPage = () => {
 
   if (loading) {
     return (
-      <div className="py-24 text-center text-zinc-400">
+      <div className="py-24 text-center text-stone-500 font-ibm-sans">
         <div className="spinner w-8 h-8 mx-auto mb-2" />
         Loading question form...
       </div>
@@ -222,23 +222,23 @@ const QuestionFormPage = () => {
   }
 
   return (
-    <div className="max-w-5xl mx-auto space-y-8 animate-fade-in pb-16">
+    <div className="max-w-5xl mx-auto space-y-8 animate-fade-in pb-16 font-ibm-sans">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-800 pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#e0dbce] dark:border-[#292524] pb-5">
         <div className="flex items-center gap-3">
           <Link
             to="/teacher/questions"
-            className="p-2 rounded-lg bg-zinc-800 text-zinc-400 hover:text-white hover:bg-zinc-700 transition-colors"
+            className="p-2 rounded-lg bg-white dark:bg-[#141210] border border-[#e0dbce] dark:border-[#292524] text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-[#edeae1] dark:hover:bg-[#1c1917] transition-colors"
           >
             <ArrowLeft size={18} />
           </Link>
           <div>
-            <h2 className="text-2xl font-bold text-white flex items-center gap-2">
-              <BookOpen className="text-violet-400" size={24} />
-              {isEditing ? 'Edit Coding Question' : 'Create New Coding Question'}
+            <h2 className="text-2xl font-extrabold text-stone-900 dark:text-stone-100 flex items-center gap-2 tracking-tight">
+              <Terminal className="text-amber-700 dark:text-amber-400" size={24} />
+              {isEditing ? 'Edit Coding Challenge' : 'Create New Coding Challenge'}
             </h2>
-            <p className="text-zinc-400 text-xs mt-0.5">
-              Specify problem details, constraints, examples, and test cases for evaluation.
+            <p className="text-stone-600 dark:text-stone-400 text-xs mt-0.5">
+              Specify problem details, constraints, sample examples, and test cases for automated sandbox evaluation.
             </p>
           </div>
         </div>
@@ -255,7 +255,7 @@ const QuestionFormPage = () => {
           <button
             type="button"
             disabled={submitting}
-            onClick={() => handleSubmit('published')}
+            onClick={() => handleSubmit(isEditing ? formData.status : 'published')}
             className="btn-primary text-xs"
           >
             <Save size={14} />
@@ -267,14 +267,14 @@ const QuestionFormPage = () => {
       {/* Main Form Sections */}
       <div className="space-y-6">
         {/* Basic Info Card */}
-        <div className="card space-y-4">
-          <h3 className="text-sm font-bold text-zinc-200 uppercase tracking-wider">
+        <div className="card shadow-sm space-y-4">
+          <h3 className="text-xs font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider font-ibm-mono">
             1. Problem Overview
           </h3>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="md:col-span-2 form-group">
-              <label className="label">Question Title <span className="text-red-400">*</span></label>
+              <label className="label">Question Title <span className="text-red-600">*</span></label>
               <input
                 type="text"
                 required
@@ -290,7 +290,7 @@ const QuestionFormPage = () => {
               <select
                 value={formData.difficulty}
                 onChange={(e) => setFormData((p) => ({ ...p, difficulty: e.target.value }))}
-                className="input cursor-pointer font-medium"
+                className="input cursor-pointer font-medium font-ibm-mono text-xs"
               >
                 <option value="Easy">Easy</option>
                 <option value="Medium">Medium</option>
@@ -307,7 +307,7 @@ const QuestionFormPage = () => {
                 placeholder="e.g. arrays, two-pointers, hash-table"
                 value={formData.tagsInput}
                 onChange={(e) => setFormData((p) => ({ ...p, tagsInput: e.target.value }))}
-                className="input text-xs"
+                className="input text-xs font-ibm-mono"
               />
             </div>
 
@@ -316,31 +316,31 @@ const QuestionFormPage = () => {
               <select
                 value={formData.status}
                 onChange={(e) => setFormData((p) => ({ ...p, status: e.target.value }))}
-                className="input cursor-pointer"
+                className="input cursor-pointer font-ibm-mono text-xs"
               >
-                <option value="published">Published (Visible to all students)</option>
-                <option value="draft">Draft (Private to creator)</option>
+                <option value="published">Published (Visible in catalog)</option>
+                <option value="draft">Draft (Private to author)</option>
                 <option value="archived">Archived (Closed)</option>
               </select>
             </div>
           </div>
 
           <div className="form-group">
-            <label className="label">Problem Description & Statement <span className="text-red-400">*</span></label>
+            <label className="label">Problem Description & Statement <span className="text-red-600">*</span></label>
             <textarea
               rows={6}
               required
               placeholder="Describe the problem, input specifications, and expected behavior in detail..."
               value={formData.description}
               onChange={(e) => setFormData((p) => ({ ...p, description: e.target.value }))}
-              className="input font-sans text-sm leading-relaxed"
+              className="input font-ibm-sans text-sm leading-relaxed"
             />
           </div>
         </div>
 
         {/* Input/Output Formats & Constraints */}
-        <div className="card space-y-4">
-          <h3 className="text-sm font-bold text-zinc-200 uppercase tracking-wider">
+        <div className="card shadow-sm space-y-4">
+          <h3 className="text-xs font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider font-ibm-mono">
             2. Input / Output & Constraints
           </h3>
 
@@ -352,7 +352,7 @@ const QuestionFormPage = () => {
                 placeholder="e.g. First line contains an integer T, the number of test cases..."
                 value={formData.inputFormat}
                 onChange={(e) => setFormData((p) => ({ ...p, inputFormat: e.target.value }))}
-                className="input text-xs"
+                className="input text-xs font-ibm-mono"
               />
             </div>
 
@@ -363,7 +363,7 @@ const QuestionFormPage = () => {
                 placeholder="e.g. For each test case, print the result on a new line..."
                 value={formData.outputFormat}
                 onChange={(e) => setFormData((p) => ({ ...p, outputFormat: e.target.value }))}
-                className="input text-xs"
+                className="input text-xs font-ibm-mono"
               />
             </div>
           </div>
@@ -375,7 +375,7 @@ const QuestionFormPage = () => {
               <button
                 type="button"
                 onClick={handleAddConstraint}
-                className="text-violet-400 hover:text-violet-300 text-xs font-medium inline-flex items-center gap-1"
+                className="text-amber-700 dark:text-amber-400 hover:text-amber-800 dark:hover:text-amber-300 text-xs font-semibold inline-flex items-center gap-1 font-ibm-mono cursor-pointer"
               >
                 <Plus size={13} /> Add Constraint
               </button>
@@ -389,12 +389,12 @@ const QuestionFormPage = () => {
                     placeholder="e.g. 1 <= nums.length <= 10^4"
                     value={c}
                     onChange={(e) => handleConstraintChange(idx, e.target.value)}
-                    className="input font-mono text-xs py-1.5"
+                    className="input font-ibm-mono text-xs py-1.5"
                   />
                   <button
                     type="button"
                     onClick={() => handleRemoveConstraint(idx)}
-                    className="p-1.5 text-zinc-500 hover:text-red-400 rounded transition-colors"
+                    className="p-1.5 text-stone-400 hover:text-red-600 rounded transition-colors cursor-pointer"
                   >
                     <Trash2 size={15} />
                   </button>
@@ -405,15 +405,15 @@ const QuestionFormPage = () => {
         </div>
 
         {/* Examples Section */}
-        <div className="card space-y-4">
+        <div className="card shadow-sm space-y-4">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-zinc-200 uppercase tracking-wider">
+            <h3 className="text-xs font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider font-ibm-mono">
               3. Sample Examples (Visible in problem statement)
             </h3>
             <button
               type="button"
               onClick={handleAddExample}
-              className="text-violet-400 hover:text-violet-300 text-xs font-medium inline-flex items-center gap-1"
+              className="text-amber-700 dark:text-amber-400 hover:text-amber-800 dark:hover:text-amber-300 text-xs font-semibold inline-flex items-center gap-1 font-ibm-mono cursor-pointer"
             >
               <Plus size={14} /> Add Example
             </button>
@@ -421,16 +421,16 @@ const QuestionFormPage = () => {
 
           <div className="space-y-4">
             {formData.examples.map((ex, idx) => (
-              <div key={idx} className="p-4 bg-zinc-800/40 border border-zinc-700/80 rounded-xl space-y-3 relative">
+              <div key={idx} className="p-4 bg-[#f6f4ee] dark:bg-[#1c1917] border border-[#e0dbce] dark:border-[#292524] rounded-xl space-y-3 relative">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-violet-400 uppercase">
+                  <span className="text-xs font-bold text-amber-800 dark:text-amber-400 uppercase font-ibm-mono">
                     Example {idx + 1}
                   </span>
                   {formData.examples.length > 1 && (
                     <button
                       type="button"
                       onClick={() => handleRemoveExample(idx)}
-                      className="text-zinc-500 hover:text-red-400 p-1"
+                      className="text-stone-400 hover:text-red-600 p-1 cursor-pointer"
                     >
                       <Trash2 size={14} />
                     </button>
@@ -439,29 +439,29 @@ const QuestionFormPage = () => {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div className="form-group">
-                    <label className="text-xs text-zinc-400">Input</label>
+                    <label className="text-xs text-stone-600 dark:text-stone-400 font-ibm-mono">Input</label>
                     <textarea
                       rows={2}
                       placeholder="Sample Input"
                       value={ex.input}
                       onChange={(e) => handleExampleChange(idx, 'input', e.target.value)}
-                      className="input font-mono text-xs"
+                      className="input font-ibm-mono text-xs"
                     />
                   </div>
                   <div className="form-group">
-                    <label className="text-xs text-zinc-400">Output</label>
+                    <label className="text-xs text-stone-600 dark:text-stone-400 font-ibm-mono">Output</label>
                     <textarea
                       rows={2}
                       placeholder="Sample Output"
                       value={ex.output}
                       onChange={(e) => handleExampleChange(idx, 'output', e.target.value)}
-                      className="input font-mono text-xs"
+                      className="input font-ibm-mono text-xs"
                     />
                   </div>
                 </div>
 
                 <div className="form-group">
-                  <label className="text-xs text-zinc-400">Explanation (Optional)</label>
+                  <label className="text-xs text-stone-600 dark:text-stone-400 font-ibm-mono">Explanation (Optional)</label>
                   <input
                     type="text"
                     placeholder="Brief explanation of this case..."
@@ -476,20 +476,20 @@ const QuestionFormPage = () => {
         </div>
 
         {/* Test Cases (For Automated Evaluation) */}
-        <div className="card space-y-4">
+        <div className="card shadow-sm space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-sm font-bold text-zinc-200 uppercase tracking-wider flex items-center gap-2">
-                4. Test Cases & Hidden Tests
+              <h3 className="text-xs font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider font-ibm-mono">
+                4. Evaluation Test Cases
               </h3>
-              <p className="text-zinc-500 text-xs mt-0.5">
-                Evaluated by the code judge. Hidden test cases are never leaked to students.
+              <p className="text-stone-500 dark:text-stone-400 text-xs mt-0.5">
+                Evaluated by the judge runner. Hidden test cases are confidential and never shown to students.
               </p>
             </div>
             <button
               type="button"
               onClick={handleAddTestCase}
-              className="text-violet-400 hover:text-violet-300 text-xs font-medium inline-flex items-center gap-1"
+              className="text-amber-700 dark:text-amber-400 hover:text-amber-800 dark:hover:text-amber-300 text-xs font-semibold inline-flex items-center gap-1 font-ibm-mono cursor-pointer"
             >
               <Plus size={14} /> Add Test Case
             </button>
@@ -501,28 +501,28 @@ const QuestionFormPage = () => {
                 key={idx}
                 className={`p-4 rounded-xl border transition-all ${
                   tc.isHidden
-                    ? 'bg-zinc-900 border-zinc-700/80'
-                    : 'bg-emerald-950/15 border-emerald-500/20'
+                    ? 'bg-[#f6f4ee] dark:bg-[#1c1917] border-[#e0dbce] dark:border-[#292524]'
+                    : 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800/40'
                 }`}
               >
                 <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-zinc-300">
+                    <span className="text-xs font-bold text-stone-800 dark:text-stone-200 font-ibm-mono">
                       Test Case #{idx + 1}
                     </span>
                     <button
                       type="button"
                       onClick={() => handleTestCaseChange(idx, 'isHidden', !tc.isHidden)}
-                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium transition-colors ${
+                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded text-xs font-ibm-mono font-medium transition-colors cursor-pointer ${
                         tc.isHidden
-                          ? 'bg-violet-500/15 text-violet-400 border border-violet-500/20'
-                          : 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/20'
+                          ? 'bg-stone-200 dark:bg-stone-800 text-stone-700 dark:text-stone-300 border border-stone-300 dark:border-stone-700'
+                          : 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700'
                       }`}
                     >
                       {tc.isHidden ? (
-                        <><EyeOff size={11} /> Hidden Test Case</>
+                        <><EyeOff size={11} /> Hidden Test</>
                       ) : (
-                        <><Eye size={11} /> Visible Test Case</>
+                        <><Eye size={11} /> Visible Sample Test</>
                       )}
                     </button>
                   </div>
@@ -531,7 +531,7 @@ const QuestionFormPage = () => {
                     <button
                       type="button"
                       onClick={() => handleRemoveTestCase(idx)}
-                      className="text-zinc-500 hover:text-red-400 p-1"
+                      className="text-stone-400 hover:text-red-600 p-1 cursor-pointer"
                     >
                       <Trash2 size={14} />
                     </button>
@@ -540,23 +540,23 @@ const QuestionFormPage = () => {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div className="form-group">
-                    <label className="text-xs text-zinc-400">Standard Input (stdin)</label>
+                    <label className="text-xs text-stone-600 dark:text-stone-400 font-ibm-mono">Standard Input (stdin)</label>
                     <textarea
                       rows={3}
-                      placeholder="Standard input fed to the student's program"
+                      placeholder="Input fed into the student program"
                       value={tc.input}
                       onChange={(e) => handleTestCaseChange(idx, 'input', e.target.value)}
-                      className="input font-mono text-xs"
+                      className="input font-ibm-mono text-xs"
                     />
                   </div>
                   <div className="form-group">
-                    <label className="text-xs text-zinc-400">Expected Output (stdout)</label>
+                    <label className="text-xs text-stone-600 dark:text-stone-400 font-ibm-mono">Expected Output (stdout)</label>
                     <textarea
                       rows={3}
-                      placeholder="Exact stdout expected"
+                      placeholder="Expected standard output"
                       value={tc.expectedOutput}
                       onChange={(e) => handleTestCaseChange(idx, 'expectedOutput', e.target.value)}
-                      className="input font-mono text-xs"
+                      className="input font-ibm-mono text-xs"
                     />
                   </div>
                 </div>
@@ -566,22 +566,22 @@ const QuestionFormPage = () => {
         </div>
 
         {/* Starter Code Templates */}
-        <div className="card space-y-4">
-          <h3 className="text-sm font-bold text-zinc-200 uppercase tracking-wider flex items-center gap-2">
-            <Code2 size={16} className="text-violet-400" />
-            5. Starter Code Template
+        <div className="card shadow-sm space-y-4">
+          <h3 className="text-xs font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider font-ibm-mono flex items-center gap-2">
+            <Code2 size={16} className="text-amber-700 dark:text-amber-400" />
+            5. Starter Code Templates
           </h3>
 
-          <div className="flex items-center gap-2 border-b border-zinc-800 pb-2">
+          <div className="flex items-center gap-2 border-b border-[#e0dbce] dark:border-[#292524] pb-2 font-ibm-mono">
             {['java', 'python', 'cpp'].map((lang) => (
               <button
                 key={lang}
                 type="button"
                 onClick={() => setActiveLang(lang)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium uppercase transition-colors ${
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold uppercase transition-colors cursor-pointer ${
                   activeLang === lang
-                    ? 'bg-violet-600 text-white'
-                    : 'bg-zinc-800 text-zinc-400 hover:text-zinc-200'
+                    ? 'bg-amber-700 dark:bg-amber-600 text-white'
+                    : 'bg-[#edeae1] dark:bg-[#1c1917] text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100'
                 }`}
               >
                 {lang}
@@ -599,27 +599,27 @@ const QuestionFormPage = () => {
                   starterCode: { ...p.starterCode, [activeLang]: e.target.value },
                 }))
               }
-              className="input font-mono text-xs leading-relaxed"
+              className="input font-ibm-mono text-xs leading-relaxed"
             />
           </div>
         </div>
 
         {/* Execution Limits */}
-        <div className="card p-4 flex flex-col sm:flex-row gap-4 items-center justify-between text-xs text-zinc-400">
+        <div className="card p-4 flex flex-col sm:flex-row gap-4 items-center justify-between text-xs text-stone-600 dark:text-stone-300 font-ibm-mono">
           <div className="flex items-center gap-2">
-            <Clock size={16} className="text-violet-400" />
-            <span>Time Limit: <strong>5.0s</strong></span>
+            <Clock size={16} className="text-amber-700 dark:text-amber-400" />
+            <span>Time Limit: <strong className="text-stone-900 dark:text-stone-100">5.0s CPU</strong></span>
           </div>
           <div className="flex items-center gap-2">
-            <Cpu size={16} className="text-blue-400" />
-            <span>Memory Limit: <strong>256 MB</strong></span>
+            <Cpu size={16} className="text-stone-700 dark:text-stone-300" />
+            <span>Memory Limit: <strong className="text-stone-900 dark:text-stone-100">256 MB RAM</strong></span>
           </div>
         </div>
       </div>
 
       {/* Floating Bottom Actions */}
-      <div className="sticky bottom-4 z-20 bg-zinc-900/90 backdrop-blur-md border border-zinc-700/80 rounded-xl p-4 flex items-center justify-between shadow-2xl">
-        <Link to="/teacher/questions" className="btn-ghost text-xs">
+      <div className="sticky bottom-4 z-20 bg-white/95 dark:bg-[#141210]/95 backdrop-blur-md border border-[#e0dbce] dark:border-[#292524] rounded-xl p-4 flex items-center justify-between shadow-lg">
+        <Link to="/teacher/questions" className="btn-secondary text-xs">
           Discard & Back
         </Link>
         <div className="flex items-center gap-3">
@@ -634,7 +634,7 @@ const QuestionFormPage = () => {
           <button
             type="button"
             disabled={submitting}
-            onClick={() => handleSubmit('published')}
+            onClick={() => handleSubmit(isEditing ? formData.status : 'published')}
             className="btn-primary text-xs"
           >
             <Save size={14} />

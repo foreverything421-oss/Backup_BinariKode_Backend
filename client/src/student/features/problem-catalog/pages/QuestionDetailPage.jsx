@@ -50,7 +50,7 @@ const QuestionDetailPage = () => {
 
   if (loading) {
     return (
-      <div className="py-24 text-center text-zinc-400">
+      <div className="py-24 text-center text-stone-500 dark:text-stone-400 font-ibm-sans">
         <div className="spinner w-8 h-8 mx-auto mb-2" />
         Loading challenge overview...
       </div>
@@ -59,9 +59,9 @@ const QuestionDetailPage = () => {
 
   if (!question) {
     return (
-      <div className="card text-center py-16">
-        <h3 className="text-white font-bold text-lg">Question not found</h3>
-        <p className="text-zinc-400 text-xs mt-1">This challenge may have been archived or unpublished.</p>
+      <div className="card text-center py-16 font-ibm-sans">
+        <h3 className="text-stone-900 dark:text-stone-100 font-bold text-lg">Question not found</h3>
+        <p className="text-stone-500 dark:text-stone-400 text-xs mt-1 font-ibm-mono">This challenge may have been archived or unpublished.</p>
         <Link to="/student/questions" className="btn-secondary mt-4 inline-flex">
           Back to Question List
         </Link>
@@ -70,12 +70,12 @@ const QuestionDetailPage = () => {
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6 animate-fade-in pb-16">
+    <div className="max-w-4xl mx-auto space-y-6 animate-fade-in pb-16 font-ibm-sans">
       {/* Back button and quick solve banner */}
       <div className="flex items-center justify-between gap-4">
         <Link
           to="/student/questions"
-          className="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-white transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 font-ibm-mono transition-colors"
         >
           <ArrowLeft size={16} /> Back to Catalog
         </Link>
@@ -93,17 +93,17 @@ const QuestionDetailPage = () => {
       <div className="card space-y-6">
         {/* Title & Metadata */}
         <div>
-          <div className="flex items-center gap-2 mb-2">
+          <div className="flex items-center gap-3 mb-2">
             {getDifficultyBadge(question.difficulty)}
-            <div className="flex items-center gap-1 text-zinc-500 text-xs">
-              <Clock size={12} /> 5.0s
+            <div className="flex items-center gap-1 text-stone-500 dark:text-stone-400 text-xs font-ibm-mono">
+              <Clock size={12} /> 5.0s CPU
             </div>
-            <div className="flex items-center gap-1 text-zinc-500 text-xs">
-              <Cpu size={12} /> 256 MB
+            <div className="flex items-center gap-1 text-stone-500 dark:text-stone-400 text-xs font-ibm-mono">
+              <Cpu size={12} /> 256 MB RAM
             </div>
           </div>
 
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-white">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-stone-900 dark:text-stone-100 tracking-tight">
             {question.title}
           </h1>
 
@@ -112,7 +112,7 @@ const QuestionDetailPage = () => {
               {question.tags.map((t) => (
                 <span
                   key={t}
-                  className="text-xs bg-zinc-800 border border-zinc-700/80 text-zinc-400 px-2.5 py-0.5 rounded-full"
+                  className="text-xs font-ibm-mono bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300 px-2.5 py-0.5 rounded-md"
                 >
                   #{t}
                 </span>
@@ -125,29 +125,29 @@ const QuestionDetailPage = () => {
 
         {/* Problem Statement */}
         <div className="space-y-3">
-          <h2 className="text-sm font-bold text-zinc-200 uppercase tracking-wider">
+          <h2 className="text-xs font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider font-ibm-mono">
             Problem Description
           </h2>
-          <div className="text-zinc-300 text-sm leading-relaxed whitespace-pre-wrap">
+          <div className="text-stone-700 dark:text-stone-300 text-sm leading-relaxed whitespace-pre-wrap font-ibm-sans">
             {question.description}
           </div>
         </div>
 
         {/* Input & Output Format */}
         {(question.inputFormat || question.outputFormat) && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-zinc-800/40 p-4 rounded-xl border border-zinc-800">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-[#f6f4ee] dark:bg-[#1c1917] p-4 rounded-xl border border-[#e0dbce] dark:border-[#292524]">
             {question.inputFormat && (
               <div className="space-y-1.5">
-                <h3 className="text-xs font-semibold text-zinc-300 uppercase">Input Format</h3>
-                <p className="text-xs text-zinc-400 whitespace-pre-wrap leading-relaxed">
+                <h3 className="text-xs font-semibold text-stone-700 dark:text-stone-200 uppercase font-ibm-mono">Input Format</h3>
+                <p className="text-xs text-stone-600 dark:text-stone-400 whitespace-pre-wrap leading-relaxed">
                   {question.inputFormat}
                 </p>
               </div>
             )}
             {question.outputFormat && (
               <div className="space-y-1.5">
-                <h3 className="text-xs font-semibold text-zinc-300 uppercase">Output Format</h3>
-                <p className="text-xs text-zinc-400 whitespace-pre-wrap leading-relaxed">
+                <h3 className="text-xs font-semibold text-stone-700 dark:text-stone-200 uppercase font-ibm-mono">Output Format</h3>
+                <p className="text-xs text-stone-600 dark:text-stone-400 whitespace-pre-wrap leading-relaxed">
                   {question.outputFormat}
                 </p>
               </div>
@@ -158,10 +158,10 @@ const QuestionDetailPage = () => {
         {/* Constraints */}
         {question.constraints?.length > 0 && (
           <div className="space-y-2">
-            <h2 className="text-sm font-bold text-zinc-200 uppercase tracking-wider">
+            <h2 className="text-xs font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider font-ibm-mono">
               Constraints
             </h2>
-            <ul className="list-disc list-inside space-y-1 text-xs font-mono text-zinc-400 bg-zinc-900/60 p-3 rounded-lg border border-zinc-800">
+            <ul className="list-disc list-inside space-y-1 text-xs font-ibm-mono text-stone-700 dark:text-stone-300 bg-[#f6f4ee] dark:bg-[#1c1917] p-3 rounded-lg border border-[#e0dbce] dark:border-[#292524]">
               {question.constraints.map((c, i) => (
                 <li key={i}>{c}</li>
               ))}
@@ -172,43 +172,43 @@ const QuestionDetailPage = () => {
         {/* Sample Examples */}
         {question.examples?.length > 0 && (
           <div className="space-y-4">
-            <h2 className="text-sm font-bold text-zinc-200 uppercase tracking-wider">
+            <h2 className="text-xs font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider font-ibm-mono">
               Examples
             </h2>
             <div className="space-y-4">
               {question.examples.map((ex, idx) => (
-                <div key={idx} className="bg-zinc-800/40 border border-zinc-700/60 rounded-xl p-4 space-y-3">
+                <div key={idx} className="bg-[#f6f4ee] dark:bg-[#1c1917] border border-[#e0dbce] dark:border-[#292524] rounded-xl p-4 space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-violet-400 uppercase">
+                    <span className="text-xs font-bold text-amber-800 dark:text-amber-400 uppercase font-ibm-mono">
                       Example {idx + 1}
                     </span>
                     <button
                       onClick={() => copyToClipboard(`Input:\n${ex.input}\n\nOutput:\n${ex.output}`, idx)}
-                      className="text-zinc-400 hover:text-white text-xs inline-flex items-center gap-1"
+                      className="text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 text-xs inline-flex items-center gap-1 font-ibm-mono cursor-pointer"
                     >
-                      {copiedIdx === idx ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} />}
+                      {copiedIdx === idx ? <Check size={13} className="text-emerald-600" /> : <Copy size={13} />}
                       {copiedIdx === idx ? 'Copied' : 'Copy'}
                     </button>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                     <div>
-                      <span className="text-zinc-500 font-semibold block mb-1">Input:</span>
-                      <pre className="bg-zinc-900 p-2.5 rounded border border-zinc-800 font-mono text-zinc-200 whitespace-pre-wrap">
+                      <span className="text-stone-600 dark:text-stone-400 font-semibold block mb-1 font-ibm-mono">Input:</span>
+                      <pre className="bg-white dark:bg-[#141210] p-2.5 rounded border border-[#e0dbce] dark:border-[#292524] font-ibm-mono text-stone-800 dark:text-stone-200 whitespace-pre-wrap shadow-2xs">
                         {ex.input}
                       </pre>
                     </div>
                     <div>
-                      <span className="text-zinc-500 font-semibold block mb-1">Output:</span>
-                      <pre className="bg-zinc-900 p-2.5 rounded border border-zinc-800 font-mono text-zinc-200 whitespace-pre-wrap">
+                      <span className="text-stone-600 dark:text-stone-400 font-semibold block mb-1 font-ibm-mono">Output:</span>
+                      <pre className="bg-white dark:bg-[#141210] p-2.5 rounded border border-[#e0dbce] dark:border-[#292524] font-ibm-mono text-stone-800 dark:text-stone-200 whitespace-pre-wrap shadow-2xs">
                         {ex.output}
                       </pre>
                     </div>
                   </div>
 
                   {ex.explanation && (
-                    <div className="text-xs text-zinc-400 pt-1 border-t border-zinc-800">
-                      <span className="font-semibold text-zinc-300">Explanation: </span>
+                    <div className="text-xs text-stone-600 dark:text-stone-400 pt-2 border-t border-[#e0dbce] dark:border-[#292524]">
+                      <span className="font-semibold text-stone-700 dark:text-stone-300">Explanation: </span>
                       {ex.explanation}
                     </div>
                   )}
@@ -222,25 +222,25 @@ const QuestionDetailPage = () => {
       {/* Past Submissions Preview */}
       {submissions.length > 0 && (
         <div className="card space-y-3">
-          <h2 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
-            <History size={16} className="text-blue-400" />
+          <h2 className="text-xs font-bold text-stone-600 dark:text-stone-300 uppercase tracking-wider flex items-center gap-2 font-ibm-mono">
+            <History size={16} className="text-amber-700 dark:text-amber-400" />
             Your Recent Submissions For This Problem
           </h2>
-          <div className="divide-y divide-zinc-800">
+          <div className="divide-y divide-[#e0dbce] dark:divide-[#292524]">
             {submissions.map((sub) => (
-              <div key={sub._id} className="py-2.5 flex items-center justify-between text-xs">
+              <div key={sub._id} className="py-2.5 flex items-center justify-between text-xs font-ibm-mono">
                 <div className="flex items-center gap-2">
                   <span
                     className={`inline-flex items-center gap-1 font-semibold ${
-                      sub.status === 'accepted' ? 'text-emerald-400' : 'text-amber-400'
+                      sub.status === 'accepted' ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-800 dark:text-amber-400'
                     }`}
                   >
                     {sub.status === 'accepted' ? <CheckCircle2 size={13} /> : <AlertCircle size={13} />}
                     {sub.status}
                   </span>
-                  <span className="text-zinc-500 uppercase font-mono">({sub.language})</span>
+                  <span className="text-stone-500 dark:text-stone-400 uppercase">({sub.language})</span>
                 </div>
-                <span className="text-zinc-500">
+                <span className="text-stone-400 dark:text-stone-500">
                   {new Date(sub.createdAt).toLocaleDateString()}
                 </span>
               </div>

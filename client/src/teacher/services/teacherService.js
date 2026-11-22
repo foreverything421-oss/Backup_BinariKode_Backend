@@ -12,6 +12,35 @@ export const teacherService = {
     api.get(`/teacher/questions/${id}/submissions`, { params }),
   getSubmission: (id) => api.get(`/teacher/submissions/${id}`),
   reviewSubmission: (id, data) => api.patch(`/teacher/submissions/${id}/review`, data),
+  // Assessments
+  createAssessment: (data) => api.post('/teacher/assessments', data),
+  getMyAssessments: (params) => api.get('/teacher/assessments', { params }),
+  getAssessment: (id) => api.get(`/teacher/assessments/${id}`),
+  updateAssessment: (id, data) => api.put(`/teacher/assessments/${id}`, data),
+  deleteAssessment: (id) => api.delete(`/teacher/assessments/${id}`),
+  getAssessmentResults: (id) => api.get(`/teacher/assessments/${id}/results`),
+  // Department & Faculty Management (HOD)
+  getDepartmentOverview: () => api.get('/department/overview'),
+  getDepartmentTeachers: () => api.get('/department/teachers'),
+  getDepartmentInvitations: () => api.get('/department/teachers/invitations'),
+  inviteTeacher: (email) => api.post('/department/teachers/invite', { email }),
+  revokeInvitation: (id) => api.delete(`/department/teachers/invitations/${id}`),
+  resendInvitation: (id) => api.post(`/department/teachers/invitations/${id}/resend`),
+  importTeachersCsv: (formData) =>
+    api.post('/department/teachers/import', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }),
+
+  // Department Students Management (HOD)
+  getDepartmentStudents: (params) => api.get('/department/students', { params }),
+  inviteStudent: (data) => api.post('/department/students/invite', data),
+  getDepartmentStudentInvitations: () => api.get('/department/students/invitations'),
+  revokeStudentInvitation: (id) => api.delete(`/department/students/invitations/${id}`),
+  resendStudentInvitation: (id) => api.post(`/department/students/invitations/${id}/resend`),
+  importStudentsCsv: (formData) =>
+    api.post('/department/students/import', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }),
 };
 
 export default teacherService;

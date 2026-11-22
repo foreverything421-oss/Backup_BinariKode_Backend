@@ -7,10 +7,12 @@ import {
   TrendingUp, UserCheck, UserX, FileCode2
 } from 'lucide-react';
 import { teacherService } from '@/teacher/services/teacherService';
+import { useTheme } from '@/shared/context/ThemeContext';
 import toast from 'react-hot-toast';
 
 const QuestionDashboardPage = () => {
   const { id } = useParams();
+  const { isDark } = useTheme();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('submitted'); // submitted | pending
@@ -106,7 +108,7 @@ const QuestionDashboardPage = () => {
 
   if (loading) {
     return (
-      <div className="py-24 text-center text-zinc-400">
+      <div className="py-24 text-center text-stone-500 font-ibm-sans">
         <div className="spinner w-8 h-8 mx-auto mb-2" />
         Loading question analytics and submission data...
       </div>
@@ -115,8 +117,8 @@ const QuestionDashboardPage = () => {
 
   if (!data) {
     return (
-      <div className="card text-center py-16">
-        <h3 className="text-white font-bold text-lg">Question not found</h3>
+      <div className="card text-center py-16 font-ibm-sans">
+        <h3 className="text-stone-900 dark:text-stone-100 font-bold text-lg">Question not found</h3>
         <Link to="/teacher/questions" className="btn-secondary mt-4 inline-flex">
           Back to Questions
         </Link>
@@ -127,13 +129,13 @@ const QuestionDashboardPage = () => {
   const { question, metrics, submittedStudents, pendingStudents } = data;
 
   return (
-    <div className="space-y-6 animate-fade-in pb-16">
+    <div className="space-y-6 animate-fade-in pb-16 font-ibm-sans">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-800 pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#e0dbce] dark:border-[#292524] pb-5">
         <div className="flex items-center gap-3">
           <Link
             to="/teacher/questions"
-            className="p-2 rounded-lg bg-zinc-800 text-zinc-400 hover:text-white hover:bg-zinc-700 transition-colors"
+            className="p-2 rounded-lg bg-white dark:bg-[#141210] border border-[#e0dbce] dark:border-[#292524] text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-[#edeae1] dark:hover:bg-[#1c1917] transition-colors"
           >
             <ArrowLeft size={18} />
           </Link>
@@ -144,19 +146,19 @@ const QuestionDashboardPage = () => {
               }`}>
                 {question.difficulty}
               </span>
-              <span className={`text-[11px] px-2 py-0.5 rounded-full capitalize font-medium ${
-                question.status === 'published' ? 'bg-emerald-500/15 text-emerald-400' : 'bg-amber-500/15 text-amber-400'
+              <span className={`text-[11px] px-2 py-0.5 rounded font-ibm-mono uppercase font-semibold border ${
+                question.status === 'published' ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-400 border-emerald-300 dark:border-emerald-800/50' : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-400 border-amber-300 dark:border-amber-800/50'
               }`}>
                 {question.status}
               </span>
             </div>
-            <h1 className="text-2xl font-bold text-white">
+            <h1 className="text-2xl font-extrabold text-stone-900 dark:text-stone-100 tracking-tight">
               {question.title} — Submissions & Monitoring
             </h1>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 font-ibm-mono">
           <button
             onClick={fetchDashboard}
             className="btn-secondary btn-sm"
@@ -178,87 +180,87 @@ const QuestionDashboardPage = () => {
         <div className="stat-card">
           <div className="flex items-center justify-between">
             <span className="stat-label">Enrolled Cohort</span>
-            <div className="w-8 h-8 rounded-lg bg-blue-500/10 border border-blue-500/20 flex items-center justify-center">
-              <Users size={16} className="text-blue-400" />
+            <div className="w-8 h-8 rounded-lg bg-stone-100 dark:bg-stone-800 border border-stone-300 dark:border-stone-700 flex items-center justify-center text-stone-700 dark:text-stone-300">
+              <Users size={16} />
             </div>
           </div>
           <div className="stat-value">{metrics.totalStudents}</div>
-          <p className="text-xs text-zinc-500">Total registered students</p>
+          <p className="text-xs text-stone-500 dark:text-stone-400 font-ibm-mono">Total registered students</p>
         </div>
 
         <div className="stat-card">
           <div className="flex items-center justify-between">
             <span className="stat-label">Submitted</span>
-            <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center">
-              <UserCheck size={16} className="text-emerald-400" />
+            <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800/50 flex items-center justify-center text-emerald-700 dark:text-emerald-400">
+              <UserCheck size={16} />
             </div>
           </div>
-          <div className="stat-value text-emerald-400">{metrics.submittedCount}</div>
-          <p className="text-xs text-zinc-500">{metrics.submissionRate}% completion rate</p>
+          <div className="stat-value text-emerald-700 dark:text-emerald-400">{metrics.submittedCount}</div>
+          <p className="text-xs text-stone-500 dark:text-stone-400 font-ibm-mono">{metrics.submissionRate}% completion rate</p>
         </div>
 
         <div className="stat-card">
           <div className="flex items-center justify-between">
             <span className="stat-label">Pending Submissions</span>
-            <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center">
-              <UserX size={16} className="text-amber-400" />
+            <div className="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800/50 flex items-center justify-center text-amber-800 dark:text-amber-400">
+              <UserX size={16} />
             </div>
           </div>
-          <div className="stat-value text-amber-400">{metrics.pendingCount}</div>
-          <p className="text-xs text-zinc-500">Students yet to submit</p>
+          <div className="stat-value text-amber-800 dark:text-amber-400">{metrics.pendingCount}</div>
+          <p className="text-xs text-stone-500 dark:text-stone-400 font-ibm-mono">Students yet to submit</p>
         </div>
 
         <div className="stat-card">
           <div className="flex items-center justify-between">
             <span className="stat-label">Acceptance Rate</span>
-            <div className="w-8 h-8 rounded-lg bg-violet-500/10 border border-violet-500/20 flex items-center justify-center">
-              <TrendingUp size={16} className="text-violet-400" />
+            <div className="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800/50 flex items-center justify-center text-amber-800 dark:text-amber-400">
+              <TrendingUp size={16} />
             </div>
           </div>
-          <div className="stat-value text-violet-400">{metrics.acceptanceRate}%</div>
-          <p className="text-xs text-zinc-500">{metrics.acceptedCount} students solved</p>
+          <div className="stat-value text-amber-800 dark:text-amber-400">{metrics.acceptanceRate}%</div>
+          <p className="text-xs text-stone-500 dark:text-stone-400 font-ibm-mono">{metrics.acceptedCount} students solved</p>
         </div>
       </div>
 
       {/* Progress Bar */}
       <div className="card p-4 space-y-2">
         <div className="flex items-center justify-between text-xs">
-          <span className="text-zinc-300 font-semibold">Cohort Submission Progress</span>
-          <span className="text-zinc-400">
+          <span className="text-stone-800 dark:text-stone-200 font-semibold">Cohort Submission Progress</span>
+          <span className="text-stone-500 dark:text-stone-400 font-ibm-mono">
             {metrics.submittedCount} of {metrics.totalStudents} submitted ({metrics.submissionRate}%)
           </span>
         </div>
-        <div className="w-full bg-zinc-800 rounded-full h-2.5 overflow-hidden">
+        <div className="w-full bg-[#edeae1] dark:bg-[#1c1917] rounded-full h-2.5 overflow-hidden">
           <div
-            className="bg-gradient-to-r from-violet-600 to-emerald-500 h-2.5 rounded-full transition-all duration-500"
+            className="bg-amber-600 dark:bg-amber-500 h-2.5 rounded-full transition-all duration-500"
             style={{ width: `${metrics.submissionRate}%` }}
           />
         </div>
       </div>
 
       {/* Tabs Section */}
-      <div className="card p-0 overflow-hidden border-zinc-800">
-        <div className="flex items-center border-b border-zinc-800 bg-zinc-900/80 px-4 text-xs font-semibold">
+      <div className="card p-0 overflow-hidden shadow-sm">
+        <div className="flex items-center border-b border-[#e0dbce] dark:border-[#292524] bg-[#f6f4ee] dark:bg-[#1c1917] px-4 text-xs font-semibold font-ibm-mono">
           <button
             onClick={() => setActiveTab('submitted')}
-            className={`py-3 px-4 border-b-2 transition-colors flex items-center gap-2 ${
+            className={`py-3 px-4 border-b-2 transition-colors flex items-center gap-2 cursor-pointer ${
               activeTab === 'submitted'
-                ? 'border-violet-500 text-white'
-                : 'border-transparent text-zinc-400 hover:text-zinc-200'
+                ? 'border-amber-700 dark:border-amber-400 text-stone-900 dark:text-stone-100 font-bold'
+                : 'border-transparent text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200'
             }`}
           >
-            <UserCheck size={14} className="text-emerald-400" />
+            <UserCheck size={14} className="text-emerald-700 dark:text-emerald-400" />
             Submitted Students ({submittedStudents.length})
           </button>
           <button
             onClick={() => setActiveTab('pending')}
-            className={`py-3 px-4 border-b-2 transition-colors flex items-center gap-2 ${
+            className={`py-3 px-4 border-b-2 transition-colors flex items-center gap-2 cursor-pointer ${
               activeTab === 'pending'
-                ? 'border-violet-500 text-white'
-                : 'border-transparent text-zinc-400 hover:text-zinc-200'
+                ? 'border-amber-700 dark:border-amber-400 text-stone-900 dark:text-stone-100 font-bold'
+                : 'border-transparent text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200'
             }`}
           >
-            <UserX size={14} className="text-amber-400" />
+            <UserX size={14} className="text-amber-800 dark:text-amber-400" />
             Pending / Not Submitted ({pendingStudents.length})
           </button>
         </div>
@@ -266,8 +268,8 @@ const QuestionDashboardPage = () => {
         {/* Tab 1: Submitted Students Table */}
         {activeTab === 'submitted' && (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-zinc-800/60 border-b border-zinc-800 text-xs uppercase text-zinc-400 font-semibold">
+            <table className="w-full text-left text-sm font-ibm-sans">
+              <thead className="bg-[#f6f4ee] dark:bg-[#1c1917] border-b border-[#e0dbce] dark:border-[#292524] text-xs uppercase text-stone-600 dark:text-stone-300 font-semibold font-ibm-mono">
                 <tr>
                   <th className="px-5 py-3.5">Student</th>
                   <th className="px-5 py-3.5">Roll Number</th>
@@ -278,41 +280,41 @@ const QuestionDashboardPage = () => {
                   <th className="px-5 py-3.5 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-800/60">
+              <tbody className="divide-y divide-[#e0dbce]/60 dark:divide-[#292524]/60 font-ibm-sans">
                 {submittedStudents.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="py-12 text-center text-zinc-500 text-xs">
+                    <td colSpan={7} className="py-12 text-center text-stone-400 dark:text-stone-500 font-ibm-mono text-xs">
                       No students have submitted code for this challenge yet.
                     </td>
                   </tr>
                 ) : (
                   submittedStudents.map((item) => (
-                    <tr key={item.student._id} className="hover:bg-zinc-800/30 transition-colors">
+                    <tr key={item.student._id} className="hover:bg-stone-50/70 dark:hover:bg-[#1c1917]/50 transition-colors">
                       <td className="px-5 py-3.5">
-                        <div className="font-semibold text-white">{item.student.fullName}</div>
-                        <div className="text-xs text-zinc-500 font-mono">{item.student.email}</div>
+                        <div className="font-semibold text-stone-900 dark:text-stone-100">{item.student.fullName}</div>
+                        <div className="text-xs text-stone-500 dark:text-stone-400 font-ibm-mono">{item.student.email}</div>
                       </td>
-                      <td className="px-5 py-3.5 font-mono text-zinc-300 text-xs">
-                        {item.student.rollNumber || <span className="text-zinc-600">—</span>}
+                      <td className="px-5 py-3.5 font-ibm-mono text-stone-700 dark:text-stone-300 text-xs">
+                        {item.student.rollNumber || <span className="text-stone-400 dark:text-stone-500">—</span>}
                       </td>
-                      <td className="px-5 py-3.5 font-mono text-xs text-zinc-300">
+                      <td className="px-5 py-3.5 font-ibm-mono text-xs text-stone-700 dark:text-stone-300">
                         {item.submissionsCount} attempt(s)
                       </td>
                       <td className="px-5 py-3.5">
                         {getStatusBadge(item.latestStatus)}
                       </td>
-                      <td className="px-5 py-3.5 text-xs">
+                      <td className="px-5 py-3.5 text-xs font-ibm-mono">
                         {item.reviewStatus === 'reviewed' ? (
-                          <span className="inline-flex items-center gap-1 text-emerald-400 font-medium">
+                          <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-semibold">
                             <CheckCircle2 size={13} /> Reviewed
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-amber-400 font-medium">
+                          <span className="inline-flex items-center gap-1 text-amber-800 dark:text-amber-400 font-semibold">
                             <Clock size={13} /> Needs Review
                           </span>
                         )}
                       </td>
-                      <td className="px-5 py-3.5 text-zinc-400 text-xs">
+                      <td className="px-5 py-3.5 text-stone-500 dark:text-stone-400 font-ibm-mono text-xs">
                         {new Date(item.lastSubmittedAt).toLocaleDateString(undefined, {
                           month: 'short',
                           day: 'numeric',
@@ -323,7 +325,7 @@ const QuestionDashboardPage = () => {
                       <td className="px-5 py-3.5 text-right">
                         <button
                           onClick={() => handleOpenReview(item.latestSubmissionId)}
-                          className="btn-primary btn-sm text-xs"
+                          className="btn-primary btn-sm text-xs font-ibm-mono cursor-pointer"
                         >
                           <FileCode2 size={13} /> Inspect & Review
                         </button>
@@ -339,8 +341,8 @@ const QuestionDashboardPage = () => {
         {/* Tab 2: Pending Students Table */}
         {activeTab === 'pending' && (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-zinc-800/60 border-b border-zinc-800 text-xs uppercase text-zinc-400 font-semibold">
+            <table className="w-full text-left text-sm font-ibm-sans">
+              <thead className="bg-[#f6f4ee] dark:bg-[#1c1917] border-b border-[#e0dbce] dark:border-[#292524] text-xs uppercase text-stone-600 dark:text-stone-300 font-semibold font-ibm-mono">
                 <tr>
                   <th className="px-5 py-3.5">Student Name</th>
                   <th className="px-5 py-3.5">Roll Number</th>
@@ -348,23 +350,23 @@ const QuestionDashboardPage = () => {
                   <th className="px-5 py-3.5">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-800/60">
+              <tbody className="divide-y divide-[#e0dbce]/60 dark:divide-[#292524]/60 font-ibm-sans">
                 {pendingStudents.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="py-12 text-center text-emerald-400 text-xs">
-                      🎉 100% submission rate! Every registered student has submitted this question.
+                    <td colSpan={4} className="py-12 text-center text-emerald-700 dark:text-emerald-400 font-ibm-mono text-xs">
+                      [OK] 100% submission rate. Every enrolled student has submitted this question.
                     </td>
                   </tr>
                 ) : (
                   pendingStudents.map((s) => (
-                    <tr key={s._id} className="hover:bg-zinc-800/30 transition-colors">
-                      <td className="px-5 py-3.5 font-medium text-white">{s.fullName}</td>
-                      <td className="px-5 py-3.5 font-mono text-zinc-300 text-xs">
-                        {s.rollNumber || <span className="text-zinc-600">—</span>}
+                    <tr key={s._id} className="hover:bg-stone-50/70 dark:hover:bg-[#1c1917]/50 transition-colors">
+                      <td className="px-5 py-3.5 font-semibold text-stone-900 dark:text-stone-100">{s.fullName}</td>
+                      <td className="px-5 py-3.5 font-ibm-mono text-stone-700 dark:text-stone-300 text-xs">
+                        {s.rollNumber || <span className="text-stone-400 dark:text-stone-500">—</span>}
                       </td>
-                      <td className="px-5 py-3.5 font-mono text-zinc-400 text-xs">{s.email}</td>
+                      <td className="px-5 py-3.5 font-ibm-mono text-stone-600 dark:text-stone-400 text-xs">{s.email}</td>
                       <td className="px-5 py-3.5">
-                        <span className="badge-pending text-[11px]">
+                        <span className="badge-pending text-[11px] font-ibm-mono">
                           Pending Submission
                         </span>
                       </td>
@@ -379,25 +381,25 @@ const QuestionDashboardPage = () => {
 
       {/* Code Review Modal */}
       {selectedSubmissionId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fade-in">
-          <div className="card max-w-4xl w-full border-zinc-700 shadow-2xl relative animate-slide-up max-h-[92vh] flex flex-col">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-fade-in font-ibm-sans">
+          <div className="card max-w-4xl w-full relative animate-slide-up max-h-[92vh] flex flex-col p-6 shadow-2xl">
             {/* Modal Header */}
-            <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
+            <div className="flex items-center justify-between border-b border-[#e0dbce] dark:border-[#292524] pb-3">
               <div>
-                <h3 className="text-base font-bold text-white flex items-center gap-2">
-                  <FileCode2 size={18} className="text-violet-400" />
+                <h3 className="text-base font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">
+                  <FileCode2 size={18} className="text-amber-700 dark:text-amber-400" />
                   Student Code Review
                 </h3>
                 {submissionDetails && (
-                  <p className="text-xs text-zinc-400 mt-0.5">
-                    <strong>{submissionDetails.studentId?.fullName}</strong> ({submissionDetails.studentId?.rollNumber || submissionDetails.studentId?.email}) •{' '}
-                    <span className="uppercase font-mono">{submissionDetails.language}</span>
+                  <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5 font-ibm-mono">
+                    <strong className="text-stone-800 dark:text-stone-200">{submissionDetails.studentId?.fullName}</strong> ({submissionDetails.studentId?.rollNumber || submissionDetails.studentId?.email}) •{' '}
+                    <span className="uppercase">{submissionDetails.language}</span>
                   </p>
                 )}
               </div>
               <button
                 onClick={() => setSelectedSubmissionId(null)}
-                className="text-zinc-400 hover:text-white p-1"
+                className="text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 cursor-pointer p-1"
               >
                 <X size={18} />
               </button>
@@ -405,50 +407,50 @@ const QuestionDashboardPage = () => {
 
             {/* Modal Content */}
             {reviewLoading ? (
-              <div className="py-24 text-center text-zinc-400">
+              <div className="py-24 text-center text-stone-500 dark:text-stone-400">
                 <div className="spinner w-8 h-8 mx-auto mb-2" />
                 Loading student code...
               </div>
             ) : submissionDetails ? (
               <div className="flex-1 overflow-y-auto space-y-4 py-4">
                 {/* Score & Evaluation Bar */}
-                <div className="p-3 bg-zinc-900 border border-zinc-800 rounded-xl flex items-center justify-between text-xs">
+                <div className="p-3 bg-[#f6f4ee] dark:bg-[#1c1917] border border-[#e0dbce] dark:border-[#292524] rounded-xl flex items-center justify-between text-xs font-ibm-mono">
                   <div className="flex items-center gap-2">
-                    <span className="text-zinc-400 font-semibold">Evaluation Status:</span>
+                    <span className="text-stone-600 dark:text-stone-400 font-semibold">Evaluation Status:</span>
                     {getStatusBadge(submissionDetails.status)}
                   </div>
-                  <div className="text-zinc-300 font-mono">
-                    Tests Passed: <strong>{submissionDetails.evaluation?.passedTests || 0}</strong> /{' '}
+                  <div className="text-stone-800 dark:text-stone-200">
+                    Tests Passed: <strong className="text-emerald-700 dark:text-emerald-400">{submissionDetails.evaluation?.passedTests || 0}</strong> /{' '}
                     {submissionDetails.evaluation?.totalTests || 0}
                   </div>
                   {submissionDetails.evaluation?.executionTimeMs && (
-                    <div className="text-zinc-400">
+                    <div className="text-stone-500 dark:text-stone-400">
                       Runtime: {submissionDetails.evaluation.executionTimeMs}ms
                     </div>
                   )}
                 </div>
 
                 {/* Read-Only Monaco Editor for Student Code */}
-                <div className="border border-zinc-800 rounded-xl overflow-hidden h-72">
+                <div className="border border-[#e0dbce] dark:border-[#292524] rounded-xl overflow-hidden h-72">
                   <Editor
                     height="100%"
                     language={submissionDetails.language || 'java'}
                     value={submissionDetails.sourceCode || ''}
-                    theme="vs-dark"
+                    theme={isDark ? 'vs-dark' : 'vs'}
                     options={{
                       readOnly: true,
                       fontSize: 13,
                       minimap: { enabled: false },
                       scrollBeyondLastLine: false,
-                      fontFamily: "'JetBrains Mono', 'Fira Code', monospace",
+                      fontFamily: "'IBM Plex Mono', 'JetBrains Mono', 'Fira Code', monospace",
                     }}
                   />
                 </div>
 
                 {/* Teacher Feedback Section */}
                 <div className="space-y-2">
-                  <label className="label flex items-center gap-1.5 text-white">
-                    <MessageSquare size={14} className="text-violet-400" />
+                  <label className="label flex items-center gap-1.5 text-stone-800 dark:text-stone-200 mb-0">
+                    <MessageSquare size={14} className="text-amber-700 dark:text-amber-400" />
                     Instructor Feedback & Code Review Comments
                   </label>
                   <textarea
@@ -463,7 +465,7 @@ const QuestionDashboardPage = () => {
             ) : null}
 
             {/* Modal Footer */}
-            <div className="pt-3 border-t border-zinc-800 flex justify-end gap-2.5">
+            <div className="pt-3 border-t border-[#e0dbce] dark:border-[#292524] flex justify-end gap-2.5">
               <button
                 type="button"
                 onClick={() => setSelectedSubmissionId(null)}
