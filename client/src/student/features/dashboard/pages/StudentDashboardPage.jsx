@@ -61,7 +61,7 @@ const StudentDashboardPage = () => {
             Track your coding progress, solved challenges, and recent practice problems.
           </p>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <Link to="/student/questions" className="btn-primary btn-sm">
             <Code2 size={14} /> Explore Problems
           </Link>

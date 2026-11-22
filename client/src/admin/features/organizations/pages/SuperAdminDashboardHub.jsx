@@ -354,7 +354,7 @@ export const SuperAdminDashboardHub = ({ onSwitchToCampusView }) => {
         </form>
 
         {activeTab === 'organizations' && (
-          <div className="flex items-center gap-2.5 w-full md:w-auto">
+          <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}

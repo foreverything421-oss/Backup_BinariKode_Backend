@@ -120,7 +120,7 @@ const Sidebar = ({ open = false, onClose = () => {} }) => {
       />
       <aside
         aria-label="Primary navigation"
-        className={`fixed left-0 top-0 h-full w-[260px] max-w-[85vw] transition-transform duration-200 ease-out lg:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'} bg-white dark:bg-[#141210] border-r border-[#e0dbce] dark:border-[#292524] flex flex-col z-40 shadow-sm font-ibm-sans transition-colors duration-150">
+        className={`fixed left-0 top-0 h-full w-[260px] max-w-[85vw] transition-[transform,background-color,border-color] duration-200 ease-out lg:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'} bg-white dark:bg-[#141210] border-r border-[#e0dbce] dark:border-[#292524] flex flex-col z-40 shadow-sm font-ibm-sans`}>
         {/* Brand Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-[#e0dbce] dark:border-[#292524] bg-[#f6f4ee]/60 dark:bg-[#1c1917]/50">
           <div className="flex items-center gap-3">

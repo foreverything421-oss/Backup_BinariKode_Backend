@@ -85,7 +85,7 @@ const AdminDashboardPage = () => {
             Campus enrollment governance, allowlist permissions, and account activation metrics.
           </p>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <Link to="/admin/emails" className="btn-primary btn-sm">
             <Shield size={14} /> Manage Allowlist
           </Link>

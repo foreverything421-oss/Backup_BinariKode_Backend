@@ -233,7 +233,7 @@ export const OrganizationDetailPage = () => {
           </div>
 
           {/* Org Admin Snapshot Card */}
-          <div className="p-3.5 rounded-xl bg-[#fbfaf7] dark:bg-[#1c1917] border border-[#e0dbce] dark:border-[#292524] min-w-[280px]">
+          <div className="p-3.5 rounded-xl bg-[#fbfaf7] dark:bg-[#1c1917] border border-[#e0dbce] dark:border-[#292524] w-full md:w-auto md:min-w-[280px]">
             <div className="flex items-center justify-between mb-1.5">
               <span className="text-[10px] font-bold text-stone-400 uppercase tracking-wider font-ibm-mono">
                 Organization Admin
@@ -337,7 +337,7 @@ export const OrganizationDetailPage = () => {
               </button>
             </form>
 
-            <div className="flex items-center gap-2.5 w-full md:w-auto">
+            <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
               <select
                 value={userRole}
                 onChange={(e) => {

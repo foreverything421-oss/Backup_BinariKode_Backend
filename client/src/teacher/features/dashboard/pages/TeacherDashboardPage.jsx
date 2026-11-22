@@ -79,7 +79,7 @@ const TeacherDashboardPage = () => {
               : 'Monitor curriculum challenges, scheduled assessments, and enrolled student cohorts.'}
           </p>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           {user?.role === 'hod' && (
             <Link to="/teacher/faculty" className="btn-primary btn-sm flex items-center gap-1.5">
               <UserPlus size={14} /> Invite Teacher

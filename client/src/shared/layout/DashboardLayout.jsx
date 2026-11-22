@@ -10,21 +10,19 @@ import NotificationPermissionPrompt from '@/shared/components/NotificationPermis
  * opened from the navbar's menu button.
  */
 const DashboardLayout = ({ children }) => {
-  const [navOpen, setNavOpen] = useState(false);
   const location = useLocation();
-  const closeNav = useCallback(() => setNavOpen(false), []);
-
-  // Close the drawer whenever the route changes
-  useEffect(() => {
-    setNavOpen(false);
-  }, [location.pathname]);
+  // The drawer is bound to the route it was opened on, so navigating closes it
+  const [openOn, setOpenOn] = useState(null);
+  const navOpen = openOn === location.pathname;
+  const setNavOpen = useCallback((v) => setOpenOn(v ? location.pathname : null), [location.pathname]);
+  const closeNav = useCallback(() => setOpenOn(null), []);
 
   // While the drawer is open: lock body scroll and allow Escape to close
   useEffect(() => {
     if (!navOpen) return undefined;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    const onKey = (e) => { if (e.key === 'Escape') setNavOpen(false); };
+    const onKey = (e) => { if (e.key === 'Escape') setOpenOn(null); };
     document.addEventListener('keydown', onKey);
     return () => {
       document.body.style.overflow = prevOverflow;
@@ -35,7 +33,7 @@ const DashboardLayout = ({ children }) => {
   // If the viewport grows to desktop size, make sure the drawer state is reset
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 1024px)');
-    const onChange = (e) => { if (e.matches) setNavOpen(false); };
+    const onChange = (e) => { if (e.matches) setOpenOn(null); };
     mq.addEventListener('change', onChange);
     return () => mq.removeEventListener('change', onChange);
   }, []);
