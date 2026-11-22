@@ -1,0 +1,235 @@
+const mongoose = require('mongoose');
+const {
+  ASSESSMENT_STATUS,
+  AUDIENCE_SCOPE,
+  RESULTS_VISIBILITY,
+} = require('../shared/utils/constants');
+const tenantScopePlugin = require('../shared/plugins/tenantScope');
+
+const assessmentQuestionSchema = new mongoose.Schema(
+  {
+    questionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Question',
+      required: true,
+    },
+    points: {
+      type: Number,
+      default: 100,
+      min: 1,
+    },
+  },
+  { _id: false }
+);
+
+const registeredStudentSchema = new mongoose.Schema(
+  {
+    studentId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: true,
+    },
+    registeredAt: {
+      type: Date,
+      default: Date.now,
+    },
+  },
+  { _id: false }
+);
+
+const proctoringConfigSchema = new mongoose.Schema(
+  {
+    maxWarnings: {
+      type: Number,
+      default: 2, // 2 warnings allowed; 3rd violation triggers hard auto-submit
+      min: 0,
+      max: 10,
+    },
+    forceFullscreen: {
+      type: Boolean,
+      default: true,
+    },
+    disableCopyPaste: {
+      type: Boolean,
+      default: true,
+    },
+    autoSubmitOnViolations: {
+      type: Boolean,
+      default: true,
+    },
+  },
+  { _id: false }
+);
+
+const questionSnapshotSchema = new mongoose.Schema(
+  {
+    questionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Question',
+      required: true,
+    },
+    version: {
+      type: Number,
+      default: 1,
+    },
+    points: {
+      type: Number,
+      default: 100,
+      min: 1,
+    },
+    frozenContent: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
+  },
+  { _id: false }
+);
+
+const audienceSchema = new mongoose.Schema(
+  {
+    scope: {
+      type: String,
+      enum: Object.values(AUDIENCE_SCOPE),
+      default: AUDIENCE_SCOPE.COLLEGE,
+    },
+    departmentIds: {
+      type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Department' }],
+      default: [],
+    },
+    passingYears: {
+      type: [Number],
+      default: [],
+    },
+    sections: {
+      type: [String],
+      default: [],
+    },
+  },
+  { _id: false }
+);
+
+const registrationConfigSchema = new mongoose.Schema(
+  {
+    required: {
+      type: Boolean,
+      default: false,
+    },
+    opensAt: {
+      type: Date,
+      default: null,
+    },
+    closesAt: {
+      type: Date,
+      default: null,
+    },
+    capacity: {
+      type: Number,
+      default: null,
+      min: 1,
+    },
+  },
+  { _id: false }
+);
+
+const assessmentSchema = new mongoose.Schema(
+  {
+    collegeId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'College',
+      required: [true, 'College ID is required'],
+      index: true,
+    },
+    departmentId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Department',
+      default: null,
+      index: true,
+    },
+    title: {
+      type: String,
+      required: [true, 'Test title is required'],
+      trim: true,
+      minlength: [3, 'Test title must be at least 3 characters'],
+      maxlength: [150, 'Test title cannot exceed 150 characters'],
+    },
+    description: {
+      type: String,
+      default: '',
+      maxlength: [2000, 'Description cannot exceed 2000 characters'],
+    },
+    teacherId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: true,
+      index: true,
+    },
+    createdBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: function () {
+        return this.teacherId;
+      },
+    },
+    startTime: {
+      type: Date,
+      required: [true, 'Start date and time is required'],
+    },
+    endTime: {
+      type: Date,
+      required: [true, 'End date and time is required'],
+    },
+    durationMinutes: {
+      type: Number,
+      required: [true, 'Test duration in minutes is required'],
+      min: [5, 'Duration must be at least 5 minutes'],
+      max: [360, 'Duration cannot exceed 360 minutes (6 hours)'],
+    },
+    questions: {
+      type: [assessmentQuestionSchema],
+      default: [],
+    },
+    questionSnapshots: {
+      type: [questionSnapshotSchema],
+      default: [],
+    },
+    audience: {
+      type: audienceSchema,
+      default: () => ({}),
+    },
+    registration: {
+      type: registrationConfigSchema,
+      default: () => ({}),
+    },
+    resultsVisibility: {
+      type: String,
+      enum: Object.values(RESULTS_VISIBILITY),
+      default: RESULTS_VISIBILITY.AFTER_END,
+    },
+    registeredStudents: {
+      type: [registeredStudentSchema],
+      default: [],
+    },
+    proctoringConfig: {
+      type: proctoringConfigSchema,
+      default: () => ({}),
+    },
+    status: {
+      type: String,
+      enum: Object.values(ASSESSMENT_STATUS),
+      default: ASSESSMENT_STATUS.PUBLISHED,
+    },
+  },
+  {
+    timestamps: true,
+  }
+);
+
+// Compound indexes for tenant isolation
+assessmentSchema.index({ collegeId: 1, status: 1, startTime: 1, endTime: 1 });
+assessmentSchema.index({ collegeId: 1, teacherId: 1, createdAt: -1 });
+assessmentSchema.index({ collegeId: 1, departmentId: 1 });
+
+// Apply multi-tenant isolation plugin
+assessmentSchema.plugin(tenantScopePlugin);
+
+module.exports = mongoose.model('Assessment', assessmentSchema);

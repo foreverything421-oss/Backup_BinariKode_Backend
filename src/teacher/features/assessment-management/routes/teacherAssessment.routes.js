@@ -1,0 +1,12 @@
+const express = require('express');
+const router = express.Router();
+const assessmentController = require('../controllers/teacherAssessment.controller');
+
+router.post('/assessments', assessmentController.createAssessment);
+router.get('/assessments', assessmentController.getMyAssessments);
+router.get('/assessments/:id', assessmentController.getAssessmentById);
+router.put('/assessments/:id', assessmentController.updateAssessment);
+router.delete('/assessments/:id', assessmentController.deleteAssessment);
+router.get('/assessments/:id/results', assessmentController.getAssessmentResults);
+
+module.exports = router;
