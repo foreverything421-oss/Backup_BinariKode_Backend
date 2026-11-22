@@ -7,8 +7,23 @@ const generateRandomToken = (bytes = 32) => {
   return { rawToken, tokenHash };
 };
 
-const signAuthToken = (userId, secret = process.env.JWT_SECRET, expiresIn = process.env.JWT_EXPIRES_IN || '7d') => {
-  return jwt.sign({ userId }, secret, { expiresIn });
+const signAuthToken = (
+  payload,
+  secret = process.env.JWT_SECRET,
+  expiresIn = process.env.JWT_EXPIRES_IN || '7d'
+) => {
+  const jwtPayload =
+    typeof payload === 'object' && payload !== null && (payload.userId || payload._id)
+      ? {
+          userId: (payload.userId || payload._id).toString(),
+          collegeId: payload.collegeId ? payload.collegeId.toString() : null,
+          role: payload.role || null,
+          departmentId: payload.departmentId ? payload.departmentId.toString() : null,
+          tokenVersion: payload.tokenVersion !== undefined ? payload.tokenVersion : 0,
+        }
+      : { userId: payload ? payload.toString() : null };
+
+  return jwt.sign(jwtPayload, secret, { expiresIn });
 };
 
 const verifyAuthToken = (token, secret = process.env.JWT_SECRET) => {

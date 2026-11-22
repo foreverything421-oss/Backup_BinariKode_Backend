@@ -1,8 +1,14 @@
+const crypto = require('crypto');
 const User = require('../../models/User');
+const College = require('../../models/College');
 const AuthorizedEmail = require('../../models/AuthorizedEmail');
-const { sendVerificationEmail } = require('../../shared/services/emailService');
+const { sendVerificationEmail, sendVerificationOtpEmail } = require('../../shared/services/emailService');
 const ApiError = require('../../shared/utils/ApiError');
+const cacheService = require('../../shared/services/cacheService');
 const { generateRandomToken, signAuthToken } = require('../utils/token.util');
+const { checkStudentQuota, notifySeatThresholds } = require('../../shared/services/usageMeter');
+const { notify } = require('../../shared/services/notificationService');
+const { runAsPlatform } = require('../../shared/context/tenantContext');
 
 const SKIP_EMAIL = process.env.DEV_SKIP_EMAIL_VERIFY === 'true';
 
@@ -25,10 +31,22 @@ const registerUser = async ({ email, password, fullName }) => {
     );
   }
 
+  if (allowEntry.provisioned) {
+    throw new ApiError(
+      409,
+      'This account has already been directly provisioned with credentials. Please log in directly.'
+    );
+  }
+
   // 2. Check not already registered
   const existing = await User.findOne({ email: normalizedEmail });
   if (existing) {
     throw new ApiError(409, 'An account with this email already exists. Please log in.');
+  }
+
+  // Check college student capacity quota
+  if (allowEntry.role === 'student' && allowEntry.collegeId) {
+    await checkStudentQuota(allowEntry.collegeId);
   }
 
   // 3. Hash password
@@ -36,11 +54,16 @@ const registerUser = async ({ email, password, fullName }) => {
 
   // 4. Build user object
   const userData = {
+    collegeId: allowEntry.collegeId,
     email: normalizedEmail,
     passwordHash,
     role: allowEntry.role,
+    departmentId: allowEntry.departmentId || null,
     fullName: fullName || allowEntry.fullName,
     rollNumber: allowEntry.rollNumber || null,
+    passingYear: allowEntry.passingYear || null,
+    section: allowEntry.section || null,
+    tokenVersion: 0,
     isEmailVerified: SKIP_EMAIL,
     isActive: true,
   };
@@ -57,36 +80,138 @@ const registerUser = async ({ email, password, fullName }) => {
 
   // Dev mode — immediate active user
   const user = await User.create(userData);
-  const token = signJWT(user._id);
+  const token = signJWT({
+    userId: user._id,
+    collegeId: user.collegeId,
+    role: user.role,
+    departmentId: user.departmentId,
+    tokenVersion: user.tokenVersion,
+  });
   return { user, requiresVerification: false, token };
 };
 
 const authenticateUser = async ({ email, password }) => {
   const normalizedEmail = email.toLowerCase().trim();
-  const user = await User.findOne({ email: normalizedEmail }).select('+passwordHash');
+  
+  // 1. Tenant-agnostic user lookup for login
+  let user = null;
+  let isPlatformUser = false;
+
+  await runAsPlatform(async () => {
+    user = await User.findOne({ email: normalizedEmail }).select('+passwordHash');
+    if (!user) {
+      const PlatformUser = require('../../models/PlatformUser');
+      user = await PlatformUser.findOne({ email: normalizedEmail }).select('+passwordHash');
+      if (user) isPlatformUser = true;
+    }
+  });
 
   if (!user) {
     throw new ApiError(401, 'Invalid email or password.');
   }
 
   if (!user.isActive) {
-    throw new ApiError(403, 'Your account has been deactivated. Contact the administrator.');
+    throw new ApiError(403, 'Your account has been deactivated or suspended. Contact platform administration.');
   }
 
-  if (!user.isEmailVerified) {
+  // Brute-force lockout check (15 minutes after 5 consecutive failures)
+  if (user.lockUntil && user.lockUntil > Date.now()) {
+    const remainingMins = Math.ceil((user.lockUntil - Date.now()) / (60 * 1000));
+    throw new ApiError(
+      429,
+      `Account is temporarily locked due to consecutive failed login attempts. Try again in ${remainingMins} minute(s).`
+    );
+  }
+
+  // Temporary password 72-hour expiry check
+  if (user.mustChangePassword && user.tempPasswordExpiresAt && new Date() > user.tempPasswordExpiresAt) {
+    throw new ApiError(
+      403,
+      'Your temporary password has expired. Please contact your college administrator to resend your credentials.'
+    );
+  }
+
+  // Multi-Tenant Suspension Check: reject non-superadmin users if their college is suspended or deleted
+  let college = null;
+  if (user.collegeId && user.role !== 'super_admin') {
+    await runAsPlatform(async () => {
+      college = await College.findById(user.collegeId).select('status name code slug').lean();
+    });
+    if (college && (college.status === 'suspended' || college.status === 'deleted')) {
+      throw new ApiError(
+        403,
+        college.status === 'deleted'
+          ? `Access to ${college.name || 'this organization'} is unavailable because the organization has been removed. Please contact platform administration.`
+          : `Access to ${college.name || 'this organization'} is currently suspended. Please contact platform administration.`
+      );
+    }
+  }
+
+  if (!isPlatformUser && !user.isEmailVerified) {
     throw new ApiError(403, 'Please verify your email before logging in.');
   }
 
   const isMatch = await user.comparePassword(password);
   if (!isMatch) {
+    // Increment failed login counter
+    user.failedLoginAttempts = (user.failedLoginAttempts || 0) + 1;
+    if (user.failedLoginAttempts >= 5) {
+      user.lockUntil = new Date(Date.now() + 15 * 60 * 1000); // 15-minute lock
+      await runAsPlatform(async () => {
+        const AuditLog = require('../../models/AuditLog');
+        await AuditLog.create({
+          collegeId: user.collegeId,
+          actorId: user._id,
+          actorRole: user.role,
+          action: 'ACCOUNT_LOCKED_FAILED_LOGINS',
+          targetType: 'User',
+          targetId: user._id,
+          meta: { failedAttempts: user.failedLoginAttempts },
+        });
+      });
+    }
+    await runAsPlatform(async () => {
+      await user.save({ validateBeforeSave: false });
+    });
     throw new ApiError(401, 'Invalid email or password.');
   }
 
+  // Reset failed login counter upon successful authentication
+  user.failedLoginAttempts = 0;
+  user.lockUntil = null;
   user.lastLoginAt = new Date();
-  await user.save({ validateBeforeSave: false });
+  await runAsPlatform(async () => {
+    await user.save({ validateBeforeSave: false });
+  });
 
-  const token = signJWT(user._id);
-  return { user, token };
+  await cacheService.del(`cache:user:${user._id}`);
+
+  let token;
+  if (isPlatformUser) {
+    const { signPlatformToken } = require('../../platform/utils/platformToken.util');
+    token = signPlatformToken({
+      userId: user._id,
+      email: user.email,
+      role: 'super_admin',
+    });
+  } else {
+    token = signJWT({
+      userId: user._id,
+      collegeId: user.collegeId,
+      role: user.role,
+      departmentId: user.departmentId,
+      tokenVersion: user.tokenVersion,
+    });
+  }
+
+  const userObj = user.toJSON();
+  if (college) {
+    userObj.collegeCode = college.code;
+    userObj.collegeSlug = college.slug;
+    userObj.collegeName = college.name;
+  }
+
+  return { user: userObj, token };
 };
 
 const verifyEmailToken = async (token) => {
@@ -108,7 +233,13 @@ const verifyEmailToken = async (token) => {
   user.emailVerificationExpires = undefined;
   await user.save({ validateBeforeSave: false });
 
-  const jwtToken = signJWT(user._id);
+  const jwtToken = signJWT({
+    userId: user._id,
+    collegeId: user.collegeId,
+    role: user.role,
+    departmentId: user.departmentId,
+    tokenVersion: user.tokenVersion,
+  });
   return { user, token: jwtToken };
 };
 
@@ -131,10 +262,477 @@ const resendVerificationToken = async (email) => {
   return true;
 };
 
+const setFirstTimePassword = async ({ userId, newPassword }) => {
+  let user = null;
+  let isPlatform = false;
+
+  await runAsPlatform(async () => {
+    user = await User.findById(userId).select('+passwordHash');
+    if (!user) {
+      const PlatformUser = require('../../models/PlatformUser');
+      user = await PlatformUser.findById(userId).select('+passwordHash');
+      isPlatform = !!user;
+    }
+  });
+
+  if (!user) {
+    throw new ApiError(404, 'User account not found.');
+  }
+
+  const isSame = await user.comparePassword(newPassword);
+  if (isSame) {
+    throw new ApiError(400, 'New password cannot be identical to your temporary password.');
+  }
+
+  // Security: Disallow setting password equal to email or full name
+  const normEmail = (user.email || '').toLowerCase().trim();
+  const normFullName = (user.fullName || '').toLowerCase().trim();
+  const normPass = newPassword.toLowerCase().trim();
+  if (normPass === normEmail || (normFullName && normPass === normFullName)) {
+    throw new ApiError(400, 'Password cannot be your email address or full name.');
+  }
+
+  user.passwordHash = await (isPlatform ? require('../../models/PlatformUser') : User).hashPassword(newPassword);
+  user.mustChangePassword = false;
+  user.tempPasswordExpiresAt = null;
+  user.failedLoginAttempts = 0;
+  user.lockUntil = null;
+  if (!isPlatform) {
+    user.tokenVersion = (user.tokenVersion || 0) + 1;
+  }
+  await runAsPlatform(async () => {
+    await user.save({ validateBeforeSave: false });
+  });
+
+  await cacheService.del(`cache:user:${user._id}`);
+
+  // Write AuditLog entry
+  await runAsPlatform(async () => {
+    const AuditLog = require('../../models/AuditLog');
+    await AuditLog.create({
+      collegeId: user.collegeId || null,
+      actorId: user._id,
+      actorRole: user.role,
+      action: 'FIRST_TIME_PASSWORD_SET',
+      targetType: 'User',
+      targetId: user._id,
+      meta: { email: user.email },
+    });
+  });
+
+  let college = null;
+  if (user.collegeId) {
+    await runAsPlatform(async () => {
+      college = await College.findById(user.collegeId).select('name code slug status').lean();
+    });
+  }
+
+  let token;
+  if (isPlatform) {
+    const { signPlatformToken } = require('../../platform/utils/platformToken.util');
+    token = signPlatformToken({
+      userId: user._id,
+      email: user.email,
+      role: 'super_admin',
+    });
+  } else {
+    token = signJWT({
+      userId: user._id,
+      collegeId: user.collegeId,
+      role: user.role,
+      departmentId: user.departmentId,
+      tokenVersion: user.tokenVersion,
+    });
+  }
+
+  const userObj = user.toJSON();
+  if (college) {
+    userObj.collegeCode = college.code;
+    userObj.collegeSlug = college.slug;
+    userObj.collegeName = college.name;
+  }
+
+  return { user: userObj, token };
+};
+
+/**
+ * Register a teacher invited by an HOD.
+ * Requires name, email, password, and matching confirmPassword.
+ * Generates a 6-digit cryptographic OTP and dispatches verification email.
+ */
+const registerTeacher = async ({ fullName, email, password, confirmPassword }) => {
+  return runAsPlatform(async () => {
+    const normalizedEmail = (email || '').toLowerCase().trim();
+    const trimmedName = (fullName || '').trim();
+
+    if (!trimmedName) {
+      throw new ApiError(400, 'Full name is required.');
+    }
+
+    if (!normalizedEmail || !/^\S+@\S+\.\S+$/.test(normalizedEmail)) {
+      throw new ApiError(400, 'A valid email address is required.');
+    }
+
+    if (!password || !confirmPassword) {
+      throw new ApiError(400, 'Password and confirm password are required.');
+    }
+
+    if (password !== confirmPassword) {
+      throw new ApiError(400, 'Passwords do not match.');
+    }
+
+    if (password.length < 8) {
+      throw new ApiError(400, 'Password must be at least 8 characters long.');
+    }
+
+    // 1. Verify invitation / allowlist
+    const allowEntry = await AuthorizedEmail.findOne({
+      email: normalizedEmail,
+      isActive: true,
+    });
+
+    if (!allowEntry) {
+      throw new ApiError(
+        403,
+        'Your email is not authorized to register. Please contact your Department Head or College Administrator.'
+      );
+    }
+
+    if (!['teacher', 'student'].includes(allowEntry.role)) {
+      throw new ApiError(403, 'This registration channel is for authorized faculty and students.');
+    }
+
+    if (allowEntry.provisioned) {
+      throw new ApiError(
+        409,
+        'This account has already completed registration. Please log in directly.'
+      );
+    }
+
+    // If student, enforce seat quota
+    if (allowEntry.role === 'student' && allowEntry.collegeId) {
+      await checkStudentQuota(allowEntry.collegeId);
+    }
+
+    // 2. Check existing user
+    let existingUser = await User.findOne({ email: normalizedEmail });
+    if (existingUser && existingUser.isEmailVerified) {
+      throw new ApiError(409, 'An account with this email already exists. Please log in.');
+    }
+
+    // 3. Hash password
+    const passwordHash = await User.hashPassword(password);
+
+    // 4. Generate 6-digit OTP for email verification (dispatched to both teachers and students)
+    const rawOtp = crypto.randomInt(100000, 1000000).toString();
+    const otpSalt = process.env.OTP_SECRET || 'binarikode_otp_secure_salt_key';
+    const otpHash = crypto
+      .createHash('sha256')
+      .update(rawOtp + otpSalt)
+      .digest('hex');
+
+    const otpExpires = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+
+    let user = existingUser;
+    if (user) {
+      // Update existing unverified user
+      user.fullName = trimmedName;
+      user.passwordHash = passwordHash;
+      user.role = allowEntry.role;
+      user.departmentId = allowEntry.departmentId || user.departmentId;
+      user.rollNumber = allowEntry.rollNumber || user.rollNumber;
+      user.passingYear = allowEntry.passingYear || user.passingYear;
+      user.section = allowEntry.section || user.section;
+      user.emailVerificationOtpHash = otpHash;
+      user.emailVerificationOtpExpires = otpExpires;
+      user.emailVerificationOtpAttempts = 0;
+      user.emailVerificationOtpLastSentAt = new Date();
+      await user.save();
+    } else {
+      // Create new pending user (teacher or student)
+      user = await User.create({
+        collegeId: allowEntry.collegeId,
+        departmentId: allowEntry.departmentId || null,
+        email: normalizedEmail,
+        fullName: trimmedName,
+        passwordHash,
+        role: allowEntry.role,
+        rollNumber: allowEntry.rollNumber || null,
+        passingYear: allowEntry.passingYear || null,
+        section: allowEntry.section || null,
+        tokenVersion: 0,
+        isEmailVerified: false,
+        isActive: true,
+        emailVerificationOtpHash: otpHash,
+        emailVerificationOtpExpires: otpExpires,
+        emailVerificationOtpAttempts: 0,
+        emailVerificationOtpLastSentAt: new Date(),
+      });
+    }
+
+    // 5. Dispatch 6-digit verification code email
+    await sendVerificationOtpEmail({
+      email: normalizedEmail,
+      fullName: trimmedName,
+      otpCode: rawOtp,
+    });
+
+    return {
+      success: true,
+      message: 'Registration initiated. A 6-digit verification code has been dispatched to your email.',
+      email: normalizedEmail,
+      requiresVerification: true,
+    };
+  });
+};
+
+/**
+ * Verify 6-digit OTP for email verification.
+ * Enforces max 5 attempts, constant-time comparison, and 10-minute validity.
+ */
+const verifyOtp = async ({ email, otp }) => {
+  return runAsPlatform(async () => {
+    const normalizedEmail = (email || '').toLowerCase().trim();
+    const candidateOtp = (otp || '').toString().trim();
+
+    if (!normalizedEmail) {
+      throw new ApiError(400, 'Email address is required.');
+    }
+
+    if (!candidateOtp || candidateOtp.length !== 6) {
+      throw new ApiError(400, 'Please enter a valid 6-digit verification code.');
+    }
+
+    const user = await User.findOne({ email: normalizedEmail }).select(
+      '+emailVerificationOtpHash +emailVerificationOtpExpires +emailVerificationOtpAttempts'
+    );
+
+    if (!user) {
+      throw new ApiError(404, 'No account found with this email.');
+    }
+
+    if (user.isEmailVerified) {
+      throw new ApiError(400, 'Your email is already verified. Please sign in directly.');
+    }
+
+    // Check Expiration
+    if (!user.emailVerificationOtpExpires || user.emailVerificationOtpExpires < new Date()) {
+      throw new ApiError(400, 'Verification code has expired. Please request a new code.');
+    }
+
+    // Check Brute-Force Attempt Limits
+    const currentAttempts = user.emailVerificationOtpAttempts || 0;
+    if (currentAttempts >= 5) {
+      user.emailVerificationOtpHash = null;
+      user.emailVerificationOtpExpires = null;
+      await user.save();
+      throw new ApiError(429, 'Maximum verification attempts exceeded. Please request a new code.');
+    }
+
+    // Hash candidate OTP with salt
+    const otpSalt = process.env.OTP_SECRET || 'binarikode_otp_secure_salt_key';
+    const candidateHash = crypto
+      .createHash('sha256')
+      .update(candidateOtp + otpSalt)
+      .digest('hex');
+
+    const storedHash = user.emailVerificationOtpHash || '';
+    const candidateBuf = Buffer.from(candidateHash, 'hex');
+    const storedBuf = Buffer.from(storedHash, 'hex');
+
+    const isMatch =
+      candidateBuf.length === storedBuf.length &&
+      crypto.timingSafeEqual(candidateBuf, storedBuf);
+
+    if (!isMatch) {
+      user.emailVerificationOtpAttempts = currentAttempts + 1;
+      await user.save();
+      const remaining = 5 - user.emailVerificationOtpAttempts;
+      throw new ApiError(
+        400,
+        `Invalid verification code. ${remaining > 0 ? `${remaining} attempt(s) remaining.` : 'Please request a new code.'}`
+      );
+    }
+
+    // Success: Activate user
+    user.isEmailVerified = true;
+    user.emailVerificationOtpHash = null;
+    user.emailVerificationOtpExpires = null;
+    user.emailVerificationOtpAttempts = 0;
+    if (user.role === 'student') {
+      user.isProfileComplete = Boolean(user.rollNumber && user.passingYear && user.section);
+    } else {
+      user.isProfileComplete = true;
+    }
+    await user.save();
+
+    // Mark AuthorizedEmail as provisioned and status registered
+    const acceptedInvite = await AuthorizedEmail.findOneAndUpdate(
+      { email: normalizedEmail, collegeId: user.collegeId },
+      { provisioned: true, fullName: user.fullName, status: 'registered' }
+    );
+    if (acceptedInvite?.invitedBy) {
+      notify([acceptedInvite.invitedBy], {
+        type: 'invite.accepted',
+        title: `${user.fullName || normalizedEmail} joined as ${user.role}`,
+        body: normalizedEmail,
+        link: user.role === 'student' ? '/teacher/students' : '/teacher/faculty',
+        meta: { userId: String(user._id), role: user.role },
+        dedupeKey: `invite-accepted:${user._id}`,
+      }, { collegeId: user.collegeId });
+    }
+
+    if (user.role === 'student') notifySeatThresholds(user.collegeId);
+
+    // Issue active session token
+    const token = signJWT({
+      userId: user._id,
+      collegeId: user.collegeId,
+      role: user.role,
+      departmentId: user.departmentId,
+      tokenVersion: user.tokenVersion,
+    });
+
+    const college = await College.findById(user.collegeId).lean();
+    const userObj = user.toJSON();
+    if (college) {
+      userObj.collegeCode = college.code;
+      userObj.collegeSlug = college.slug;
+      userObj.collegeName = college.name;
+    }
+
+    return {
+      success: true,
+      message: 'Email verified successfully! Welcome to BinariKode.',
+      token,
+      user: userObj,
+    };
+  });
+};
+
+/**
+ * Resend 6-digit OTP verification code with 60s cooldown.
+ */
+const resendOtp = async ({ email }) => {
+  return runAsPlatform(async () => {
+    const normalizedEmail = (email || '').toLowerCase().trim();
+    if (!normalizedEmail) {
+      throw new ApiError(400, 'Email address is required.');
+    }
+
+    const user = await User.findOne({ email: normalizedEmail }).select(
+      '+emailVerificationOtpLastSentAt +emailVerificationOtpExpires'
+    );
+
+    if (!user) {
+      throw new ApiError(404, 'No account found with this email.');
+    }
+
+    if (user.isEmailVerified) {
+      throw new ApiError(400, 'Your email is already verified. Please sign in directly.');
+    }
+
+    const now = Date.now();
+    if (user.emailVerificationOtpLastSentAt) {
+      const elapsed = now - new Date(user.emailVerificationOtpLastSentAt).getTime();
+      if (elapsed < 60000) {
+        const waitSeconds = Math.ceil((60000 - elapsed) / 1000);
+        throw new ApiError(429, `Please wait ${waitSeconds}s before requesting a new code.`);
+      }
+    }
+
+    // Generate fresh 6-digit OTP
+    const rawOtp = crypto.randomInt(100000, 1000000).toString();
+    const otpSalt = process.env.OTP_SECRET || 'binarikode_otp_secure_salt_key';
+    const otpHash = crypto
+      .createHash('sha256')
+      .update(rawOtp + otpSalt)
+      .digest('hex');
+
+    user.emailVerificationOtpHash = otpHash;
+    user.emailVerificationOtpExpires = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+    user.emailVerificationOtpAttempts = 0;
+    user.emailVerificationOtpLastSentAt = new Date();
+    await user.save();
+
+    await sendVerificationOtpEmail({
+      email: normalizedEmail,
+      fullName: user.fullName,
+      otpCode: rawOtp,
+    });
+
+    return {
+      success: true,
+      message: 'A new 6-digit verification code has been dispatched to your email.',
+    };
+  });
+};
+
+/**
+ * Complete academic profile for a verified student.
+ * Sets rollNumber, passingYear, section, and isProfileComplete = true.
+ */
+const completeStudentProfile = async ({ userId, rollNumber, passingYear, section }) => {
+  return runAsPlatform(async () => {
+    const user = await User.findById(userId);
+    if (!user) {
+      throw new ApiError(404, 'User not found.');
+    }
+    if (user.role !== 'student') {
+      throw new ApiError(403, 'Academic profile completion is only applicable to student accounts.');
+    }
+
+    const cleanRoll = (rollNumber || '').trim().toUpperCase();
+    if (!cleanRoll || cleanRoll.length < 2 || cleanRoll.length > 40) {
+      throw new ApiError(400, 'Please enter a valid University Roll Number (at least 2 characters).');
+    }
+
+    const cleanYear = parseInt(passingYear, 10);
+    const currentYear = new Date().getFullYear();
+    if (!cleanYear || isNaN(cleanYear) || cleanYear < 2000 || cleanYear > currentYear + 10) {
+      throw new ApiError(400, `Please select a valid Batch / Passing Year between 2000 and ${currentYear + 10}.`);
+    }
+
+    const cleanSection = (section || '').trim().toUpperCase();
+    if (!cleanSection || cleanSection.length < 1 || cleanSection.length > 10) {
+      throw new ApiError(400, 'Please enter a valid Section (e.g. A, B, C).');
+    }
+
+    // Check if rollNumber is already registered by another student in this college
+    const existingRoll = await User.findOne({
+      collegeId: user.collegeId,
+      rollNumber: cleanRoll,
+      _id: { $ne: user._id },
+    });
+    if (existingRoll) {
+      throw new ApiError(409, `Roll Number "${cleanRoll}" is already registered by another student in your institution.`);
+    }
+
+    user.rollNumber = cleanRoll;
+    user.passingYear = cleanYear;
+    user.section = cleanSection;
+    user.isProfileComplete = true;
+    await user.save();
+
+    // Synchronize with AuthorizedEmail if exists
+    await AuthorizedEmail.updateOne(
+      { collegeId: user.collegeId, email: user.email },
+      { rollNumber: cleanRoll, passingYear: cleanYear, section: cleanSection }
+    );
+
+    return user;
+  });
+};
+
 module.exports = {
   signJWT,
   registerUser,
+  registerTeacher,
+  verifyOtp,
+  resendOtp,
+  completeStudentProfile,
   authenticateUser,
   verifyEmailToken,
   resendVerificationToken,
+  setFirstTimePassword,
 };
