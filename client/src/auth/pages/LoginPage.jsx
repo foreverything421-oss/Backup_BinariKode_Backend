@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, LogIn, Code2, AlertCircle } from 'lucide-react';
+import { Eye, EyeOff, LogIn, AlertCircle } from 'lucide-react';
+import { LogoBadge } from '@/shared/components/Logo';
 import { useAuth } from '@/auth/hooks/useAuth';
 import toast from 'react-hot-toast';
 
@@ -18,7 +19,9 @@ const LoginPage = () => {
   };
 
   const handleSubmit = async (e) => {
-    e.preventDefault();
+    if (e && e.preventDefault) e.preventDefault();
+    if (loading) return;
+
     if (!form.email || !form.password) {
       setError('Please fill in all fields.');
       return;
@@ -27,10 +30,23 @@ const LoginPage = () => {
     setError('');
     try {
       const user = await login(form);
+      if (user?.mustChangePassword) {
+        toast('First-time login: Please set a new password.', { icon: '🔐' });
+        window.location.href = '/set-password';
+        return;
+      }
       toast.success(`Welcome back, ${user.fullName ? user.fullName.split(' ')[0] : 'User'}!`);
       // Redirect based on role
-      const roleMap = { admin: '/admin', teacher: '/teacher', student: '/student' };
-      navigate(roleMap[user.role] || '/student', { replace: true });
+      const roleMap = {
+        super_admin: '/admin',
+        college_admin: '/admin',
+        admin: '/admin',
+        hod: '/teacher',
+        teacher: '/teacher',
+        student: '/student',
+      };
+      const destination = roleMap[user.role] || '/student';
+      window.location.href = destination;
     } catch (err) {
       setError(err.response?.data?.message || err.message || 'Login failed.');
     } finally {
@@ -39,37 +55,36 @@ const LoginPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-dark flex items-center justify-center p-4">
-      {/* Background glow */}
-      <div className="fixed inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute -top-40 -left-40 w-96 h-96 bg-violet-600/10 rounded-full blur-3xl" />
-        <div className="absolute -bottom-40 -right-40 w-96 h-96 bg-blue-600/8 rounded-full blur-3xl" />
-      </div>
-
+    <div className="min-h-screen bg-[#f6f4ee] dark:bg-[#09090b] text-stone-900 dark:text-stone-100 flex items-center justify-center p-4 font-ibm-sans selection:bg-amber-200 dark:selection:bg-amber-900/50 selection:text-stone-900 dark:selection:text-amber-100 transition-colors duration-150">
       <div className="w-full max-w-md animate-slide-up relative z-10">
-        {/* Logo */}
-        <div className="flex items-center justify-center gap-3 mb-8">
-          <div className="w-11 h-11 rounded-xl bg-violet-600 flex items-center justify-center shadow-lg shadow-violet-500/30">
-            <Code2 size={22} className="text-white" />
-          </div>
-          <div>
-            <h1 className="text-lg font-bold text-white leading-none">College</h1>
-            <p className="text-xs text-violet-400 font-medium">Coding Platform</p>
-          </div>
+        {/* Brand Header */}
+        <div className="flex flex-col items-center justify-center mb-8">
+          <Link to="/" className="flex items-center gap-3.5 group">
+            <LogoBadge size={44} className="group-hover:scale-105 transition-transform" />
+            <div>
+              <div className="flex items-center text-2xl tracking-tight leading-none">
+                <span className="font-extrabold text-stone-900 dark:text-stone-100">Binari</span>
+                <span className="font-bold text-amber-600 dark:text-amber-500">Kode</span>
+              </div>
+              <p className="text-[10px] font-ibm-mono text-stone-500 dark:text-stone-400 font-medium uppercase tracking-widest mt-1">
+                Campus Coding Engine
+              </p>
+            </div>
+          </Link>
         </div>
 
         {/* Card */}
-        <div className="card border-zinc-800/80 backdrop-blur-sm">
+        <div className="card shadow-sm p-7">
           <div className="mb-6">
-            <h2 className="text-2xl font-bold text-white">Sign in</h2>
-            <p className="text-zinc-400 text-sm mt-1">Enter your credentials to access your dashboard</p>
+            <h2 className="text-2xl font-bold text-stone-900 dark:text-stone-100 tracking-tight">Sign in</h2>
+            <p className="text-stone-500 dark:text-stone-400 text-sm mt-1">Enter your credentials to access your dashboard</p>
           </div>
 
           {/* Error Alert */}
           {error && (
-            <div className="flex items-start gap-3 bg-red-500/10 border border-red-500/20 rounded-lg p-3 mb-4 animate-fade-in">
-              <AlertCircle size={16} className="text-red-400 mt-0.5 flex-shrink-0" />
-              <p className="text-red-400 text-sm">{error}</p>
+            <div className="flex items-start gap-3 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/40 rounded-lg p-3 mb-4 animate-fade-in">
+              <AlertCircle size={16} className="text-red-600 dark:text-red-400 mt-0.5 flex-shrink-0" />
+              <p className="text-red-700 dark:text-red-400 text-sm">{error}</p>
             </div>
           )}
 
@@ -108,7 +123,7 @@ const LoginPage = () => {
                 <button
                   type="button"
                   onClick={() => setShowPass((p) => !p)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 transition-colors"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 transition-colors cursor-pointer"
                   tabIndex={-1}
                 >
                   {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -120,8 +135,9 @@ const LoginPage = () => {
             <button
               id="login-submit"
               type="submit"
+              onClick={handleSubmit}
               disabled={loading}
-              className="btn-primary btn-lg mt-2 w-full"
+              className="btn-primary btn-lg mt-2 w-full flex items-center justify-center gap-2 cursor-pointer"
             >
               {loading ? (
                 <>
@@ -139,16 +155,16 @@ const LoginPage = () => {
 
           <div className="divider" />
 
-          <p className="text-center text-zinc-400 text-sm">
+          <p className="text-center text-stone-500 dark:text-stone-400 text-sm">
             Don&apos;t have an account?{' '}
-            <Link to="/register" className="text-violet-400 hover:text-violet-300 font-medium transition-colors">
+            <Link to="/register" className="text-amber-700 dark:text-amber-400 hover:text-amber-800 dark:hover:text-amber-300 font-semibold underline underline-offset-2 transition-colors">
               Create one
             </Link>
           </p>
         </div>
 
-        <p className="text-center text-zinc-600 text-xs mt-6">
-          Only authorized college email addresses can register.
+        <p className="text-center text-stone-500 dark:text-stone-400 text-xs mt-6 font-ibm-mono">
+          [!] Only authorized campus email addresses can sign in.
         </p>
       </div>
     </div>

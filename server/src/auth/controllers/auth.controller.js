@@ -1,6 +1,7 @@
 const authService = require('../services/auth.service');
 const ApiResponse = require('../../shared/utils/ApiResponse');
 const asyncHandler = require('../../shared/utils/asyncHandler');
+const cacheService = require('../../shared/services/cacheService');
 
 const setAuthCookie = (res, token) => {
   res.cookie('token', token, {
@@ -35,7 +36,8 @@ const register = asyncHandler(async (req, res) => {
 const login = asyncHandler(async (req, res) => {
   const { user, token } = await authService.authenticateUser(req.body);
   setAuthCookie(res, token);
-  return res.status(200).json(new ApiResponse(200, user.toJSON(), 'Logged in successfully.'));
+  const userData = typeof user.toJSON === 'function' ? user.toJSON() : user;
+  return res.status(200).json(new ApiResponse(200, { ...userData, token }, 'Logged in successfully.'));
 });
 
 /**
@@ -54,7 +56,23 @@ const logout = asyncHandler(async (req, res) => {
  * GET /auth/me
  */
 const me = asyncHandler(async (req, res) => {
-  return res.status(200).json(new ApiResponse(200, req.user, 'Profile fetched.'));
+  let userObj = typeof req.user.toJSON === 'function' ? req.user.toJSON() : { ...req.user };
+  if (req.user.collegeId && !userObj.collegeCode) {
+    const college = await cacheService.remember(
+      `tenant:college:${req.user.collegeId}`,
+      3600,
+      async () => {
+        const College = require('../../models/College');
+        return College.findById(req.user.collegeId).select('code slug name status').lean();
+      }
+    );
+    if (college) {
+      userObj.collegeCode = college.code;
+      userObj.collegeSlug = college.slug;
+      userObj.collegeName = college.name;
+    }
+  }
+  return res.status(200).json(new ApiResponse(200, userObj, 'Profile fetched.'));
 });
 
 /**
@@ -76,4 +94,72 @@ const resendVerification = asyncHandler(async (req, res) => {
   );
 });
 
-module.exports = { register, login, logout, me, verifyEmail, resendVerification };
+/**
+ * POST /auth/first-time-password
+ */
+const setFirstTimePassword = asyncHandler(async (req, res) => {
+  const { newPassword } = req.body;
+  const { user, token } = await authService.setFirstTimePassword({
+    userId: req.user._id,
+    newPassword,
+  });
+  setAuthCookie(res, token);
+  const userData = typeof user.toJSON === 'function' ? user.toJSON() : user;
+  return res.status(200).json(
+    new ApiResponse(200, { ...userData, token }, 'Password updated successfully. You now have full access.')
+  );
+});
+
+/**
+ * POST /auth/register-teacher
+ */
+const registerTeacher = asyncHandler(async (req, res) => {
+  const result = await authService.registerTeacher(req.body);
+  return res.status(201).json(new ApiResponse(201, result, result.message));
+});
+
+/**
+ * POST /auth/verify-otp
+ */
+const verifyOtp = asyncHandler(async (req, res) => {
+  const result = await authService.verifyOtp(req.body);
+  setAuthCookie(res, result.token);
+  return res.status(200).json(new ApiResponse(200, { user: result.user, token: result.token }, result.message));
+});
+
+/**
+ * POST /auth/resend-otp
+ */
+const resendOtp = asyncHandler(async (req, res) => {
+  const result = await authService.resendOtp(req.body);
+  return res.status(200).json(new ApiResponse(200, null, result.message));
+});
+
+/**
+ * POST /auth/complete-student-profile
+ */
+const completeStudentProfile = asyncHandler(async (req, res) => {
+  const { rollNumber, passingYear, section } = req.body;
+  const user = await authService.completeStudentProfile({
+    userId: req.user._id,
+    rollNumber,
+    passingYear,
+    section,
+  });
+  let userObj = typeof user.toJSON === 'function' ? user.toJSON() : { ...user };
+  return res.status(200).json(new ApiResponse(200, userObj, 'Academic profile configured successfully.'));
+});
+
+module.exports = {
+  register,
+  registerTeacher,
+  verifyOtp,
+  resendOtp,
+  completeStudentProfile,
+  login,
+  logout,
+  me,
+  verifyEmail,
+  resendVerification,
+  setFirstTimePassword,
+};

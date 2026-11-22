@@ -1,109 +1,409 @@
+import { useState, useRef, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
-  Code2, LayoutDashboard, Users, BookOpen, ClipboardList,
-  LogOut, ChevronRight, Shield, GraduationCap, User
+  Terminal, LayoutDashboard, Users, BookOpen, ClipboardList,
+  LogOut, ChevronRight, Shield, FileCheck, Building2,
+  Sun, Moon, Settings, X, Check, ChevronUp
 } from 'lucide-react';
+import { LogoBadge } from '@/shared/components/Logo';
 import { useAuth } from '@/auth/hooks/useAuth';
+import { useTheme } from '@/shared/context/ThemeContext';
 import toast from 'react-hot-toast';
 
 const NAV_ITEMS = {
-  admin: [
-    { to: '/admin', icon: LayoutDashboard, label: 'Dashboard', exact: true },
+  super_admin: [
+    { to: '/admin', icon: Building2, label: 'Organizations Hub', exact: true },
+    { to: '/admin/assessments', icon: FileCheck, label: 'Assessments' },
+    { to: '/admin/departments', icon: BookOpen, label: 'Departments' },
     { to: '/admin/emails', icon: Shield, label: 'Authorized Emails' },
     { to: '/admin/users', icon: Users, label: 'Registered Users' },
   ],
+  college_admin: [
+    { to: '/admin', icon: LayoutDashboard, label: 'Dashboard', exact: true },
+    { to: '/admin/assessments', icon: FileCheck, label: 'Assessments' },
+    { to: '/admin/departments', icon: Building2, label: 'Departments & HODs' },
+    { to: '/admin/emails', icon: Shield, label: 'Authorized Emails' },
+    { to: '/admin/users', icon: Users, label: 'Registered Users' },
+  ],
+  admin: [
+    { to: '/admin', icon: LayoutDashboard, label: 'Dashboard', exact: true },
+    { to: '/admin/assessments', icon: FileCheck, label: 'Assessments' },
+    { to: '/admin/departments', icon: Building2, label: 'Departments & HODs' },
+    { to: '/admin/emails', icon: Shield, label: 'Authorized Emails' },
+    { to: '/admin/users', icon: Users, label: 'Registered Users' },
+  ],
+  hod: [
+    { to: '/teacher', icon: LayoutDashboard, label: 'Dashboard', exact: true },
+    { to: '/teacher/faculty', icon: Users, label: 'Faculty & Staff' },
+    { to: '/teacher/tests', icon: FileCheck, label: 'Assessments' },
+    { to: '/teacher/questions', icon: BookOpen, label: 'My Questions' },
+    { to: '/teacher/students', icon: ClipboardList, label: 'Students' },
+  ],
   teacher: [
     { to: '/teacher', icon: LayoutDashboard, label: 'Dashboard', exact: true },
+    { to: '/teacher/tests', icon: FileCheck, label: 'Assessments' },
     { to: '/teacher/questions', icon: BookOpen, label: 'My Questions' },
     { to: '/teacher/students', icon: Users, label: 'Students' },
   ],
   student: [
     { to: '/student', icon: LayoutDashboard, label: 'Dashboard', exact: true },
+    { to: '/student/tests', icon: FileCheck, label: 'Assessments' },
     { to: '/student/questions', icon: BookOpen, label: 'Questions' },
     { to: '/student/submissions', icon: ClipboardList, label: 'My Submissions' },
   ],
 };
 
-const ROLE_ICONS = { admin: Shield, teacher: GraduationCap, student: User };
-const ROLE_COLORS = {
-  admin: 'text-violet-400 bg-violet-500/10 border-violet-500/20',
-  teacher: 'text-blue-400 bg-blue-500/10 border-blue-500/20',
-  student: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20',
+const ROLE_BADGES = {
+  super_admin: 'bg-purple-100/80 dark:bg-purple-950/60 text-purple-900 dark:text-purple-300 border-purple-300 dark:border-purple-800/60',
+  college_admin: 'bg-stone-100 dark:bg-stone-800 text-stone-800 dark:text-stone-200 border-stone-300 dark:border-stone-700',
+  admin: 'bg-stone-100 dark:bg-stone-800 text-stone-800 dark:text-stone-200 border-stone-300 dark:border-stone-700',
+  hod: 'bg-amber-100/80 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border-amber-300 dark:border-amber-800/60',
+  teacher: 'bg-amber-100/80 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border-amber-300 dark:border-amber-800/60',
+  student: 'bg-emerald-100/80 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800/60',
 };
 
 const Sidebar = () => {
   const { user, logout } = useAuth();
+  const { theme, setTheme, isDark } = useTheme();
   const location = useLocation();
   const navigate = useNavigate();
+  const [showSettings, setShowSettings] = useState(false);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const [showUserMenu, setShowUserMenu] = useState(false);
+  const menuTimeoutRef = useRef(null);
+  const menuRef = useRef(null);
 
   const navItems = NAV_ITEMS[user?.role] || [];
-  const RoleIcon = ROLE_ICONS[user?.role] || User;
 
   const isActive = (to, exact) =>
     exact ? location.pathname === to : location.pathname.startsWith(to);
 
   const handleLogout = async () => {
+    setShowLogoutConfirm(false);
+    setShowUserMenu(false);
     await logout();
-    toast.success('Logged out');
+    toast.success('Logged out successfully');
     navigate('/login', { replace: true });
   };
 
+  const handleMouseEnter = () => {
+    if (menuTimeoutRef.current) clearTimeout(menuTimeoutRef.current);
+    setShowUserMenu(true);
+  };
+
+  const handleMouseLeave = () => {
+    menuTimeoutRef.current = setTimeout(() => {
+      setShowUserMenu(false);
+    }, 250);
+  };
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setShowUserMenu(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      if (menuTimeoutRef.current) clearTimeout(menuTimeoutRef.current);
+    };
+  }, []);
+
   return (
-    <aside className="fixed left-0 top-0 h-full w-[260px] bg-zinc-900/95 border-r border-zinc-800 flex flex-col z-40 backdrop-blur-md">
-      {/* Logo */}
-      <div className="flex items-center gap-3 px-5 py-5 border-b border-zinc-800">
-        <div className="w-9 h-9 rounded-lg bg-violet-600 flex items-center justify-center shadow-md shadow-violet-500/30 flex-shrink-0">
-          <Code2 size={18} className="text-white" />
-        </div>
-        <div className="min-w-0">
-          <p className="text-sm font-bold text-white leading-none">College</p>
-          <p className="text-[10px] text-violet-400 font-medium">Coding Platform</p>
-        </div>
-      </div>
-
-      {/* Navigation */}
-      <nav className="flex-1 p-3 overflow-y-auto">
-        <p className="text-[10px] font-semibold text-zinc-500 uppercase tracking-widest px-3 mb-2 mt-1">
-          Navigation
-        </p>
-        <ul className="flex flex-col gap-0.5">
-          {navItems.map(({ to, icon: Icon, label, exact }) => (
-            <li key={to}>
-              <Link
-                to={to}
-                className={isActive(to, exact) ? 'nav-item-active' : 'nav-item'}
-              >
-                <Icon size={17} className="flex-shrink-0" />
-                <span className="flex-1 truncate">{label}</span>
-                {isActive(to, exact) && <ChevronRight size={14} className="opacity-60" />}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
-
-      {/* User profile + logout */}
-      <div className="p-3 border-t border-zinc-800">
-        {/* User card */}
-        <div className={`flex items-center gap-3 px-3 py-2.5 rounded-lg border ${ROLE_COLORS[user?.role]} mb-1`}>
-          <div className="flex-shrink-0">
-            <RoleIcon size={16} />
+    <>
+      <aside className="fixed left-0 top-0 h-full w-[260px] bg-white dark:bg-[#141210] border-r border-[#e0dbce] dark:border-[#292524] flex flex-col z-40 shadow-sm font-ibm-sans transition-colors duration-150">
+        {/* Brand Header */}
+        <div className="flex items-center justify-between px-5 py-4 border-b border-[#e0dbce] dark:border-[#292524] bg-[#f6f4ee]/60 dark:bg-[#1c1917]/50">
+          <div className="flex items-center gap-3">
+            <LogoBadge size={36} />
+            <div className="min-w-0">
+              <div className="flex items-center text-base tracking-tight leading-none">
+                <span className="font-extrabold text-stone-900 dark:text-stone-100">Binari</span>
+                <span className="font-bold text-amber-600 dark:text-amber-500">Kode</span>
+              </div>
+              <p className="text-[10px] font-ibm-mono text-stone-500 dark:text-stone-400 font-medium uppercase tracking-wider mt-1">
+                Campus Platform
+              </p>
+            </div>
           </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold text-white truncate">{user?.fullName}</p>
-            <p className="text-[10px] text-zinc-500 truncate capitalize">{user?.role}</p>
-          </div>
+          <span className="text-[10px] font-ibm-mono font-semibold px-1.5 py-0.5 rounded bg-amber-100/70 dark:bg-amber-950/40 text-amber-800 dark:text-amber-400 border border-amber-300/60 dark:border-amber-800/40">
+            v1.0
+          </span>
         </div>
 
-        <button
-          onClick={handleLogout}
-          className="nav-item w-full text-red-400 hover:text-red-300 hover:bg-red-500/10 mt-0.5"
+        {/* Navigation Section */}
+        <nav className="flex-1 p-3 overflow-y-auto space-y-1">
+          <p className="text-[10px] font-semibold text-stone-400 dark:text-stone-500 uppercase tracking-widest px-3 mb-2 mt-1 font-ibm-mono">
+            System Menu
+          </p>
+          <ul className="flex flex-col gap-1">
+            {navItems.map(({ to, icon: Icon, label, exact }) => (
+              <li key={to}>
+                <Link
+                  to={to}
+                  className={isActive(to, exact) ? 'nav-item-active' : 'nav-item'}
+                >
+                  <Icon size={17} className="flex-shrink-0" />
+                  <span className="flex-1 truncate">{label}</span>
+                  {isActive(to, exact) && (
+                    <ChevronRight size={14} className="opacity-80 text-amber-700 dark:text-amber-400" />
+                  )}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+
+        {/* Left Sidebar Footer: User Card with Hover/Click Popover Menu */}
+        <div
+          ref={menuRef}
+          onMouseEnter={handleMouseEnter}
+          onMouseLeave={handleMouseLeave}
+          className="p-3 border-t border-[#e0dbce] dark:border-[#292524] bg-[#f6f4ee]/30 dark:bg-[#18181b]/30 relative"
         >
-          <LogOut size={16} />
-          Sign out
-        </button>
-      </div>
-    </aside>
+          {/* Popover Options Menu */}
+          {showUserMenu && (
+            <div className="absolute bottom-full left-3 right-3 mb-2 bg-white dark:bg-[#141210] border border-[#e0dbce] dark:border-[#292524] rounded-xl shadow-xl p-1.5 z-50 animate-slide-up font-ibm-sans">
+              {/* Menu User Header */}
+              <div className="px-3 py-2 border-b border-[#e0dbce]/70 dark:border-[#292524]/70 mb-1">
+                <div className="flex items-center justify-between gap-1 mb-0.5">
+                  <p className="text-xs font-bold text-stone-900 dark:text-stone-100 truncate">
+                    {user?.fullName || 'Anonymous User'}
+                  </p>
+                  <span className={`text-[9px] font-ibm-mono font-semibold uppercase px-1.5 py-0.5 rounded border ${ROLE_BADGES[user?.role] || 'bg-stone-100 text-stone-800'}`}>
+                    {user?.role || 'Guest'}
+                  </span>
+                </div>
+                <p className="text-[10px] text-stone-500 dark:text-stone-400 truncate font-ibm-mono">
+                  {user?.email}
+                </p>
+              </div>
+
+              {/* Menu Item: Quick Theme Toggle */}
+              <button
+                type="button"
+                onClick={() => {
+                  const next = isDark ? 'light' : 'dark';
+                  setTheme(next);
+                }}
+                className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-stone-700 dark:text-stone-200 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-[#edeae1] dark:hover:bg-[#1c1917] rounded-lg transition-colors cursor-pointer text-left"
+              >
+                {isDark ? (
+                  <Sun size={15} className="text-amber-500 flex-shrink-0" />
+                ) : (
+                  <Moon size={15} className="text-stone-600 flex-shrink-0" />
+                )}
+                <span className="flex-1">Appearance</span>
+                <span className="text-[10px] font-ibm-mono font-semibold px-1.5 py-0.5 rounded bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 border border-stone-200 dark:border-stone-700 capitalize">
+                  {theme}
+                </span>
+              </button>
+
+              {/* Menu Item: Settings */}
+              <button
+                onClick={() => {
+                  setShowSettings(true);
+                  setShowUserMenu(false);
+                }}
+                className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-stone-700 dark:text-stone-200 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-[#edeae1] dark:hover:bg-[#1c1917] rounded-lg transition-colors cursor-pointer text-left"
+              >
+                <Settings size={15} className="text-stone-500 dark:text-stone-400 flex-shrink-0" />
+                <span className="flex-1">Settings</span>
+                <span className="text-[10px] font-ibm-mono text-stone-400 dark:text-stone-500 capitalize">
+                  {theme}
+                </span>
+              </button>
+
+              {/* Menu Item: Sign Out */}
+              <button
+                onClick={() => {
+                  setShowLogoutConfirm(true);
+                  setShowUserMenu(false);
+                }}
+                className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-lg transition-colors cursor-pointer text-left mt-0.5"
+              >
+                <LogOut size={15} className="flex-shrink-0" />
+                <span className="flex-1">Sign out</span>
+              </button>
+            </div>
+          )}
+
+          {/* User Card Trigger */}
+          <div
+            onClick={() => setShowUserMenu((p) => !p)}
+            className="flex items-center gap-3 px-3 py-2.5 rounded-xl border border-[#e0dbce] dark:border-[#292524] bg-white dark:bg-[#1c1917] hover:border-amber-600/50 dark:hover:border-amber-500/50 hover:bg-stone-50 dark:hover:bg-[#1c1917] transition-all cursor-pointer shadow-2xs group select-none"
+            title="Account options"
+          >
+            <div className="w-8 h-8 rounded-full bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800/60 flex items-center justify-center flex-shrink-0 text-amber-900 dark:text-amber-300 font-bold font-ibm-mono text-xs">
+              {user?.fullName?.charAt(0)?.toUpperCase() || 'U'}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-1">
+                <p className="text-xs font-semibold text-stone-900 dark:text-stone-100 truncate group-hover:text-amber-700 dark:group-hover:text-amber-400 transition-colors">
+                  {user?.fullName || 'Anonymous User'}
+                </p>
+                <span className={`text-[9px] font-ibm-mono font-semibold uppercase px-1.5 py-0.5 rounded border ${ROLE_BADGES[user?.role] || 'bg-stone-100 text-stone-800'}`}>
+                  {user?.role || 'Guest'}
+                </span>
+              </div>
+              <p className="text-[10px] text-stone-500 dark:text-stone-400 truncate font-ibm-mono mt-0.5">
+                {user?.email}
+              </p>
+            </div>
+            <ChevronUp size={14} className={`text-stone-400 group-hover:text-stone-600 dark:group-hover:text-stone-300 transition-transform ${showUserMenu ? 'rotate-180' : ''}`} />
+          </div>
+        </div>
+      </aside>
+
+      {/* Settings Modal (Appearance + Preferences) */}
+      {showSettings && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 animate-fade-in font-ibm-sans">
+          <div className="card w-full max-w-md bg-white dark:bg-[#141210] border-[#e0dbce] dark:border-[#292524] shadow-2xl p-6 relative">
+            <button
+              onClick={() => setShowSettings(false)}
+              className="absolute top-4 right-4 p-1.5 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 rounded-lg transition-colors cursor-pointer"
+            >
+              <X size={18} />
+            </button>
+
+            <div className="flex items-center gap-3 mb-5">
+              <div className="w-10 h-10 rounded-lg bg-amber-100 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-800/50 flex items-center justify-center text-amber-800 dark:text-amber-400">
+                <Settings size={20} />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-stone-900 dark:text-stone-100">
+                  Platform Settings
+                </h3>
+                <p className="text-xs text-stone-500 dark:text-stone-400">
+                  Manage display theme and workspace preferences
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-4 text-xs">
+              {/* Theme Selector */}
+              <div>
+                <label className="label">Interface Appearance</label>
+                <div className="grid grid-cols-2 gap-3 mt-1.5">
+                  {/* Light Mode Option Card */}
+                  <button
+                    type="button"
+                    onClick={() => setTheme('light')}
+                    className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer relative ${
+                      !isDark
+                        ? 'border-amber-600 bg-amber-50/70 dark:bg-amber-950/30 ring-2 ring-amber-500/30'
+                        : 'border-[#e0dbce] dark:border-[#292524] hover:border-stone-400 dark:hover:border-stone-600 bg-[#f6f4ee]/50 dark:bg-[#1c1917]/50'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="w-7 h-7 rounded-lg bg-white border border-[#e0dbce] flex items-center justify-center text-amber-700 shadow-2xs">
+                        <Sun size={16} />
+                      </div>
+                      {!isDark && (
+                        <span className="w-5 h-5 rounded-full bg-amber-600 text-white flex items-center justify-center">
+                          <Check size={12} />
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs font-bold text-stone-900 dark:text-stone-100">
+                      Light Mode
+                    </p>
+                    <p className="text-[10px] text-stone-500 dark:text-stone-400 font-ibm-mono mt-0.5">
+                      Warm ivory canvas
+                    </p>
+                  </button>
+
+                  {/* Dark Mode Option Card */}
+                  <button
+                    type="button"
+                    onClick={() => setTheme('dark')}
+                    className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer relative ${
+                      isDark
+                        ? 'border-amber-500 bg-amber-950/40 ring-2 ring-amber-500/30'
+                        : 'border-[#e0dbce] dark:border-[#292524] hover:border-stone-400 dark:hover:border-stone-600 bg-[#f6f4ee]/50 dark:bg-[#1c1917]/50'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="w-7 h-7 rounded-lg bg-[#09090b] border border-[#292524] flex items-center justify-center text-amber-400 shadow-2xs">
+                        <Moon size={16} />
+                      </div>
+                      {isDark && (
+                        <span className="w-5 h-5 rounded-full bg-amber-500 text-stone-950 flex items-center justify-center font-bold">
+                          <Check size={12} />
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs font-bold text-stone-900 dark:text-stone-100">
+                      Dark Mode
+                    </p>
+                    <p className="text-[10px] text-stone-500 dark:text-stone-400 font-ibm-mono mt-0.5">
+                      Obsidian canvas
+                    </p>
+                  </button>
+                </div>
+              </div>
+
+              {/* User Account Info */}
+              <div className="pt-3 border-t border-[#e0dbce] dark:border-[#292524] space-y-2">
+                <label className="label">Account Identity</label>
+                <div className="bg-[#f6f4ee] dark:bg-[#1c1917] p-3 rounded-lg border border-[#e0dbce] dark:border-[#292524] space-y-1 font-ibm-mono text-[11px]">
+                  <div className="flex justify-between">
+                    <span className="text-stone-500 dark:text-stone-400">Name:</span>
+                    <span className="text-stone-900 dark:text-stone-100 font-semibold">{user?.fullName}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-stone-500 dark:text-stone-400">Email:</span>
+                    <span className="text-stone-900 dark:text-stone-200">{user?.email}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-stone-500 dark:text-stone-400">Role:</span>
+                    <span className="uppercase text-amber-700 dark:text-amber-400 font-bold">{user?.role}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-6 flex justify-end">
+              <button
+                onClick={() => setShowSettings(false)}
+                className="btn-primary btn-sm cursor-pointer"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Logout Confirmation Dialog */}
+      {showLogoutConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 animate-fade-in font-ibm-sans">
+          <div className="card w-full max-w-sm bg-white dark:bg-[#141210] border-[#e0dbce] dark:border-[#292524] shadow-2xl p-5">
+            <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100 mb-1">
+              Confirm Sign Out
+            </h3>
+            <p className="text-xs text-stone-500 dark:text-stone-400 mb-4">
+              Are you sure you want to exit your active BinariKode session?
+            </p>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                onClick={() => setShowLogoutConfirm(false)}
+                className="btn-secondary btn-sm cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleLogout}
+                className="btn-danger btn-sm cursor-pointer"
+              >
+                Sign out
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 };
 

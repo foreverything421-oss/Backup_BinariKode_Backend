@@ -1,12 +1,18 @@
 const mongoose = require('mongoose');
 const { ROLES } = require('../shared/utils/constants');
+const tenantScopePlugin = require('../shared/plugins/tenantScope');
 
 const authorizedEmailSchema = new mongoose.Schema(
   {
+    collegeId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'College',
+      required: [true, 'College ID is required'],
+      index: true,
+    },
     email: {
       type: String,
       required: [true, 'Email is required'],
-      unique: true,
       lowercase: true,
       trim: true,
       match: [/^\S+@\S+\.\S+$/, 'Invalid email format'],
@@ -16,9 +22,15 @@ const authorizedEmailSchema = new mongoose.Schema(
       enum: Object.values(ROLES),
       required: [true, 'Role is required'],
     },
+    departmentId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Department',
+      default: null,
+      index: true,
+    },
     fullName: {
       type: String,
-      required: [true, 'Full name is required'],
+      default: '',
       trim: true,
     },
     rollNumber: {
@@ -26,9 +38,42 @@ const authorizedEmailSchema = new mongoose.Schema(
       trim: true,
       default: null,
     },
+    passingYear: {
+      type: Number,
+      default: null,
+    },
+    section: {
+      type: String,
+      default: null,
+      uppercase: true,
+      trim: true,
+    },
     isActive: {
       type: Boolean,
       default: true,
+    },
+    provisioned: {
+      type: Boolean,
+      default: false,
+    },
+    status: {
+      type: String,
+      enum: ['invited', 'registered', 'revoked'],
+      default: 'invited',
+      index: true,
+    },
+    invitationToken: {
+      type: String,
+      default: null,
+      select: false,
+    },
+    invitationSentAt: {
+      type: Date,
+      default: Date.now,
+    },
+    invitationExpiresAt: {
+      type: Date,
+      default: () => new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // 7 days
     },
     invitedBy: {
       type: mongoose.Schema.Types.ObjectId,
@@ -41,8 +86,13 @@ const authorizedEmailSchema = new mongoose.Schema(
   }
 );
 
-// Compound index for filtering by role and status
-authorizedEmailSchema.index({ role: 1, isActive: 1 });
+// Compound indexes for tenant-isolated allowlist
+authorizedEmailSchema.index({ collegeId: 1, email: 1 }, { unique: true });
+authorizedEmailSchema.index({ collegeId: 1, role: 1, isActive: 1 });
+authorizedEmailSchema.index({ collegeId: 1, departmentId: 1 });
+
+// Apply multi-tenant isolation plugin
+authorizedEmailSchema.plugin(tenantScopePlugin);
 
 const AuthorizedEmail = mongoose.model('AuthorizedEmail', authorizedEmailSchema);
 

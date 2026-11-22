@@ -30,9 +30,25 @@ const resendVerificationValidators = [
   body('email').isEmail().withMessage('Please enter a valid email address.').normalizeEmail(),
 ];
 
+const firstTimePasswordValidators = [
+  body('newPassword')
+    .isLength({ min: 8 }).withMessage('Password must be at least 8 characters.')
+    .matches(/[A-Z]/).withMessage('Password must contain at least one uppercase letter.')
+    .matches(/[0-9]/).withMessage('Password must contain at least one number.'),
+  body('confirmPassword')
+    .notEmpty().withMessage('Please confirm your new password.')
+    .custom((value, { req }) => {
+      if (value !== req.body.newPassword) {
+        throw new Error('Confirm password does not match new password.');
+      }
+      return true;
+    }),
+];
+
 module.exports = {
   registerValidators,
   loginValidators,
   verifyEmailValidators,
   resendVerificationValidators,
+  firstTimePasswordValidators,
 };

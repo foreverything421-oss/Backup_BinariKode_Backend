@@ -16,7 +16,7 @@ const authReducer = (state, action) => {
     case 'SET_LOADING':
       return { ...state, loading: action.payload };
     case 'SET_ERROR':
-      return { ...state, error: action.payload, loading: false };
+      return { ...state, error: action.payload };
     case 'LOGOUT':
       return { ...initialState, loading: false };
     default:
@@ -43,9 +43,14 @@ export const AuthProvider = ({ children }) => {
   }, [fetchCurrentUser]);
 
   const login = async (credentials) => {
-    dispatch({ type: 'SET_LOADING', payload: true });
     try {
       const { data } = await authService.login(credentials);
+      if (data?.data?.token) {
+        localStorage.setItem('token', data.data.token);
+      }
+      if (data?.data?.collegeCode) {
+        localStorage.setItem('collegeCode', data.data.collegeCode);
+      }
       dispatch({ type: 'SET_USER', payload: data.data });
       return data.data;
     } catch (err) {
@@ -58,6 +63,10 @@ export const AuthProvider = ({ children }) => {
     try {
       await authService.logout();
     } finally {
+      localStorage.removeItem('token');
+      sessionStorage.removeItem('token');
+      localStorage.removeItem('collegeCode');
+      sessionStorage.removeItem('collegeCode');
       dispatch({ type: 'LOGOUT' });
     }
   };
@@ -67,8 +76,34 @@ export const AuthProvider = ({ children }) => {
     return data;
   };
 
+  const updateFirstTimePassword = async ({ newPassword, confirmPassword }) => {
+    try {
+      const { data } = await authService.setFirstTimePassword({ newPassword, confirmPassword });
+      if (data?.data?.token) {
+        localStorage.setItem('token', data.data.token);
+      }
+      if (data?.data?.collegeCode) {
+        localStorage.setItem('collegeCode', data.data.collegeCode);
+      }
+      dispatch({ type: 'SET_USER', payload: data.data });
+      return data.data;
+    } catch (err) {
+      dispatch({ type: 'SET_ERROR', payload: err.message });
+      throw err;
+    }
+  };
+
   return (
-    <AuthContext.Provider value={{ ...state, login, logout, register, refetch: fetchCurrentUser }}>
+    <AuthContext.Provider
+      value={{
+        ...state,
+        login,
+        logout,
+        register,
+        updateFirstTimePassword,
+        refetch: fetchCurrentUser,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

@@ -1,20 +1,27 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from '@/auth/context/AuthContext';
-import { ProtectedRoute, PublicRoute } from './ProtectedRoute';
+import { ProtectedRoute, PublicRoute, SetPasswordRoute } from './ProtectedRoute';
 
 // Auth pages
-import LoginPage from '@/auth/pages/LoginPage';
-import RegisterPage from '@/auth/pages/RegisterPage';
-import VerifyEmailPage from '@/auth/pages/VerifyEmailPage';
+const LoginPage = lazy(() => import('@/auth/pages/LoginPage'));
+const RegisterPage = lazy(() => import('@/auth/pages/RegisterPage'));
+const VerifyEmailPage = lazy(() => import('@/auth/pages/VerifyEmailPage'));
+const SetPasswordPage = lazy(() => import('@/auth/pages/SetPasswordPage'));
 
 // Domain-isolated module routes
-import AdminRoutes from '@/admin/routes/adminRoutes';
-import TeacherRoutes from '@/teacher/routes/teacherRoutes';
-import StudentRoutes from '@/student/routes/studentRoutes';
+const AdminRoutes = lazy(() => import('@/admin/routes/adminRoutes'));
+const TeacherRoutes = lazy(() => import('@/teacher/routes/teacherRoutes'));
+const StudentRoutes = lazy(() => import('@/student/routes/studentRoutes'));
 
 // Dedicated Full-Screen Student Coding Workspace
-import CodingWorkspacePage from '@/student/features/code-workspace/pages/CodingWorkspacePage';
+const CodingWorkspacePage = lazy(() => import('@/student/features/code-workspace/pages/CodingWorkspacePage'));
+// Dedicated Full-Screen Proctored Exam Room
+const StudentExamWorkspacePage = lazy(() => import('@/student/features/assessments/pages/StudentExamWorkspacePage'));
+
+// Home Page (retro boot + landing page)
+import HomePage from '@/home-screen/HomePage';
 
 const AppRouter = () => {
   return (
@@ -24,27 +31,39 @@ const AppRouter = () => {
           position="top-right"
           toastOptions={{
             style: {
-              background: '#18181b',
-              color: '#fafafa',
-              border: '1px solid #27272a',
-              borderRadius: '10px',
-              fontSize: '14px',
+              background: 'rgb(var(--color-surface))',
+              color: 'rgb(var(--color-text))',
+              border: '1px solid rgb(var(--color-border))',
+              borderRadius: '8px',
+              fontSize: '13px',
+              fontFamily: '"IBM Plex Sans", sans-serif',
+              boxShadow: '0 4px 16px rgba(0, 0, 0, 0.15)',
             },
             success: {
-              iconTheme: { primary: '#22c55e', secondary: '#18181b' },
+              iconTheme: { primary: '#10b981', secondary: '#ffffff' },
             },
             error: {
-              iconTheme: { primary: '#ef4444', secondary: '#18181b' },
+              iconTheme: { primary: '#ef4444', secondary: '#ffffff' },
             },
           }}
         />
 
+        <Suspense fallback={<div className="min-h-screen bg-[rgb(var(--color-bg,0_0_0))]" />}>
         <Routes>
           {/* Public Routes */}
-          <Route path="/" element={<Navigate to="/login" replace />} />
+          <Route path="/" element={<HomePage />} />
           <Route path="/login" element={<PublicRoute><LoginPage /></PublicRoute>} />
           <Route path="/register" element={<PublicRoute><RegisterPage /></PublicRoute>} />
+          <Route path="/signup" element={<PublicRoute><RegisterPage /></PublicRoute>} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />
+          <Route
+            path="/set-password"
+            element={
+              <SetPasswordRoute>
+                <SetPasswordPage />
+              </SetPasswordRoute>
+            }
+          />
 
           {/* Admin Routes Module (Completely Isolated) */}
           <Route
@@ -76,6 +95,16 @@ const AppRouter = () => {
             }
           />
 
+          {/* Student Dedicated Proctored Exam Room */}
+          <Route
+            path="/student/tests/:id/take"
+            element={
+              <ProtectedRoute allowedRoles={['student', 'teacher', 'admin']}>
+                <StudentExamWorkspacePage />
+              </ProtectedRoute>
+            }
+          />
+
           {/* Student Routes Module */}
           <Route
             path="/student/*"
@@ -89,6 +118,7 @@ const AppRouter = () => {
           {/* 404 Fallback */}
           <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
+        </Suspense>
       </AuthProvider>
     </BrowserRouter>
   );

@@ -1,13 +1,25 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 const { ROLES } = require('../shared/utils/constants');
+const tenantScopePlugin = require('../shared/plugins/tenantScope');
 
 const userSchema = new mongoose.Schema(
   {
+    collegeId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'College',
+      required: [
+        function () {
+          return this.role !== 'super_admin';
+        },
+        'College ID is required',
+      ],
+      default: null,
+      index: true,
+    },
     email: {
       type: String,
       required: [true, 'Email is required'],
-      unique: true,
       lowercase: true,
       trim: true,
       match: [/^\S+@\S+\.\S+$/, 'Invalid email format'],
@@ -22,6 +34,16 @@ const userSchema = new mongoose.Schema(
       enum: Object.values(ROLES),
       required: [true, 'Role is required'],
     },
+    departmentId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Department',
+      default: null,
+      index: true,
+    },
+    teachingDepartmentIds: {
+      type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Department' }],
+      default: [],
+    },
     fullName: {
       type: String,
       required: [true, 'Full name is required'],
@@ -32,6 +54,24 @@ const userSchema = new mongoose.Schema(
       trim: true,
       default: null,
     },
+    passingYear: {
+      type: Number,
+      default: null,
+    },
+    section: {
+      type: String,
+      default: null,
+      uppercase: true,
+      trim: true,
+    },
+    isProfileComplete: {
+      type: Boolean,
+      default: false,
+    },
+    tokenVersion: {
+      type: Number,
+      default: 0,
+    },
     isEmailVerified: {
       type: Boolean,
       default: false,
@@ -40,6 +80,30 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    isDeleted: {
+      type: Boolean,
+      default: false,
+    },
+    deletedAt: {
+      type: Date,
+      default: null,
+    },
+    mustChangePassword: {
+      type: Boolean,
+      default: false,
+    },
+    tempPasswordExpiresAt: {
+      type: Date,
+      default: null,
+    },
+    failedLoginAttempts: {
+      type: Number,
+      default: 0,
+    },
+    lockUntil: {
+      type: Date,
+      default: null,
+    },
     // Email verification — store only the HASH of the token, never the raw token
     emailVerificationTokenHash: {
       type: String,
@@ -47,6 +111,25 @@ const userSchema = new mongoose.Schema(
     },
     emailVerificationExpires: {
       type: Date,
+      select: false,
+    },
+    // 6-digit cryptographic OTP verification
+    emailVerificationOtpHash: {
+      type: String,
+      select: false,
+    },
+    emailVerificationOtpExpires: {
+      type: Date,
+      select: false,
+    },
+    emailVerificationOtpAttempts: {
+      type: Number,
+      default: 0,
+      select: false,
+    },
+    emailVerificationOtpLastSentAt: {
+      type: Date,
+      default: null,
       select: false,
     },
     // Password reset (for future use)
@@ -68,8 +151,18 @@ const userSchema = new mongoose.Schema(
   }
 );
 
-// Compound index for role-based queries
-userSchema.index({ role: 1, isActive: 1 });
+// Indexes for global uniqueness, multi-tenant isolation, and queries
+userSchema.index({ email: 1 }, { unique: true });
+userSchema.index({ collegeId: 1, email: 1 });
+userSchema.index(
+  { collegeId: 1, rollNumber: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { rollNumber: { $type: 'string' } },
+  }
+);
+userSchema.index({ collegeId: 1, role: 1, isActive: 1 });
+userSchema.index({ collegeId: 1, departmentId: 1 });
 
 // Instance method: Compare plain password with stored hash
 userSchema.methods.comparePassword = async function (candidatePassword) {
@@ -91,6 +184,9 @@ userSchema.methods.toJSON = function () {
   delete obj.passwordResetExpires;
   return obj;
 };
+
+// Apply multi-tenant isolation plugin
+userSchema.plugin(tenantScopePlugin);
 
 const User = mongoose.model('User', userSchema);
 

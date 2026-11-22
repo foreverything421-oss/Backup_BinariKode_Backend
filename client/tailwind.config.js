@@ -1,5 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 export default {
+  darkMode: 'class',
   content: [
     "./index.html",
     "./src/**/*.{js,ts,jsx,tsx}",
@@ -20,10 +21,28 @@ export default {
           900: '#4c1d95',
           950: '#2e1065',
         },
+        ivory: {
+          DEFAULT: '#f6f4ee',
+          card: '#ffffff',
+          raised: '#edeae1',
+          border: '#e0dbce',
+          borderMid: '#cac4b5',
+          text: '#1c1917',
+          sub: '#5f5b55',
+          muted: '#8c857b',
+        },
+        brand: {
+          amber: '#b45309',
+          amberLight: '#d97706',
+          dark: '#0c0a09',
+        },
       },
       fontFamily: {
         sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
         mono: ['JetBrains Mono', 'Fira Code', 'monospace'],
+        'ibm-sans': ['"IBM Plex Sans"', 'system-ui', 'sans-serif'],
+        'ibm-mono': ['"IBM Plex Mono"', 'Courier New', 'monospace'],
+        vt323: ['"VT323"', 'Courier New', 'monospace'],
       },
       animation: {
         'fade-in': 'fadeIn 0.3s ease-in-out',
