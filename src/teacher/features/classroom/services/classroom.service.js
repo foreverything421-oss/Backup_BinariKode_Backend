@@ -1,36 +1,68 @@
 const User = require('../../../../models/User');
+require('../../../../models/Department');
+const cacheService = require('../../../../shared/services/cacheService');
 
-const listStudents = async (queryParams) => {
+const listStudents = async (queryParams, actorUser) => {
   const page = parseInt(queryParams.page, 10) || 1;
   const limit = Math.min(parseInt(queryParams.limit, 10) || 30, 100);
   const skip = (page - 1) * limit;
-  const { search } = queryParams;
+  const { search, batch, section } = queryParams;
 
-  const query = { role: 'student', isActive: true };
+  const cacheKey = `cache:classroom:roster:${actorUser?.collegeId || 'plat'}:${actorUser?._id || 'anon'}:${JSON.stringify(queryParams)}`;
 
-  if (search) {
-    const regex = new RegExp(search.trim(), 'i');
-    query.$or = [{ fullName: regex }, { email: regex }, { rollNumber: regex }];
-  }
+  return cacheService.remember(cacheKey, 60, async () => {
+    const query = { role: 'student', isActive: true };
 
-  const [students, total] = await Promise.all([
-    User.find(query)
-      .select('fullName email rollNumber createdAt lastLoginAt')
-      .sort({ fullName: 1 })
-      .skip(skip)
-      .limit(limit),
-    User.countDocuments(query),
-  ]);
+    // Department-level scoping based on actor role
+    if (actorUser?.role === 'hod' && actorUser.departmentId) {
+      query.departmentId = actorUser.departmentId;
+    } else if (actorUser?.role === 'teacher') {
+      const teacherDepts = [
+        ...(actorUser.departmentId ? [actorUser.departmentId] : []),
+        ...(actorUser.teachingDepartmentIds || []),
+      ];
+      if (teacherDepts.length > 0) {
+        query.departmentId = { $in: teacherDepts };
+      }
+    } else if (queryParams.departmentId) {
+      query.departmentId = queryParams.departmentId;
+    }
 
-  return {
-    students,
-    pagination: {
-      total,
-      page,
-      limit,
-      totalPages: Math.ceil(total / limit) || 1,
-    },
-  };
+    if (batch) {
+      const yr = parseInt(batch, 10);
+      if (!isNaN(yr)) query.passingYear = yr;
+    }
+
+    if (section) {
+      query.section = section.toUpperCase().trim();
+    }
+
+    if (search) {
+      const regex = new RegExp(search.trim(), 'i');
+      query.$or = [{ fullName: regex }, { email: regex }, { rollNumber: regex }];
+    }
+
+    const [students, total] = await Promise.all([
+      User.find(query)
+        .select('fullName email rollNumber passingYear section departmentId createdAt lastLoginAt')
+        .populate('departmentId', 'name code')
+        .sort({ fullName: 1 })
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+      User.countDocuments(query),
+    ]);
+
+    return {
+      students,
+      pagination: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit) || 1,
+      },
+    };
+  });
 };
 
 module.exports = {
