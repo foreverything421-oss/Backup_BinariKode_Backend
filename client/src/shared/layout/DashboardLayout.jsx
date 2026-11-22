@@ -1,20 +1,53 @@
+import { useState, useEffect, useCallback } from 'react';
+import { useLocation } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import Navbar from './Navbar';
 import NotificationPermissionPrompt from '@/shared/components/NotificationPermissionPrompt';
 
 /**
  * Shared dashboard layout with sidebar + top navbar.
- * All admin/teacher/student pages render inside this.
+ * Desktop (lg+): fixed sidebar. Below lg: the sidebar is an off-canvas drawer
+ * opened from the navbar's menu button.
  */
 const DashboardLayout = ({ children }) => {
+  const [navOpen, setNavOpen] = useState(false);
+  const location = useLocation();
+  const closeNav = useCallback(() => setNavOpen(false), []);
+
+  // Close the drawer whenever the route changes
+  useEffect(() => {
+    setNavOpen(false);
+  }, [location.pathname]);
+
+  // While the drawer is open: lock body scroll and allow Escape to close
+  useEffect(() => {
+    if (!navOpen) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e) => { if (e.key === 'Escape') setNavOpen(false); };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [navOpen]);
+
+  // If the viewport grows to desktop size, make sure the drawer state is reset
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const onChange = (e) => { if (e.matches) setNavOpen(false); };
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
   return (
     <div className="min-h-screen bg-[#f6f4ee] dark:bg-[#09090b] text-stone-900 dark:text-stone-100 font-ibm-sans transition-colors duration-150">
-      <Sidebar />
-      <Navbar />
+      <Sidebar open={navOpen} onClose={closeNav} />
+      <Navbar onMenuClick={() => setNavOpen(true)} menuOpen={navOpen} />
       <NotificationPermissionPrompt />
-      {/* Main content — offset by sidebar width and header height */}
-      <main className="ml-[260px] pt-16 min-h-screen">
-        <div className="p-6 max-w-7xl mx-auto">
+      {/* Main content — offset by sidebar width on desktop only */}
+      <main className="lg:ml-[260px] pt-16 min-h-screen min-w-0">
+        <div className="p-3 sm:p-4 lg:p-6 max-w-7xl mx-auto min-w-0">
           {children}
         </div>
       </main>

@@ -62,7 +62,7 @@ const ROLE_BADGES = {
   student: 'bg-emerald-100/80 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800/60',
 };
 
-const Sidebar = () => {
+const Sidebar = ({ open = false, onClose = () => {} }) => {
   const { user, logout } = useAuth();
   const { theme, setTheme, isDark } = useTheme();
   const location = useLocation();
@@ -112,7 +112,15 @@ const Sidebar = () => {
 
   return (
     <>
-      <aside className="fixed left-0 top-0 h-full w-[260px] bg-white dark:bg-[#141210] border-r border-[#e0dbce] dark:border-[#292524] flex flex-col z-40 shadow-sm font-ibm-sans transition-colors duration-150">
+      {/* Mobile/tablet backdrop */}
+      <div
+        onClick={onClose}
+        aria-hidden="true"
+        className={`lg:hidden fixed inset-0 z-40 bg-black/50 backdrop-blur-xs transition-opacity duration-200 ${open ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+      />
+      <aside
+        aria-label="Primary navigation"
+        className={`fixed left-0 top-0 h-full w-[260px] max-w-[85vw] transition-transform duration-200 ease-out lg:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'} bg-white dark:bg-[#141210] border-r border-[#e0dbce] dark:border-[#292524] flex flex-col z-40 shadow-sm font-ibm-sans transition-colors duration-150">
         {/* Brand Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-[#e0dbce] dark:border-[#292524] bg-[#f6f4ee]/60 dark:bg-[#1c1917]/50">
           <div className="flex items-center gap-3">
@@ -127,9 +135,17 @@ const Sidebar = () => {
               </p>
             </div>
           </div>
-          <span className="text-[10px] font-ibm-mono font-semibold px-1.5 py-0.5 rounded bg-amber-100/70 dark:bg-amber-950/40 text-amber-800 dark:text-amber-400 border border-amber-300/60 dark:border-amber-800/40">
+          <span className="hidden lg:inline text-[10px] font-ibm-mono font-semibold px-1.5 py-0.5 rounded bg-amber-100/70 dark:bg-amber-950/40 text-amber-800 dark:text-amber-400 border border-amber-300/60 dark:border-amber-800/40">
             v1.0
           </span>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close navigation menu"
+            className="lg:hidden p-1.5 rounded-lg text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer"
+          >
+            <X size={18} />
+          </button>
         </div>
 
         {/* Navigation Section */}
