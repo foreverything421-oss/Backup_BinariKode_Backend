@@ -6,7 +6,7 @@ const asyncHandler = require('../../../../shared/utils/asyncHandler');
  * POST /api/v1/teacher/questions
  */
 const createQuestion = asyncHandler(async (req, res) => {
-  const question = await questionService.createTeacherQuestion(req.user._id, req.body);
+  const question = await questionService.createTeacherQuestion(req.user, req.body);
   return res
     .status(201)
     .json(new ApiResponse(201, question, 'Question created successfully.'));
@@ -16,7 +16,7 @@ const createQuestion = asyncHandler(async (req, res) => {
  * GET /api/v1/teacher/questions
  */
 const getMyQuestions = asyncHandler(async (req, res) => {
-  const result = await questionService.listTeacherQuestions(req.user._id, req.query);
+  const result = await questionService.listTeacherQuestions(req.user, req.query);
   return res.status(200).json(
     new ApiResponse(200, result, 'Questions retrieved successfully.')
   );

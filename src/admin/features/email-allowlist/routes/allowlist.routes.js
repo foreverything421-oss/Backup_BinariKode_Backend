@@ -11,6 +11,7 @@ const {
 } = require('../controllers/allowlist.controller');
 
 const validate = require('../../../../shared/middleware/validate');
+const { bulkImportLimiter } = require('../../../../shared/middleware/rateLimiter');
 const {
   addEmailValidators,
   updateEmailValidators,
@@ -32,7 +33,7 @@ const upload = multer({
   },
 });
 
-router.post('/authorized-emails/import', upload.single('file'), importAuthorizedEmails);
+router.post('/authorized-emails/import', bulkImportLimiter, upload.single('file'), importAuthorizedEmails);
 router.post('/authorized-emails', addEmailValidators, validate, addAuthorizedEmail);
 router.get('/authorized-emails', getAuthorizedEmails);
 router.patch('/authorized-emails/:id', updateEmailValidators, validate, updateAuthorizedEmail);

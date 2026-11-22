@@ -8,6 +8,10 @@ const connectDB = async () => {
     try {
       const conn = await mongoose.connect(process.env.MONGODB_URI, {
         dbName: process.env.DB_NAME || 'college-coding-platform',
+        maxPoolSize: 50,
+        minPoolSize: 2,
+        socketTimeoutMS: 45000,
+        serverSelectionTimeoutMS: 30000,
       });
       console.log(`✅ MongoDB connected: ${conn.connection.host}`);
       return;

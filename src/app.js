@@ -10,8 +10,11 @@ const errorHandler = require('./shared/middleware/errorHandler');
 const ApiError = require('./shared/utils/ApiError');
 
 // Route imports
+const resolveTenant = require('./shared/middleware/resolveTenant');
+const platformRoutes = require('./platform/routes/platform.routes');
 const authRoutes = require('./auth/routes/auth.routes');
 const adminRoutes = require('./admin/routes/admin.routes');
+const departmentRoutes = require('./department/routes/department.routes');
 const teacherRoutes = require('./teacher/routes/teacher.routes');
 const studentRoutes = require('./student/routes/student.routes');
 
@@ -69,10 +72,26 @@ app.get('/health', (req, res) => {
 // ─── API Routes ────────────────────────────────────────────────────────────
 app.get('/', (req, res) => {
   res.send("Working");
-})
+});
 
+// Multi-Tenant Isolation resolver for all tenant API routes
+app.use('/api/v1', (req, res, next) => {
+  if (req.path.startsWith('/platform')) {
+    return next(); // Platform super-admin routes bypass tenant resolver
+  }
+  return resolveTenant(req, res, next);
+});
+
+app.use('/api/v1/platform', platformRoutes);
+app.use(
+  '/api/v1/notifications',
+  require('./shared/middleware/authenticate'),
+  require('./notifications/routes/notification.routes')((req) => ({ id: req.user?._id, kind: 'user' }))
+);
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/admin', adminRoutes);
+app.use('/api/v1/college', adminRoutes);
+app.use('/api/v1/department', departmentRoutes);
 app.use('/api/v1/teacher', teacherRoutes);
 app.use('/api/v1/student', studentRoutes);
 app.use('/api/v1', studentRoutes);

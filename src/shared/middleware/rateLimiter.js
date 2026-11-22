@@ -1,55 +1,258 @@
 const rateLimit = require('express-rate-limit');
 const ApiError = require('../utils/ApiError');
 
-const createLimiter = (windowMs, max, message) =>
+/**
+ * Standard 429 response handler conforming to ApiError format.
+ */
+const rateLimitHandler = (customMessage) => (req, res, next, options) => {
+  const windowSeconds = Math.ceil(options.windowMs / 1000);
+  res.set('Retry-After', String(windowSeconds));
+  const message =
+    customMessage ||
+    options.message?.message ||
+    options.message ||
+    'Too many requests. Please wait before trying again.';
+  return next(new ApiError(429, message));
+};
+
+/**
+ * User-Scoped Limiter (for authenticated endpoints)
+ * Prevents "College Computer Lab" IP collisions:
+ * Every student in a computer lab sharing the same NAT public IP has an independent quota keyed by req.user._id.
+ */
+const createUserKeyLimiter = ({ windowMs, max, message, skipFailedRequests = false }) =>
   rateLimit({
     windowMs,
     max,
     message: { success: false, message },
     standardHeaders: true,
     legacyHeaders: false,
-    handler: (req, res, next, options) => {
-      next(new ApiError(429, options.message.message));
+    skipFailedRequests,
+    validate: false,
+    keyGenerator: (req) => {
+      if (req.user && req.user._id) {
+        return `user:${req.user._id}`;
+      }
+      return `ip:${req.ip}`;
     },
+    handler: rateLimitHandler(message),
   });
 
-// Auth rate limiters
-const loginLimiter = createLimiter(
-  15 * 60 * 1000, // 15 minutes
-  10,
-  'Too many login attempts. Please try again in 15 minutes.'
-);
+/**
+ * Composite Auth Limiter (for unauthenticated auth/login/otp endpoints)
+ * Keyed by: req.ip + email (from body or query)
+ * Prevents one student with failed attempts from locking out an entire college lab.
+ */
+const createCompositeAuthLimiter = ({ windowMs, max, message, keyField = 'email' }) =>
+  rateLimit({
+    windowMs,
+    max,
+    message: { success: false, message },
+    standardHeaders: true,
+    legacyHeaders: false,
+    validate: false,
+    keyGenerator: (req) => {
+      const email = (
+        req.body?.[keyField] ||
+        req.query?.[keyField] ||
+        ''
+      )
+        .toString()
+        .toLowerCase()
+        .trim();
+      return `${req.ip}:${email || 'anonymous'}`;
+    },
+    handler: rateLimitHandler(message),
+  });
 
-const registerLimiter = createLimiter(
-  60 * 60 * 1000, // 1 hour
-  5,
-  'Too many registration attempts. Please try again later.'
-);
+/**
+ * IP-Based Limiter (for global shield and public account creation)
+ */
+const createIpLimiter = ({ windowMs, max, message, skip }) =>
+  rateLimit({
+    windowMs,
+    max,
+    message: { success: false, message },
+    standardHeaders: true,
+    legacyHeaders: false,
+    skip,
+    validate: false,
+    keyGenerator: (req) => req.ip,
+    handler: rateLimitHandler(message),
+  });
 
-// Code execution rate limiters
-const runLimiter = createLimiter(
-  60 * 1000, // 1 minute
-  10,
-  'Too many run requests. Please wait a moment before trying again.'
-);
+// ─────────────────────────────────────────────────────────────────────────────
+// TIER 1: AUTHENTICATION & EMAIL QUOTA LIMITERS (Preserves 300 Brevo emails/day)
+// ─────────────────────────────────────────────────────────────────────────────
 
-const submitLimiter = createLimiter(
-  60 * 1000, // 1 minute
-  5,
-  'Too many submissions. Please wait before submitting again.'
-);
+/**
+ * Login attempts: max 10 failed/repeated attempts per 15 min per IP + email pair
+ */
+const loginLimiter = createCompositeAuthLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: 'Too many login attempts for this account. Please try again in 15 minutes.',
+});
 
-// General API limiter
-const apiLimiter = createLimiter(
-  15 * 60 * 1000,
-  300,
-  'Too many requests from this IP. Please try again later.'
-);
+/**
+ * Registration attempts: max 15 account creations per hour per IP
+ */
+const registerLimiter = createIpLimiter({
+  windowMs: 60 * 60 * 1000,
+  max: 15,
+  message: 'Too many registration attempts from this network. Please try again later.',
+});
+
+/**
+ * OTP Resend cooldown: max 2 requests per 60 seconds per IP + email
+ * Protects Brevo free-tier quota (300 emails/day) from automated depletion.
+ */
+const otpResendLimiter = createCompositeAuthLimiter({
+  windowMs: 60 * 1000,
+  max: 2,
+  message: 'Please wait at least 60 seconds before requesting another verification code.',
+});
+
+/**
+ * OTP Verification attempts: max 10 attempts per 15 min per IP + email
+ * Prevents brute-forcing 6-digit OTP codes.
+ */
+const otpVerifyLimiter = createCompositeAuthLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: 'Too many verification attempts. Please wait 15 minutes or request a new OTP.',
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// TIER 2: CODE EXECUTION & JUDGE0 COMPUTE LIMITERS (User-Scoped)
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Run Code: max 12 runs per minute per student
+ * Protects local child processes and Judge0 compiler from CPU starvation.
+ */
+const runCodeLimiter = createUserKeyLimiter({
+  windowMs: 60 * 1000,
+  max: 12,
+  message: 'Too many code run requests. Please wait a moment before running again.',
+});
+
+/**
+ * Code Submissions: max 4 submissions per minute per student
+ * Each submission executes 10-20 hidden test cases.
+ */
+const submitCodeLimiter = createUserKeyLimiter({
+  windowMs: 60 * 1000,
+  max: 4,
+  message: 'Too many submissions. Please wait a moment before submitting again.',
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// TIER 3: LIVE EXAMS & ASSESSMENT SAFE-ZONE LIMITERS (User-Scoped)
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Exam Autosave: high capacity 60 requests/min per student
+ * Allows continuous background draft syncing without losing student work.
+ */
+const examAutosaveLimiter = createUserKeyLimiter({
+  windowMs: 60 * 1000,
+  max: 60,
+  message: 'Autosave frequency too high. Syncing in progress.',
+});
+
+/**
+ * Exam Violation events: max 30 events/min per student
+ */
+const examViolationLimiter = createUserKeyLimiter({
+  windowMs: 60 * 1000,
+  max: 30,
+  message: 'Too many violation events recorded in a short window.',
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// TIER 4: HEAVY OPERATIONS & BULK IMPORTS (User-Scoped)
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Bulk CSV imports: max 6 file uploads per 10 min per admin/HOD
+ */
+const bulkImportLimiter = createUserKeyLimiter({
+  windowMs: 10 * 60 * 1000,
+  max: 6,
+  message: 'Too many bulk import attempts. Please wait before uploading another file.',
+});
+
+/**
+ * Faculty & Student Invitations: max 15 invite emails per minute per HOD/Admin
+ */
+const inviteEmailLimiter = createUserKeyLimiter({
+  windowMs: 60 * 1000,
+  max: 15,
+  message: 'Invitation rate limit reached. Please wait a moment before sending more invitations.',
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// TIER 5: GLOBAL API SHIELD
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Global API Limiter: 1,500 requests per 15 minutes per IP (~100 req/min)
+ * Accommodates campus labs while dropping DDoS flood attacks.
+ * Automatically skips live exam autosaves and violation heartbeats.
+ */
+// Polling-friendly: ~1 request / 5s per user is plenty for a 30-60s poll interval
+const notificationLimiter = createUserKeyLimiter({
+  windowMs: 60 * 1000,
+  max: 60,
+  message: 'Too many notification requests. Please slow down.',
+});
+
+const globalApiLimiter = createIpLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 1500,
+  message: 'Too many requests from this network. Please try again later.',
+  skip: (req) => {
+    const url = req.originalUrl || req.url || '';
+    // Skip health checks
+    if (url.includes('/health')) return true;
+    // Skip live exam autosaves and violation heartbeats to ensure zero exam disruption
+    if (url.includes('/assessments/') && (url.includes('/autosave') || url.includes('/violation'))) {
+      return true;
+    }
+    return false;
+  },
+});
 
 module.exports = {
+  notificationLimiter,
+  // Helpers / Factory
+  createUserKeyLimiter,
+  createCompositeAuthLimiter,
+  createIpLimiter,
+
+  // Tier 1 Auth
   loginLimiter,
   registerLimiter,
-  runLimiter,
-  submitLimiter,
-  apiLimiter,
+  otpResendLimiter,
+  otpVerifyLimiter,
+
+  // Tier 2 Compute
+  runCodeLimiter,
+  submitCodeLimiter,
+  // Aliases for backward compatibility
+  runLimiter: runCodeLimiter,
+  submitLimiter: submitCodeLimiter,
+
+  // Tier 3 Live Exams
+  examAutosaveLimiter,
+  examViolationLimiter,
+
+  // Tier 4 Heavy Ops
+  bulkImportLimiter,
+  inviteEmailLimiter,
+
+  // Tier 5 Global
+  globalApiLimiter,
+  apiLimiter: globalApiLimiter,
 };

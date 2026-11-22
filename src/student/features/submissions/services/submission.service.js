@@ -1,33 +1,37 @@
+const { firstQuestionSubmission } = require('../../../../shared/services/notificationEvents');
 const Question = require('../../../../models/Question');
 const Submission = require('../../../../models/Submission');
 const ApiError = require('../../../../shared/utils/ApiError');
+const cacheService = require('../../../../shared/services/cacheService');
 const { QUESTION_STATUS, SUBMISSION_STATUS } = require('../../../../shared/utils/constants');
 const { runCode } = require('../../../../shared/services/judgeService');
+const { checkAndIncrementJudgeRuns } = require('../../../../shared/services/usageMeter');
 
-const submitAndEvaluateCode = async (questionId, user, { sourceCode, language = 'java' }) => {
+const submitAndEvaluateCode = async (questionId, user, { sourceCode, language = 'java', questionOverride = null }) => {
   if (!sourceCode || !sourceCode.trim()) {
     throw new ApiError(400, 'Source code is required.');
   }
 
-  const question = await Question.findById(questionId);
+  const question = questionOverride || (await Question.findById(questionId));
   if (!question) {
     throw new ApiError(404, 'Question not found.');
   }
 
-  if (question.status !== QUESTION_STATUS.PUBLISHED && user.role === 'student') {
+  if (!questionOverride && question.status !== QUESTION_STATUS.PUBLISHED && user.role === 'student') {
     throw new ApiError(403, 'This question is not currently open for submissions.');
   }
 
   // 1. Immediately create submission record in DB as QUEUED
   const submission = await Submission.create({
-    questionId: question._id,
+    questionId: question._id || questionId,
+    questionVersion: question.version || 1,
     studentId: user._id,
     sourceCode,
     language: language.toLowerCase(),
     status: SUBMISSION_STATUS.QUEUED,
     evaluation: {
       passedTests: 0,
-      totalTests: question.testCases.length,
+      totalTests: question.testCases ? question.testCases.length : 0,
     },
   });
 
@@ -38,6 +42,10 @@ const submitAndEvaluateCode = async (questionId, user, { sourceCode, language = 
   const testCases = question.testCases || [];
   const timeLimitMs = question.timeLimitMs || 5000;
   const memoryLimitKb = question.memoryLimitKb || 262144;
+
+  if (user.collegeId && testCases.length > 0) {
+    await checkAndIncrementJudgeRuns(user.collegeId, testCases.length);
+  }
 
   let passedTests = 0;
   let overallStatus = SUBMISSION_STATUS.ACCEPTED;
@@ -122,6 +130,15 @@ const submitAndEvaluateCode = async (questionId, user, { sourceCode, language = 
   submission.evaluatedAt = new Date();
   await submission.save();
 
+  // Invalidate student dashboard metrics, question submissions, and catalog user stats
+  await cacheService.del(`cache:student:dash:${user._id}`);
+  await cacheService.del(`cache:submissions:${question._id || questionId}:${user._id}`);
+  await cacheService.delPattern(`cache:question:${question._id || questionId}:*`);
+  await cacheService.delPattern('cache:questions:catalog:*');
+  await cacheService.delPattern('cache:teacher:questions:*');
+
+  if (!questionOverride) firstQuestionSubmission({ question, student: user });
+
   return {
     submissionId: submission._id,
     status: submission.status,
@@ -160,14 +177,17 @@ const listUserSubmissions = async (userId, queryParams) => {
 };
 
 const listQuestionSubmissionsForUser = async (questionId, userId) => {
-  const submissions = await Submission.find({
-    questionId,
-    studentId: userId,
-  })
-    .sort({ createdAt: -1 })
-    .limit(20);
+  const cacheKey = `cache:submissions:${questionId}:${userId}`;
+  return cacheService.remember(cacheKey, 60, async () => {
+    const submissions = await Submission.find({
+      questionId,
+      studentId: userId,
+    })
+      .sort({ createdAt: -1 })
+      .limit(20);
 
-  return { submissions };
+    return { submissions };
+  });
 };
 
 const getSubmissionDetail = async (submissionId, user) => {

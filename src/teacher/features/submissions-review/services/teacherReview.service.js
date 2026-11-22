@@ -1,3 +1,4 @@
+const { notify } = require('../../../../shared/services/notificationService');
 const Submission = require('../../../../models/Submission');
 const Question = require('../../../../models/Question');
 const User = require('../../../../models/User');
@@ -101,6 +102,16 @@ const submitReview = async (id, user, { feedback, status = 'reviewed' }) => {
   };
 
   await submission.save();
+
+  notify([submission.studentId], {
+    type: 'submission.reviewed',
+    title: 'Your submission was reviewed',
+    body: feedback ? String(feedback).trim().slice(0, 200) : 'Your teacher reviewed your submission.',
+    link: '/student/submissions',
+    meta: { submissionId: String(submission._id), questionId: String(submission.questionId?._id || '') },
+    dedupeKey: `review:${submission._id}:${submission.teacherReview.reviewedAt.getTime()}`,
+  }, { collegeId: submission.collegeId });
+
   return submission;
 };
 

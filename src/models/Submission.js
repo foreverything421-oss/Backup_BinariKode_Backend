@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const { SUBMISSION_STATUS, REVIEW_STATUS } = require('../shared/utils/constants');
+const tenantScopePlugin = require('../shared/plugins/tenantScope');
 
 const evaluationSchema = new mongoose.Schema(
   {
@@ -39,10 +40,20 @@ const teacherReviewSchema = new mongoose.Schema(
 
 const submissionSchema = new mongoose.Schema(
   {
+    collegeId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'College',
+      required: [true, 'College ID is required'],
+      index: true,
+    },
     questionId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Question',
       required: true,
+    },
+    questionVersion: {
+      type: Number,
+      default: 1,
     },
     studentId: {
       type: mongoose.Schema.Types.ObjectId,
@@ -81,11 +92,14 @@ const submissionSchema = new mongoose.Schema(
   }
 );
 
-// Indexes for common query patterns
-submissionSchema.index({ questionId: 1, studentId: 1, createdAt: -1 });
-submissionSchema.index({ studentId: 1, createdAt: -1 });
-submissionSchema.index({ questionId: 1, createdAt: -1 });
-submissionSchema.index({ 'teacherReview.status': 1 });
+// Indexes for common query patterns (tenant-isolated)
+submissionSchema.index({ collegeId: 1, questionId: 1, studentId: 1, createdAt: -1 });
+submissionSchema.index({ collegeId: 1, studentId: 1, createdAt: -1 });
+submissionSchema.index({ collegeId: 1, questionId: 1, createdAt: -1 });
+submissionSchema.index({ collegeId: 1, 'teacherReview.status': 1 });
+
+// Apply multi-tenant isolation plugin
+submissionSchema.plugin(tenantScopePlugin);
 
 const Submission = mongoose.model('Submission', submissionSchema);
 
