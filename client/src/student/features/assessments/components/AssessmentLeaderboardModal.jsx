@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import PropTypes from 'prop-types';
 import {
   Trophy, Medal, Award, Clock, CheckCircle2,
   RefreshCw, X, ShieldAlert, User
@@ -309,13 +308,6 @@ const AssessmentLeaderboardModal = ({ isOpen, onClose, assessmentId, assessmentT
       </div>
     </div>
   );
-};
-
-AssessmentLeaderboardModal.propTypes = {
-  isOpen: PropTypes.bool.isRequired,
-  onClose: PropTypes.func.isRequired,
-  assessmentId: PropTypes.string,
-  assessmentTitle: PropTypes.string,
 };
 
 export default AssessmentLeaderboardModal;
