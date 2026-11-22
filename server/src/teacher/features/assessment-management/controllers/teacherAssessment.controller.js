@@ -1,0 +1,56 @@
+const assessmentService = require('../services/teacherAssessment.service');
+const ApiResponse = require('../../../../shared/utils/ApiResponse');
+const asyncHandler = require('../../../../shared/utils/asyncHandler');
+
+const createAssessment = asyncHandler(async (req, res) => {
+  const assessment = await assessmentService.createAssessment(req.user, req.body);
+  return res
+    .status(201)
+    .json(new ApiResponse(201, assessment, 'Assessment created successfully.'));
+});
+
+const getMyAssessments = asyncHandler(async (req, res) => {
+  const result = await assessmentService.listTeacherAssessments(req.user, req.query);
+  return res
+    .status(200)
+    .json(new ApiResponse(200, result, 'Assessments retrieved successfully.'));
+});
+
+const getAssessmentById = asyncHandler(async (req, res) => {
+  const result = await assessmentService.getTeacherAssessmentById(req.user, req.params.id);
+  return res
+    .status(200)
+    .json(new ApiResponse(200, result, 'Assessment details retrieved.'));
+});
+
+const updateAssessment = asyncHandler(async (req, res) => {
+  const assessment = await assessmentService.updateTeacherAssessment(
+    req.user,
+    req.params.id,
+    req.body
+  );
+  return res
+    .status(200)
+    .json(new ApiResponse(200, assessment, 'Assessment updated successfully.'));
+});
+
+const deleteAssessment = asyncHandler(async (req, res) => {
+  const result = await assessmentService.deleteTeacherAssessment(req.user, req.params.id);
+  return res.status(200).json(new ApiResponse(200, result, result.message));
+});
+
+const getAssessmentResults = asyncHandler(async (req, res) => {
+  const result = await assessmentService.getAssessmentResults(req.user, req.params.id);
+  return res
+    .status(200)
+    .json(new ApiResponse(200, result, 'Assessment results retrieved.'));
+});
+
+module.exports = {
+  createAssessment,
+  getMyAssessments,
+  getAssessmentById,
+  updateAssessment,
+  deleteAssessment,
+  getAssessmentResults,
+};

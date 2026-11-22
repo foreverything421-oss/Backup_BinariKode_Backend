@@ -1,0 +1,241 @@
+import { useState, useEffect } from 'react';
+import { useParams, useNavigate, Link } from 'react-router-dom';
+import {
+  FileCheck, ArrowLeft, Shield, AlertTriangle, Clock,
+  Award, Check, Maximize2, AlertCircle, Trophy
+} from 'lucide-react';
+import studentService from '@/student/services/studentService';
+import AssessmentLeaderboardModal from '../components/AssessmentLeaderboardModal';
+import toast from 'react-hot-toast';
+
+const StudentAssessmentLobbyPage = () => {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const [assessment, setAssessment] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [agreed, setAgreed] = useState(false);
+  const [launching, setLaunching] = useState(false);
+  const [showLeaderboard, setShowLeaderboard] = useState(false);
+
+  useEffect(() => {
+    const fetchDetails = async () => {
+      setLoading(true);
+      try {
+        const res = await studentService.getAssessments();
+        const allTests = [
+          ...(res.data.data?.live || []),
+          ...(res.data.data?.upcoming || []),
+          ...(res.data.data?.past || []),
+        ];
+        const found = allTests.find((t) => t._id === id);
+        if (found) {
+          setAssessment(found);
+        } else {
+          toast.error('Assessment not found or not currently active.');
+        }
+      } catch (err) {
+        toast.error('Failed to load assessment details.');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchDetails();
+  }, [id]);
+
+  const handleStartExam = async () => {
+    if (!agreed) {
+      toast.error('Please confirm that you have read and agreed to the proctoring rules.');
+      return;
+    }
+
+    setLaunching(true);
+    try {
+      // 1. Request fullscreen mode
+      if (!document.fullscreenElement) {
+        try {
+          await document.documentElement.requestFullscreen();
+        } catch (fullscreenErr) {
+          console.warn('Fullscreen request blocked or dismissed:', fullscreenErr);
+        }
+      }
+
+      // 2. Initialize session on backend
+      await studentService.startAssessment(id);
+
+      // 3. Navigate into dedicated exam room
+      navigate(`/student/tests/${id}/take`);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to initialize exam workspace.');
+      setLaunching(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="py-24 text-center text-stone-500 font-ibm-sans">
+        <div className="spinner w-8 h-8 mx-auto mb-2" />
+        Preparing assessment environment...
+      </div>
+    );
+  }
+
+  if (!assessment) {
+    return (
+      <div className="card text-center py-16 max-w-lg mx-auto font-ibm-sans">
+        <AlertCircle size={36} className="mx-auto text-stone-400 mb-2" />
+        <h3 className="font-bold text-base">Assessment Unavailable</h3>
+        <p className="text-xs text-stone-500 mt-1">
+          This test is either not open yet or has already expired.
+        </p>
+        <Link to="/student/tests" className="btn-primary btn-sm mt-4 inline-flex">
+          Back to Assessments
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-3xl mx-auto space-y-6 animate-fade-in font-ibm-sans pb-12">
+      {/* Header Back Link & Leaderboard Action */}
+      <div className="flex items-center justify-between">
+        <Link
+          to="/student/tests"
+          className="inline-flex items-center gap-1.5 text-xs text-stone-500 hover:text-stone-900 dark:hover:text-stone-200 transition-colors"
+        >
+          <ArrowLeft size={15} /> Back to Assessments
+        </Link>
+
+        <button
+          onClick={() => setShowLeaderboard(true)}
+          className="btn-secondary btn-sm flex items-center gap-1.5 font-bold cursor-pointer"
+        >
+          <Trophy size={14} className="text-amber-500" /> View Leaderboard
+        </button>
+      </div>
+
+      {/* Main Briefing Card */}
+      <div className="card p-6 md:p-8 space-y-6">
+        <div className="border-b border-[#e0dbce] dark:border-[#292524] pb-4">
+          <div className="flex items-center gap-2 text-xs font-ibm-mono text-amber-700 dark:text-amber-400 font-semibold mb-1">
+            <FileCheck size={16} /> OFFICIAL EXAMINATION LOBBY
+          </div>
+          <h1 className="text-2xl font-extrabold text-stone-900 dark:text-stone-100">
+            {assessment.title}
+          </h1>
+          {assessment.description && (
+            <p className="text-stone-600 dark:text-stone-400 text-sm mt-1.5 leading-relaxed">
+              {assessment.description}
+            </p>
+          )}
+        </div>
+
+        {/* Structure Overview */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 font-ibm-mono text-xs">
+          <div className="p-3.5 rounded-lg border border-[#e0dbce] dark:border-[#292524] bg-[#f6f4ee]/60 dark:bg-[#1c1917]/60">
+            <span className="text-stone-500 block mb-0.5">Duration</span>
+            <span className="text-base font-bold text-stone-900 dark:text-stone-100 flex items-center gap-1.5">
+              <Clock size={16} className="text-amber-700" />
+              {assessment.durationMinutes} Minutes
+            </span>
+          </div>
+
+          <div className="p-3.5 rounded-lg border border-[#e0dbce] dark:border-[#292524] bg-[#f6f4ee]/60 dark:bg-[#1c1917]/60">
+            <span className="text-stone-500 block mb-0.5">Questions</span>
+            <span className="text-base font-bold text-stone-900 dark:text-stone-100 flex items-center gap-1.5">
+              <Award size={16} className="text-amber-700" />
+              {assessment.questionCount} Challenges
+            </span>
+          </div>
+
+          <div className="p-3.5 rounded-lg border border-[#e0dbce] dark:border-[#292524] bg-[#f6f4ee]/60 dark:bg-[#1c1917]/60">
+            <span className="text-stone-500 block mb-0.5">Total Points</span>
+            <span className="text-base font-bold text-stone-900 dark:text-stone-100 flex items-center gap-1.5">
+              {assessment.totalPoints} Points
+            </span>
+          </div>
+        </div>
+
+        {/* Anti-Cheating & Proctoring Rules Checklist */}
+        <div className="p-4 rounded-xl border border-amber-300 dark:border-amber-800/60 bg-amber-50/50 dark:bg-amber-950/20 space-y-3">
+          <div className="flex items-center gap-2 text-amber-900 dark:text-amber-300 font-bold text-sm">
+            <Shield size={17} /> Mandatory Proctoring & Anti-Cheating Policy
+          </div>
+
+          <ul className="space-y-2 text-xs text-stone-700 dark:text-stone-300 leading-relaxed font-ibm-sans">
+            <li className="flex items-start gap-2">
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-600 mt-1.5 flex-shrink-0" />
+              <span>
+                <strong>Fullscreen Required:</strong> This assessment runs strictly in full-screen mode. Pressing Esc or leaving fullscreen is treated as a security violation.
+              </span>
+            </li>
+            <li className="flex items-start gap-2">
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-600 mt-1.5 flex-shrink-0" />
+              <span>
+                <strong>Strict 2-Warning Policy:</strong> Navigating away from this tab or clicking into another application records a strike. You are allowed at most <strong>2 warnings</strong>.
+              </span>
+            </li>
+            <li className="flex items-start gap-2">
+              <span className="w-1.5 h-1.5 rounded-full bg-red-600 mt-1.5 flex-shrink-0" />
+              <span>
+                <strong>8-Second Away Timeout:</strong> If you remain outside the exam tab or window for more than <strong>8 continuous seconds</strong>, your assessment will immediately auto-submit and terminate.
+              </span>
+            </li>
+            <li className="flex items-start gap-2">
+              <span className="w-1.5 h-1.5 rounded-full bg-red-600 mt-1.5 flex-shrink-0" />
+              <span>
+                <strong>Automatic Hard Submission on Strike 3:</strong> On your 3rd violation, your exam will be <strong>immediately locked and submitted</strong> with whatever code was written.
+              </span>
+            </li>
+            <li className="flex items-start gap-2">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 mt-1.5 flex-shrink-0" />
+              <span>
+                <strong>Zero-Loss Continuous Autosave:</strong> Every single keystroke is saved locally and synced to the cloud. You will never lose written code even if a crash occurs.
+              </span>
+            </li>
+          </ul>
+        </div>
+
+        {/* Agreement Checkbox */}
+        <label className="flex items-start gap-3 p-3 rounded-lg border border-[#e0dbce] dark:border-[#292524] cursor-pointer select-none bg-white dark:bg-[#141210]">
+          <input
+            type="checkbox"
+            checked={agreed}
+            onChange={(e) => setAgreed(e.target.checked)}
+            className="mt-0.5 h-4 w-4 accent-amber-600 rounded cursor-pointer"
+          />
+          <span className="text-xs text-stone-800 dark:text-stone-200 font-medium">
+            I understand and accept the fullscreen requirement, the 2-warning policy, and agree to have my exam auto-submitted if I exceed the violation threshold.
+          </span>
+        </label>
+
+        {/* Action Button */}
+        <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <span className="text-xs text-stone-500 font-ibm-mono">
+            Timer begins immediately upon entry
+          </span>
+
+          <button
+            onClick={handleStartExam}
+            disabled={!agreed || launching}
+            className={`btn-primary btn-lg w-full sm:w-auto flex items-center justify-center gap-2 cursor-pointer font-bold ${
+              !agreed ? 'opacity-50 cursor-not-allowed' : 'glow-amber'
+            }`}
+          >
+            <Maximize2 size={18} />
+            {launching ? 'Entering Assessment...' : 'Enter Fullscreen & Begin Assessment'}
+          </button>
+        </div>
+      </div>
+
+      <AssessmentLeaderboardModal
+        isOpen={showLeaderboard}
+        onClose={() => setShowLeaderboard(false)}
+        assessmentId={id}
+        assessmentTitle={assessment?.title}
+      />
+    </div>
+  );
+};
+
+export default StudentAssessmentLobbyPage;

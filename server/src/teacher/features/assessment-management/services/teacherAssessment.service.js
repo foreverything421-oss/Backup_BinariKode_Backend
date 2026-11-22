@@ -1,0 +1,537 @@
+const Assessment = require('../../../../models/Assessment');
+const AssessmentSession = require('../../../../models/AssessmentSession');
+const Question = require('../../../../models/Question');
+const Department = require('../../../../models/Department');
+const User = require('../../../../models/User');
+require('../../../../models/College');
+const ApiError = require('../../../../shared/utils/ApiError');
+const cacheService = require('../../../../shared/services/cacheService');
+const { ASSESSMENT_STATUS, DIFFICULTY_POINTS } = require('../../../../shared/utils/constants');
+
+const { assessmentAssigned: notifyAssessmentAssigned } = require('../../../../shared/services/notificationEvents');
+
+const createAssessment = async (userOrId, data) => {
+  const userId = userOrId._id || userOrId;
+  const userRole = userOrId.role || 'teacher';
+  const userDept = userOrId.departmentId || null;
+  const teachingDepts = (userOrId.teachingDepartmentIds || []).map((d) => d.toString());
+
+  const {
+    title,
+    description,
+    startTime,
+    endTime,
+    durationMinutes,
+    questions,
+    proctoringConfig,
+    audience,
+    registration,
+    resultsVisibility,
+    status,
+  } = data;
+
+  const start = new Date(startTime);
+  const end = new Date(endTime);
+
+  if (isNaN(start.getTime()) || isNaN(end.getTime())) {
+    throw new ApiError(400, 'Invalid start or end time format.');
+  }
+
+  if (start >= end) {
+    throw new ApiError(400, 'End time must be after start time.');
+  }
+
+  if (!durationMinutes || durationMinutes < 5) {
+    throw new ApiError(400, 'Duration must be at least 5 minutes.');
+  }
+
+  const durationMs = durationMinutes * 60 * 1000;
+  const windowMs = end.getTime() - start.getTime();
+  if (durationMs > windowMs) {
+    throw new ApiError(400, 'Test duration cannot exceed the scheduled time window.');
+  }
+
+  // Validate audience rules based on creator role
+  let audienceConfig = audience || { scope: 'college' };
+  if (userRole === 'teacher' && audienceConfig.scope === 'departments') {
+    const allowed = [userDept ? userDept.toString() : null, ...teachingDepts].filter(Boolean);
+    const requestedDepts = (audienceConfig.departmentIds || []).map((d) => d.toString());
+    const unauthorizedDept = requestedDepts.find((d) => !allowed.includes(d));
+    if (unauthorizedDept) {
+      throw new ApiError(
+        403,
+        `You cannot target department ${unauthorizedDept} as you are not assigned to it.`
+      );
+    }
+  }
+
+  // Validate questions exist and build frozen snapshots
+  const formattedQuestions = [];
+  const questionSnapshots = [];
+  if (Array.isArray(questions) && questions.length > 0) {
+    for (const q of questions) {
+      const qId = q.questionId || q._id;
+      const exists = await Question.findById(qId);
+      if (!exists) {
+        throw new ApiError(400, `Question with ID ${qId} does not exist.`);
+      }
+      if (userOrId.collegeId && exists.collegeId && exists.collegeId.toString() !== userOrId.collegeId.toString()) {
+        throw new ApiError(403, 'Unauthorized question selection: Question belongs to another college.');
+      }
+      const points = DIFFICULTY_POINTS[exists.difficulty] || parseInt(q.points, 10) || 50;
+      formattedQuestions.push({
+        questionId: qId,
+        points,
+      });
+      questionSnapshots.push({
+        questionId: exists._id,
+        version: exists.version || 1,
+        points,
+        frozenContent: exists.toObject(),
+      });
+    }
+  }
+
+  const created = await Assessment.create({
+    collegeId: userOrId.collegeId || null,
+    title,
+    description: description || '',
+    teacherId: userId,
+    createdBy: userId,
+    departmentId: userDept,
+    startTime: start,
+    endTime: end,
+    durationMinutes: parseInt(durationMinutes, 10),
+    questions: formattedQuestions,
+    questionSnapshots,
+    audience: audienceConfig,
+    registration: registration || { required: false },
+    resultsVisibility: resultsVisibility || 'after_end',
+    proctoringConfig: {
+      maxWarnings: proctoringConfig?.maxWarnings !== undefined ? parseInt(proctoringConfig.maxWarnings, 10) : 2,
+      forceFullscreen: proctoringConfig?.forceFullscreen !== undefined ? Boolean(proctoringConfig.forceFullscreen) : true,
+      disableCopyPaste: proctoringConfig?.disableCopyPaste !== undefined ? Boolean(proctoringConfig.disableCopyPaste) : true,
+      autoSubmitOnViolations: proctoringConfig?.autoSubmitOnViolations !== undefined ? Boolean(proctoringConfig.autoSubmitOnViolations) : true,
+    },
+    status: status || ASSESSMENT_STATUS.PUBLISHED,
+  });
+
+  await cacheService.delPattern('cache:assessments:list:*');
+  notifyAssessmentAssigned(created);
+  return created;
+};
+
+const listTeacherAssessments = async (userOrId, queryParams = {}) => {
+  const page = parseInt(queryParams.page, 10) || 1;
+  const limit = Math.min(parseInt(queryParams.limit, 10) || 20, 100);
+  const skip = (page - 1) * limit;
+
+  const { status, search, departmentId, teacherId } = queryParams;
+
+  const user =
+    typeof userOrId === 'object' && userOrId !== null
+      ? userOrId
+      : { _id: userOrId, role: 'teacher' };
+
+  const cacheKey = `cache:assessments:list:${user.collegeId || 'plat'}:${user._id}:${page}:${limit}:${status || 'all'}:${search || ''}:${departmentId || ''}:${teacherId || ''}:${queryParams.collegeId || ''}`;
+
+  return cacheService.remember(cacheKey, 30, async () => {
+    const query = {};
+
+    // Role-based scoping
+    if (user.role === 'super_admin') {
+      if (queryParams.collegeId) query.collegeId = queryParams.collegeId;
+      if (departmentId) query.departmentId = departmentId;
+      if (teacherId) query.teacherId = teacherId;
+    } else if (user.role === 'college_admin' || user.role === 'admin') {
+      if (user.collegeId) query.collegeId = user.collegeId;
+      if (departmentId) query.departmentId = departmentId;
+      if (teacherId) query.teacherId = teacherId;
+    } else if (user.role === 'hod') {
+      if (user.collegeId) query.collegeId = user.collegeId;
+      if (user.departmentId) {
+        query.$or = [
+          { departmentId: user.departmentId },
+          { teacherId: user._id },
+        ];
+      } else {
+        query.teacherId = user._id;
+      }
+      if (teacherId) {
+        query.teacherId = teacherId;
+      }
+    } else {
+      // Regular teacher sees only their assessments
+      query.teacherId = user._id;
+    }
+
+    if (status) {
+      query.status = status;
+    } else {
+      query.status = { $ne: ASSESSMENT_STATUS.ARCHIVED };
+    }
+
+    if (search) {
+      query.title = { $regex: search, $options: 'i' };
+    }
+
+    const [assessments, total] = await Promise.all([
+      Assessment.find(query)
+        .populate('questions.questionId', 'title difficulty')
+        .populate('teacherId', 'fullName email role avatar')
+        .populate('departmentId', 'name code')
+        .populate('collegeId', 'name code slug')
+        .sort({ startTime: -1, createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+      Assessment.countDocuments(query),
+    ]);
+
+    // Single batch aggregation for session counts (eliminates N+1 loop)
+    const assessmentIds = assessments.map((a) => a._id);
+    const sessionStats = await AssessmentSession.aggregate([
+      { $match: { assessmentId: { $in: assessmentIds } } },
+      {
+        $group: {
+          _id: '$assessmentId',
+          sessionCount: { $sum: 1 },
+          completedCount: {
+            $sum: {
+              $cond: [
+                { $in: ['$status', ['submitted', 'terminated_proctor', 'timed_out']] },
+                1,
+                0,
+              ],
+            },
+          },
+        },
+      },
+    ]);
+
+    const statsMap = {};
+    sessionStats.forEach((s) => {
+      statsMap[s._id.toString()] = {
+        sessionCount: s.sessionCount || 0,
+        completedCount: s.completedCount || 0,
+      };
+    });
+
+    const now = new Date();
+    const enriched = assessments.map((test) => {
+      const stat = statsMap[test._id.toString()] || { sessionCount: 0, completedCount: 0 };
+      let liveStatus = 'upcoming';
+      if (now >= new Date(test.startTime) && now <= new Date(test.endTime)) {
+        liveStatus = 'live';
+      } else if (now > new Date(test.endTime)) {
+        liveStatus = 'completed';
+      }
+
+      return {
+        ...test,
+        registeredCount: test.registeredStudents?.length || 0,
+        sessionCount: stat.sessionCount,
+        completedCount: stat.completedCount,
+        liveStatus,
+      };
+    });
+
+    return {
+      assessments: enriched,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit) || 1,
+      },
+    };
+  });
+};
+
+const getTeacherAssessmentById = async (userOrId, assessmentId) => {
+  const user =
+    typeof userOrId === 'object' && userOrId !== null
+      ? userOrId
+      : { _id: userOrId, role: 'teacher' };
+
+  const cacheKey = `cache:teacher:assessment:${assessmentId}`;
+  return cacheService.remember(cacheKey, 30, async () => {
+    const query = { _id: assessmentId };
+
+    if (user.role === 'super_admin') {
+      // Unrestricted
+    } else if (user.role === 'college_admin' || user.role === 'admin') {
+      if (user.collegeId) query.collegeId = user.collegeId;
+    } else if (user.role === 'hod') {
+      if (user.collegeId) query.collegeId = user.collegeId;
+      if (user.departmentId) {
+        query.$or = [
+          { departmentId: user.departmentId },
+          { teacherId: user._id },
+        ];
+      } else {
+        query.teacherId = user._id;
+      }
+    } else {
+      query.teacherId = user._id;
+    }
+
+    const assessment = await Assessment.findOne(query)
+      .populate('questions.questionId', 'title difficulty tags starterCode')
+      .populate('teacherId', 'fullName email role avatar')
+      .populate('departmentId', 'name code')
+      .populate('registeredStudents.studentId', 'fullName email rollNumber passingYear section')
+      .lean();
+
+    if (!assessment) {
+      throw new ApiError(404, 'Assessment not found.');
+    }
+
+    const sessionStats = await AssessmentSession.aggregate([
+      { $match: { assessmentId: assessment._id } },
+      {
+        $group: {
+          _id: '$status',
+          count: { $sum: 1 },
+        },
+      },
+    ]);
+
+    return {
+      assessment,
+      sessionStats,
+    };
+  });
+};
+
+const updateTeacherAssessment = async (userOrId, assessmentId, updateData) => {
+  const user =
+    typeof userOrId === 'object' && userOrId !== null
+      ? userOrId
+      : { _id: userOrId, role: 'teacher' };
+
+  const query = { _id: assessmentId };
+
+  if (user.role === 'super_admin') {
+    // Unrestricted
+  } else if (user.role === 'college_admin' || user.role === 'admin') {
+    if (user.collegeId) query.collegeId = user.collegeId;
+  } else if (user.role === 'hod') {
+    if (user.collegeId) query.collegeId = user.collegeId;
+    if (user.departmentId) {
+      query.$or = [
+        { departmentId: user.departmentId },
+        { teacherId: user._id },
+      ];
+    } else {
+      query.teacherId = user._id;
+    }
+  } else {
+    query.teacherId = user._id;
+  }
+
+  const assessment = await Assessment.findOne(query);
+  if (!assessment) {
+    throw new ApiError(404, 'Assessment not found.');
+  }
+
+  const now = new Date();
+  const isLive = now >= new Date(assessment.startTime) && now <= new Date(assessment.endTime);
+
+  if (
+    isLive &&
+    (updateData.questions !== undefined ||
+      updateData.startTime !== undefined ||
+      updateData.durationMinutes !== undefined)
+  ) {
+    throw new ApiError(
+      400,
+      'Cannot modify questions, start time, or duration while test is live. You may only extend the end time.'
+    );
+  }
+
+  const allowedFields = [
+    'title',
+    'description',
+    'startTime',
+    'endTime',
+    'durationMinutes',
+    'questions',
+    'proctoringConfig',
+    'audience',
+    'registration',
+    'resultsVisibility',
+    'status',
+  ];
+
+  for (const field of allowedFields) {
+    if (updateData[field] !== undefined) {
+      if (field === 'questions' && Array.isArray(updateData.questions)) {
+        const qList = [];
+        const snapshots = [];
+        for (const q of updateData.questions) {
+          const qId = q.questionId || q._id;
+          const exists = await Question.findById(qId);
+          if (!exists) {
+            throw new ApiError(400, `Question with ID ${qId} does not exist.`);
+          }
+          if (user.collegeId && exists.collegeId && exists.collegeId.toString() !== user.collegeId.toString()) {
+            throw new ApiError(403, 'Unauthorized question selection: Question belongs to another college.');
+          }
+          const points = exists
+            ? DIFFICULTY_POINTS[exists.difficulty] || 50
+            : parseInt(q.points, 10) || 50;
+          qList.push({
+            questionId: qId,
+            points,
+          });
+          if (exists) {
+            snapshots.push({
+              questionId: exists._id,
+              version: exists.version || 1,
+              points,
+              frozenContent: exists.toObject(),
+            });
+          }
+        }
+        assessment.questions = qList;
+        assessment.questionSnapshots = snapshots;
+      } else if (field === 'proctoringConfig' && typeof updateData.proctoringConfig === 'object') {
+        assessment.proctoringConfig = {
+          ...assessment.proctoringConfig,
+          ...updateData.proctoringConfig,
+        };
+      } else {
+        assessment[field] = updateData[field];
+      }
+    }
+  }
+
+  await assessment.save();
+  await cacheService.del(`cache:teacher:assessment:${assessmentId}`);
+  await cacheService.del(`cache:assessment:${assessmentId}:results`);
+  await cacheService.delPattern('cache:assessments:list:*');
+  await cacheService.delPattern('cache:student:assessments:*');
+  notifyAssessmentAssigned(assessment); // idempotent: only the first publish notifies
+  return assessment;
+};
+
+const deleteTeacherAssessment = async (userOrId, assessmentId) => {
+  const user =
+    typeof userOrId === 'object' && userOrId !== null
+      ? userOrId
+      : { _id: userOrId, role: 'teacher' };
+
+  const query = { _id: assessmentId };
+
+  if (user.role === 'super_admin') {
+    // Unrestricted
+  } else if (user.role === 'college_admin' || user.role === 'admin') {
+    if (user.collegeId) query.collegeId = user.collegeId;
+  } else if (user.role === 'hod') {
+    if (user.collegeId) query.collegeId = user.collegeId;
+    if (user.departmentId) {
+      query.$or = [
+        { departmentId: user.departmentId },
+        { teacherId: user._id },
+      ];
+    } else {
+      query.teacherId = user._id;
+    }
+  } else {
+    query.teacherId = user._id;
+  }
+
+  const assessment = await Assessment.findOne(query);
+  if (!assessment) {
+    throw new ApiError(404, 'Assessment not found.');
+  }
+
+  // Soft delete by archiving
+  assessment.status = ASSESSMENT_STATUS.ARCHIVED;
+  await assessment.save();
+  await cacheService.del(`cache:teacher:assessment:${assessmentId}`);
+  await cacheService.del(`cache:assessment:${assessmentId}:results`);
+  await cacheService.delPattern('cache:assessments:list:*');
+  await cacheService.delPattern('cache:student:assessments:*');
+  return { message: 'Assessment archived successfully.' };
+};
+
+const getAssessmentResults = async (userOrId, assessmentId) => {
+  const user =
+    typeof userOrId === 'object' && userOrId !== null
+      ? userOrId
+      : { _id: userOrId, role: 'teacher' };
+
+  const cacheKey = `cache:assessment:${assessmentId}:results`;
+  return cacheService.remember(cacheKey, 30, async () => {
+    const query = { _id: assessmentId };
+
+    if (user.role === 'super_admin') {
+      // Unrestricted
+    } else if (user.role === 'college_admin' || user.role === 'admin') {
+      if (user.collegeId) query.collegeId = user.collegeId;
+    } else if (user.role === 'hod') {
+      if (user.collegeId) query.collegeId = user.collegeId;
+      if (user.departmentId) {
+        query.$or = [
+          { departmentId: user.departmentId },
+          { teacherId: user._id },
+        ];
+      } else {
+        query.teacherId = user._id;
+      }
+    } else {
+      query.teacherId = user._id;
+    }
+
+    const assessment = await Assessment.findOne(query)
+      .populate('questions.questionId', 'title difficulty')
+      .populate('teacherId', 'fullName email role avatar')
+      .populate('departmentId', 'name code')
+      .lean();
+
+    if (!assessment) {
+      throw new ApiError(404, 'Assessment not found.');
+    }
+
+    const sessions = await AssessmentSession.find({ assessmentId })
+      .populate('studentId', 'fullName email rollNumber passingYear section')
+      .sort({ totalScore: -1, submittedAt: 1 })
+      .lean();
+
+    return {
+      assessment,
+      results: sessions.map((s, idx) => {
+        const startTime = new Date(s.startedAt).getTime();
+        const endTime = new Date(s.submittedAt || s.expiresAt).getTime();
+        const timeTakenSeconds = Math.max(0, Math.floor((endTime - startTime) / 1000));
+        return {
+          rank: idx + 1,
+          sessionId: s._id,
+          student: s.studentId,
+          startedAt: s.startedAt,
+          submittedAt: s.submittedAt,
+          timeTakenSeconds,
+          status: s.status,
+          terminationReason: s.terminationReason,
+          warningCount: s.warningCount,
+          violations: s.violations || [],
+          totalScore: s.totalScore,
+          maxScore: s.maxScore,
+          submissions: s.submissions || [],
+          draftsCount: s.drafts?.length || 0,
+        };
+      }),
+    };
+  });
+};
+
+module.exports = {
+  createAssessment,
+  listTeacherAssessments,
+  getTeacherAssessmentById,
+  updateTeacherAssessment,
+  deleteTeacherAssessment,
+  getAssessmentResults,
+};
