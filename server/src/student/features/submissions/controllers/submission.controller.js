@@ -1,6 +1,10 @@
 const submissionService = require('../services/submission.service');
 const ApiResponse = require('../../../../shared/utils/ApiResponse');
+const ApiError = require('../../../../shared/utils/ApiError');
 const asyncHandler = require('../../../../shared/utils/asyncHandler');
+
+// Track active in-flight submissions to prevent double-submit running duplicate suites
+const activeSubmissions = new Set();
 
 /**
  * POST /api/v1/questions/:id/submissions
@@ -10,18 +14,33 @@ const submitCode = asyncHandler(async (req, res) => {
   const sourceCode = req.body.sourceCode || req.body.code;
   const { language = 'java' } = req.body;
 
-  const result = await submissionService.submitAndEvaluateCode(id, req.user, {
-    sourceCode,
-    language,
-  });
+  const userKey = req.user?._id ? req.user._id.toString() : req.ip;
 
-  return res.status(200).json(
-    new ApiResponse(
-      200,
-      result,
-      `Evaluation complete: ${result.passedTests}/${result.totalTests} tests passed.`
-    )
-  );
+  if (activeSubmissions.has(userKey)) {
+    throw new ApiError(
+      409,
+      'A code submission is already being evaluated. Please wait for test cases to complete.'
+    );
+  }
+
+  activeSubmissions.add(userKey);
+
+  try {
+    const result = await submissionService.submitAndEvaluateCode(id, req.user, {
+      sourceCode,
+      language,
+    });
+
+    return res.status(200).json(
+      new ApiResponse(
+        200,
+        result,
+        `Evaluation complete: ${result.passedTests}/${result.totalTests} tests passed.`
+      )
+    );
+  } finally {
+    activeSubmissions.delete(userKey);
+  }
 });
 
 /**

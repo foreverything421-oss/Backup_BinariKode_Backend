@@ -1,7 +1,10 @@
 const jwt = require('jsonwebtoken');
 const User = require('../../models/User');
+const PlatformUser = require('../../models/PlatformUser');
+const { runAsPlatform } = require('../context/tenantContext');
 const ApiError = require('../utils/ApiError');
 const asyncHandler = require('../utils/asyncHandler');
+const cacheService = require('../services/cacheService');
 
 const authenticate = asyncHandler(async (req, res, next) => {
   // Extract token from httpOnly cookie or Authorization header (for dev/testing)
@@ -25,14 +28,69 @@ const authenticate = asyncHandler(async (req, res, next) => {
     throw new ApiError(401, 'Invalid token. Please log in again.');
   }
 
-  const user = await User.findById(decoded.userId).select('-passwordHash');
+  // Multi-Tenant Isolation Defense:
+  // If request is bound to a tenant, ensure the token strictly matches this tenant's collegeId
+  if (req.tenant && decoded.collegeId && !decoded.isPlatform) {
+    if (decoded.collegeId.toString() !== req.tenant._id.toString()) {
+      throw new ApiError(401, 'Tenant mismatch: Session token belongs to a different college.');
+    }
+  }
 
-  if (!user) {
+  // Platform (super admin) accounts live in a separate collection, outside any tenant
+  if (decoded.isPlatform || decoded.role === 'super_admin') {
+    const pid = decoded.platformUserId || decoded.userId;
+    const platformUser = await runAsPlatform(async () => {
+      const pu = await PlatformUser.findById(pid).select('-passwordHash');
+      if (pu) return pu;
+      const u = await User.findById(pid).select('-passwordHash');
+      return u && u.role === 'super_admin' ? u : null;
+    });
+    if (platformUser) {
+      if (platformUser.isActive === false) {
+        throw new ApiError(403, 'Your account has been deactivated. Contact the administrator.');
+      }
+      req.user = platformUser;
+      return next();
+    }
+  }
+
+  const userCacheKey = `cache:user:${decoded.userId}`;
+  const userDoc = await cacheService.remember(userCacheKey, 300, async () => {
+    return User.findById(decoded.userId).select('-passwordHash').lean();
+  });
+
+  if (!userDoc) {
     throw new ApiError(401, 'User no longer exists.');
+  }
+
+  const user = userDoc instanceof User ? userDoc : new User(userDoc);
+
+  // Additional double-check that the fetched user belongs to the active tenant
+  if (req.tenant && user.collegeId && user.collegeId.toString() !== req.tenant._id.toString()) {
+    throw new ApiError(401, 'Tenant mismatch: User does not belong to this college.');
+  }
+
+  // Immediate token revocation check (e.g. role change, password reset, or admin force-logout)
+  if (
+    decoded.tokenVersion !== undefined &&
+    user.tokenVersion !== undefined &&
+    decoded.tokenVersion !== user.tokenVersion
+  ) {
+    throw new ApiError(401, 'Session has expired or was revoked. Please log in again.');
   }
 
   if (!user.isActive) {
     throw new ApiError(403, 'Your account has been deactivated. Contact the administrator.');
+  }
+
+  // Multi-Tenant Suspension & Deletion Check
+  if (req.tenant && (req.tenant.status === 'suspended' || req.tenant.status === 'deleted') && user.role !== 'super_admin') {
+    throw new ApiError(
+      403,
+      req.tenant.status === 'deleted'
+        ? 'This organization has been deactivated and is scheduled for deletion. Please contact platform administration.'
+        : 'This organization has been suspended. Please contact platform administration.'
+    );
   }
 
   if (!user.isEmailVerified) {
@@ -40,6 +98,27 @@ const authenticate = asyncHandler(async (req, res, next) => {
   }
 
   req.user = user;
+
+  // Server-side forced password change enforcement
+  if (user.mustChangePassword) {
+    const originalUrl = req.originalUrl || req.url || '';
+    const cleanPath = originalUrl.split('?')[0];
+    const isWhitelisted =
+      cleanPath.endsWith('/auth/me') ||
+      cleanPath.endsWith('/auth/first-time-password') ||
+      cleanPath.endsWith('/auth/change-password') ||
+      cleanPath.endsWith('/auth/logout');
+
+    if (!isWhitelisted) {
+      return res.status(403).json({
+        success: false,
+        statusCode: 403,
+        code: 'PASSWORD_CHANGE_REQUIRED',
+        message: 'Temporary password in use. You must set a permanent password before accessing this resource.',
+      });
+    }
+  }
+
   next();
 });
 

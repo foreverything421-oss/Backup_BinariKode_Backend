@@ -20,12 +20,15 @@ const importAuthorizedEmails = asyncHandler(async (req, res) => {
  * POST /api/v1/admin/authorized-emails
  */
 const addAuthorizedEmail = asyncHandler(async (req, res) => {
-  const { email, role, fullName, rollNumber } = req.body;
+  const { email, role, fullName, rollNumber, departmentId, passingYear, section } = req.body;
   const doc = await allowlistService.createAuthorizedEmail({
     email,
     role,
     fullName,
     rollNumber,
+    departmentId,
+    passingYear,
+    section,
     invitedBy: req.user._id,
   });
   return res.status(201).json(new ApiResponse(201, doc, 'Authorized email added successfully.'));

@@ -1,6 +1,9 @@
 const AuthorizedEmail = require('../../../../models/AuthorizedEmail');
 const User = require('../../../../models/User');
+require('../../../../models/College');
+require('../../../../models/Department');
 const ApiError = require('../../../../shared/utils/ApiError');
+const cacheService = require('../../../../shared/services/cacheService');
 const { parseAuthorizedEmailsCsv } = require('../../../../shared/services/csvParser');
 
 const importCsvEmails = async (fileBuffer, userId) => {
@@ -39,6 +42,7 @@ const importCsvEmails = async (fileBuffer, userId) => {
   if (rowsToInsert.length > 0) {
     const inserted = await AuthorizedEmail.insertMany(rowsToInsert);
     insertedCount = inserted.length;
+    await cacheService.delPattern('cache:admin:allowlist:*');
   }
 
   const allDuplicates = Array.from(new Set([...duplicatesInCsv, ...duplicatesInDb]));
@@ -51,7 +55,16 @@ const importCsvEmails = async (fileBuffer, userId) => {
   };
 };
 
-const createAuthorizedEmail = async ({ email, role, fullName, rollNumber, invitedBy }) => {
+const createAuthorizedEmail = async ({
+  email,
+  role,
+  fullName,
+  rollNumber,
+  departmentId,
+  passingYear,
+  section,
+  invitedBy,
+}) => {
   const normalizedEmail = (email || '').toLowerCase().trim();
 
   const existing = await AuthorizedEmail.findOne({ email: normalizedEmail });
@@ -59,58 +72,86 @@ const createAuthorizedEmail = async ({ email, role, fullName, rollNumber, invite
     throw new ApiError(409, `Email ${normalizedEmail} is already on the authorized list.`);
   }
 
-  return AuthorizedEmail.create({
+  const created = await AuthorizedEmail.create({
     email: normalizedEmail,
     role,
     fullName: fullName.trim(),
     rollNumber: rollNumber ? rollNumber.trim() : null,
+    departmentId: departmentId || null,
+    passingYear: passingYear ? parseInt(passingYear, 10) : null,
+    section: section ? section.trim().toUpperCase() : null,
     invitedBy,
     isActive: true,
   });
+
+  await cacheService.delPattern('cache:admin:allowlist:*');
+  return created;
 };
 
-const listAuthorizedEmails = async ({ page = 1, limit = 20, search, role, isActive }) => {
+const listAuthorizedEmails = async ({
+  page = 1,
+  limit = 20,
+  search,
+  role,
+  departmentId,
+  isActive,
+  collegeId,
+}) => {
   const parsedPage = parseInt(page, 10) || 1;
   const parsedLimit = Math.min(parseInt(limit, 10) || 20, 100);
   const skip = (parsedPage - 1) * parsedLimit;
 
-  const query = {};
+  const cacheKey = `cache:admin:allowlist:${collegeId || 'all'}:${parsedPage}:${parsedLimit}:${role || 'all'}:${departmentId || 'all'}:${isActive !== undefined ? isActive : 'all'}:${search || ''}`;
 
-  if (role) {
-    query.role = role;
-  }
+  return cacheService.remember(cacheKey, 60, async () => {
+    const query = {};
 
-  if (isActive !== undefined && isActive !== '') {
-    query.isActive = isActive === 'true';
-  }
+    if (collegeId) {
+      query.collegeId = collegeId;
+    }
 
-  if (search) {
-    const searchRegex = new RegExp(search.trim(), 'i');
-    query.$or = [
-      { email: searchRegex },
-      { fullName: searchRegex },
-      { rollNumber: searchRegex },
-    ];
-  }
+    if (role) {
+      query.role = role;
+    }
 
-  const [authorizedEmails, total] = await Promise.all([
-    AuthorizedEmail.find(query)
-      .populate('invitedBy', 'fullName email')
-      .sort({ createdAt: -1 })
-      .skip(skip)
-      .limit(parsedLimit),
-    AuthorizedEmail.countDocuments(query),
-  ]);
+    if (departmentId) {
+      query.departmentId = departmentId;
+    }
 
-  return {
-    authorizedEmails,
-    pagination: {
-      total,
-      page: parsedPage,
-      limit: parsedLimit,
-      totalPages: Math.ceil(total / parsedLimit) || 1,
-    },
-  };
+    if (isActive !== undefined && isActive !== '') {
+      query.isActive = isActive === 'true';
+    }
+
+    if (search) {
+      const searchRegex = new RegExp(search.trim(), 'i');
+      query.$or = [
+        { email: searchRegex },
+        { fullName: searchRegex },
+        { rollNumber: searchRegex },
+      ];
+    }
+
+    const [authorizedEmails, total] = await Promise.all([
+      AuthorizedEmail.find(query)
+        .populate('invitedBy', 'fullName email')
+        .populate('departmentId', 'name code')
+        .populate('collegeId', 'name code slug')
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(parsedLimit),
+      AuthorizedEmail.countDocuments(query),
+    ]);
+
+    return {
+      authorizedEmails,
+      pagination: {
+        total,
+        page: parsedPage,
+        limit: parsedLimit,
+        totalPages: Math.ceil(total / parsedLimit) || 1,
+      },
+    };
+  });
 };
 
 const updateAuthorizedEmailById = async (id, updateData) => {
@@ -128,13 +169,16 @@ const updateAuthorizedEmailById = async (id, updateData) => {
   if (isActive !== undefined) {
     authEntry.isActive = Boolean(isActive);
     if (authEntry.isActive === false) {
-      await User.updateOne({ email: authEntry.email }, { isActive: false });
+      await User.updateOne({ email: authEntry.email, role: { $ne: 'super_admin' } }, { isActive: false });
     } else {
       await User.updateOne({ email: authEntry.email }, { isActive: true });
     }
   }
 
   await authEntry.save();
+  await cacheService.delPattern('cache:admin:allowlist:*');
+  await cacheService.delPattern('cache:admin:users:*');
+  await cacheService.delPattern('cache:classroom:roster:*');
   return authEntry;
 };
 
@@ -144,8 +188,13 @@ const deleteAuthorizedEmailById = async (id) => {
     throw new ApiError(404, 'Authorized email record not found.');
   }
 
-  await User.updateOne({ email: authEntry.email }, { isActive: false });
+  if (authEntry.role !== 'super_admin') {
+    await User.updateOne({ email: authEntry.email, role: { $ne: 'super_admin' } }, { isActive: false });
+  }
   await AuthorizedEmail.findByIdAndDelete(id);
+  await cacheService.delPattern('cache:admin:allowlist:*');
+  await cacheService.delPattern('cache:admin:users:*');
+  await cacheService.delPattern('cache:classroom:roster:*');
   return true;
 };
 

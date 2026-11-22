@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
-const { QUESTION_STATUS, DIFFICULTY } = require('../shared/utils/constants');
+const { QUESTION_STATUS, DIFFICULTY, VISIBILITY_SCOPE } = require('../shared/utils/constants');
+const tenantScopePlugin = require('../shared/plugins/tenantScope');
 
 const exampleSchema = new mongoose.Schema(
   {
@@ -21,6 +22,18 @@ const testCaseSchema = new mongoose.Schema(
 
 const questionSchema = new mongoose.Schema(
   {
+    collegeId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'College',
+      required: [true, 'College ID is required'],
+      index: true,
+    },
+    departmentId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Department',
+      default: null,
+      index: true,
+    },
     title: {
       type: String,
       required: [true, 'Title is required'],
@@ -30,8 +43,8 @@ const questionSchema = new mongoose.Schema(
     },
     slug: {
       type: String,
-      unique: true,
       lowercase: true,
+      trim: true,
     },
     description: {
       type: String,
@@ -42,6 +55,25 @@ const questionSchema = new mongoose.Schema(
       type: String,
       enum: Object.values(DIFFICULTY),
       required: [true, 'Difficulty is required'],
+    },
+    visibility: {
+      scope: {
+        type: String,
+        enum: Object.values(VISIBILITY_SCOPE),
+        default: VISIBILITY_SCOPE.COLLEGE,
+      },
+      departmentIds: {
+        type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Department' }],
+        default: [],
+      },
+    },
+    isAssessmentOnly: {
+      type: Boolean,
+      default: false,
+    },
+    version: {
+      type: Number,
+      default: 1,
     },
     tags: {
       type: [String],
@@ -97,12 +129,14 @@ const questionSchema = new mongoose.Schema(
   }
 );
 
-// Indexes
-questionSchema.index({ status: 1, createdAt: -1 });
-questionSchema.index({ createdBy: 1, status: 1 });
-questionSchema.index({ tags: 1 });
+// Compound indexes for tenant isolation
+questionSchema.index({ collegeId: 1, slug: 1 }, { unique: true });
+questionSchema.index({ collegeId: 1, status: 1, createdAt: -1 });
+questionSchema.index({ collegeId: 1, createdBy: 1, status: 1 });
+questionSchema.index({ collegeId: 1, departmentId: 1, status: 1 });
+questionSchema.index({ collegeId: 1, tags: 1 });
 
-// Auto-generate slug from title before saving
+// Auto-generate slug from title before saving (unique per college)
 questionSchema.pre('save', async function () {
   if (!this.isModified('title') && this.slug) return;
 
@@ -113,11 +147,15 @@ questionSchema.pre('save', async function () {
     .replace(/\s+/g, '-')
     .replace(/-+/g, '-');
 
-  // Ensure uniqueness by appending a suffix if needed
+  // Ensure uniqueness per college by appending a suffix if needed
   let slug = baseSlug;
   let count = 1;
   while (true) {
-    const existing = await mongoose.model('Question').findOne({ slug, _id: { $ne: this._id } });
+    const query = { slug, _id: { $ne: this._id } };
+    if (this.collegeId) {
+      query.collegeId = this.collegeId;
+    }
+    const existing = await mongoose.model('Question').findOne(query);
     if (!existing) break;
     slug = `${baseSlug}-${count++}`;
   }
@@ -137,6 +175,9 @@ questionSchema.methods.toPublicDTO = function () {
     .map(({ input, expectedOutput }) => ({ input, expectedOutput }));
   return obj;
 };
+
+// Apply multi-tenant isolation plugin
+questionSchema.plugin(tenantScopePlugin);
 
 const Question = mongoose.model('Question', questionSchema);
 

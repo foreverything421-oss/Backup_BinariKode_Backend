@@ -2,37 +2,67 @@ const mongoose = require('mongoose');
 const Question = require('../../../../models/Question');
 const Submission = require('../../../../models/Submission');
 const ApiError = require('../../../../shared/utils/ApiError');
+const cacheService = require('../../../../shared/services/cacheService');
 const { QUESTION_STATUS, SUBMISSION_STATUS } = require('../../../../shared/utils/constants');
+const {
+  buildStudentQuestionFilter,
+  canStudentSeeQuestion,
+} = require('../../../../shared/policies/questionPolicy');
 
 const listPublishedQuestions = async (user, queryParams) => {
   const page = parseInt(queryParams.page, 10) || 1;
   const limit = Math.min(parseInt(queryParams.limit, 10) || 20, 100);
   const skip = (page - 1) * limit;
 
-  const { difficulty, tag, search } = queryParams;
+  const { difficulty, tag, search, teacherId } = queryParams;
 
-  const query = {
-    status: QUESTION_STATUS.PUBLISHED,
-  };
+  // Build multi-tenant visibility filter based on student department & college settings
+  const query = buildStudentQuestionFilter(user, queryParams.collegeSettings);
 
   if (difficulty) query.difficulty = difficulty;
   if (tag) query.tags = tag.toLowerCase().trim();
+  if (teacherId && mongoose.Types.ObjectId.isValid(teacherId)) {
+    query.createdBy = teacherId;
+  }
 
   if (search) {
     const regex = new RegExp(search.trim(), 'i');
-    query.$or = [{ title: regex }, { tags: regex }];
+    query.$and = query.$and || [];
+    query.$and.push({ $or: [{ title: regex }, { tags: regex }] });
   }
 
-  const [questions, total] = await Promise.all([
-    Question.find(query)
-      .select('-testCases') // Never leak test cases to catalog
-      .sort({ createdAt: -1 })
-      .skip(skip)
-      .limit(limit),
-    Question.countDocuments(query),
-  ]);
+  const collegeId = user?.collegeId || 'public';
+  const deptId = user?.departmentId || 'all';
+  const listCacheKey = `cache:questions:catalog:${collegeId}:${deptId}:${page}:${limit}:${difficulty || 'all'}:${tag || 'all'}:${search || ''}:${teacherId || ''}`;
 
-  let enrichedQuestions = questions.map((q) => q.toObject());
+  const catalogData = await cacheService.remember(listCacheKey, 300, async () => {
+    const [questions, total] = await Promise.all([
+      Question.find(query)
+        .select('-testCases') // Never leak test cases to catalog
+        .populate('createdBy', 'fullName email role')
+        .populate('departmentId', 'name code')
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+      Question.countDocuments(query),
+    ]);
+
+    const enriched = questions.map((q) => ({
+      ...q,
+      postedBy: {
+        teacherId: q.createdBy?._id,
+        name: q.createdBy?.fullName || 'Faculty Member',
+        departmentCode: q.departmentId?.code || null,
+        departmentName: q.departmentId?.name || null,
+      },
+    }));
+
+    return { questions: enriched, total };
+  });
+
+  const { questions, total } = catalogData;
+  let enrichedQuestions = questions;
 
   if (user) {
     const questionIds = questions.map((q) => q._id);
@@ -64,7 +94,7 @@ const listPublishedQuestions = async (user, queryParams) => {
       };
     });
 
-    enrichedQuestions = enrichedQuestions.map((q) => {
+    enrichedQuestions = questions.map((q) => {
       const userMeta = statusMap[q._id.toString()];
       return {
         ...q,
@@ -85,34 +115,61 @@ const listPublishedQuestions = async (user, queryParams) => {
   };
 };
 
-const getPublishedQuestionDetail = async (id, user) => {
-  let question;
-  if (mongoose.Types.ObjectId.isValid(id)) {
-    question = await Question.findById(id);
-  } else {
-    question = await Question.findOne({ slug: id });
-  }
+const getPublishedQuestionDetail = async (id, user, collegeSettings = {}) => {
+  const cacheKey = `cache:question:public:${id}`;
+  const cachedData = await cacheService.remember(cacheKey, 1800, async () => {
+    let q;
+    if (mongoose.Types.ObjectId.isValid(id)) {
+      q = await Question.findById(id)
+        .populate('createdBy', 'fullName email role')
+        .populate('departmentId', 'name code');
+    } else {
+      q = await Question.findOne({ slug: id })
+        .populate('createdBy', 'fullName email role')
+        .populate('departmentId', 'name code');
+    }
 
-  if (!question) {
+    if (!q) return null;
+
+    const dto = q.toPublicDTO();
+    dto.postedBy = {
+      teacherId: q.createdBy?._id,
+      name: q.createdBy?.fullName || 'Faculty Member',
+      departmentCode: q.departmentId?.code || null,
+      departmentName: q.departmentId?.name || null,
+    };
+    return {
+      question: dto,
+      rawQuestion: q.toObject(),
+    };
+  });
+
+  if (!cachedData || !cachedData.question) {
     throw new ApiError(404, 'Question not found.');
   }
 
-  if (question.status !== QUESTION_STATUS.PUBLISHED) {
+  const { question: publicQuestion, rawQuestion } = cachedData;
+
+  // If user is a student, verify question is visible to their department
+  if (user && user.role === 'student') {
+    if (!canStudentSeeQuestion(rawQuestion, user, collegeSettings)) {
+      throw new ApiError(404, 'Question not found.');
+    }
+  } else if (rawQuestion.status !== QUESTION_STATUS.PUBLISHED) {
     if (
       !user ||
       (user.role !== 'admin' &&
-        question.createdBy.toString() !== user._id.toString())
+        user.role !== 'college_admin' &&
+        rawQuestion.createdBy?._id?.toString() !== user._id.toString())
     ) {
       throw new ApiError(404, 'This question is not currently published.');
     }
   }
 
-  const publicQuestion = question.toPublicDTO();
-
   let studentHistory = null;
   if (user) {
     const submissions = await Submission.find({
-      questionId: question._id,
+      questionId: publicQuestion._id,
       studentId: user._id,
     })
       .select('status language createdAt evaluation')

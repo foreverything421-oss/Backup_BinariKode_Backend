@@ -8,6 +8,7 @@ const questionRoutes = require('../features/question-management/routes/teacherQu
 const dashboardRoutes = require('../features/dashboard/routes/teacherDashboard.routes');
 const reviewRoutes = require('../features/submissions-review/routes/teacherReview.routes');
 const classroomRoutes = require('../features/classroom/routes/classroom.routes');
+const assessmentRoutes = require('../features/assessment-management/routes/teacherAssessment.routes');
 
 // Teacher routes require authentication and teacher or admin role
 router.use(authenticate, authorize('teacher', 'admin'));
@@ -17,6 +18,7 @@ router.use('/', questionRoutes);
 router.use('/', dashboardRoutes);
 router.use('/', reviewRoutes);
 router.use('/', classroomRoutes);
+router.use('/', assessmentRoutes);
 
 module.exports = router;
 
