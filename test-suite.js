@@ -2,15 +2,17 @@
  * Full End-to-End Hardening & Integration Test Suite
  * Covers all Phase 7 security, RBAC, execution, and dashboard scenarios.
  */
-require('dotenv').config();
+require('dotenv').config({ path: require('path').join(__dirname, '.env') });
 const http = require('http');
 const mongoose = require('mongoose');
 const app = require('./src/app');
 const connectDB = require('./src/shared/config/db');
+const College = require('./src/models/College');
 const User = require('./src/models/User');
 const AuthorizedEmail = require('./src/models/AuthorizedEmail');
 const Question = require('./src/models/Question');
 const Submission = require('./src/models/Submission');
+const { runAsPlatform } = require('./src/shared/context/tenantContext');
 
 // Helper to make HTTP requests with cookie retention
 function makeRequest({ port, method, path, headers = {}, body = null, cookie = '' }) {
@@ -115,13 +117,16 @@ async function runTestSuite() {
       throw new Error(`Expected 403 for unauthorized registration, got ${unauthReg.status}`);
     }
 
+    const defaultCollege = await College.findOne({ slug: 'default' });
+    const collegeId = defaultCollege._id;
+
     // Pre-authorize accounts
     await AuthorizedEmail.insertMany([
-      { email: emails.student1, role: 'student', fullName: 'Student One', rollNumber: 'CS101' },
-      { email: emails.student2, role: 'student', fullName: 'Student Two', rollNumber: 'CS102' },
-      { email: emails.teacherA, role: 'teacher', fullName: 'Teacher Alice' },
-      { email: emails.teacherB, role: 'teacher', fullName: 'Teacher Bob' },
-      { email: emails.admin, role: 'admin', fullName: 'Master Admin' },
+      { collegeId, email: emails.student1, role: 'student', fullName: 'Student One', rollNumber: `CS101_${timestamp}` },
+      { collegeId, email: emails.student2, role: 'student', fullName: 'Student Two', rollNumber: `CS102_${timestamp}` },
+      { collegeId, email: emails.teacherA, role: 'teacher', fullName: 'Teacher Alice' },
+      { collegeId, email: emails.teacherB, role: 'teacher', fullName: 'Teacher Bob' },
+      { collegeId, email: emails.admin, role: 'admin', fullName: 'Master Admin' },
     ]);
     console.log('  ✅ Seeded authorized emails for test');
 
@@ -137,15 +142,28 @@ async function runTestSuite() {
     }
     console.log('  ✅ Student 1 registered successfully through allowlist API pipeline');
 
-    // Create remaining accounts directly to test cross-role workflows without hitting IP rate limiter
-    const bcrypt = require('bcryptjs');
-    const passwordHash = await bcrypt.hash('Password@123', 12);
-    await User.insertMany([
-      { email: emails.student2, passwordHash, fullName: 'Student Two', role: 'student', rollNumber: 'CS102', isEmailVerified: true, isActive: true },
-      { email: emails.teacherA, passwordHash, fullName: 'Teacher Alice', role: 'teacher', isEmailVerified: true, isActive: true },
-      { email: emails.teacherB, passwordHash, fullName: 'Teacher Bob', role: 'teacher', isEmailVerified: true, isActive: true },
-      { email: emails.admin, passwordHash, fullName: 'Master Admin', role: 'admin', isEmailVerified: true, isActive: true },
-    ]);
+    // Mark student1 verified and academic profile complete for subsequent test workflow
+    await runAsPlatform(async () => {
+      await User.updateOne(
+        { email: emails.student1 },
+        {
+          isEmailVerified: true,
+          rollNumber: `CS101_${timestamp}`,
+          passingYear: 2026,
+          section: 'A',
+        }
+      );
+
+      // Create remaining accounts directly to test cross-role workflows without hitting IP rate limiter
+      const bcrypt = require('bcryptjs');
+      const passwordHash = await bcrypt.hash('Password@123', 12);
+      await User.insertMany([
+        { collegeId, email: emails.student2, passwordHash, fullName: 'Student Two', role: 'student', rollNumber: `CS102_${timestamp}`, isEmailVerified: true, isActive: true },
+        { collegeId, email: emails.teacherA, passwordHash, fullName: 'Teacher Alice', role: 'teacher', isEmailVerified: true, isActive: true },
+        { collegeId, email: emails.teacherB, passwordHash, fullName: 'Teacher Bob', role: 'teacher', isEmailVerified: true, isActive: true },
+        { collegeId, email: emails.admin, passwordHash, fullName: 'Master Admin', role: 'admin', isEmailVerified: true, isActive: true },
+      ]);
+    });
     console.log('  ✅ Seeded remaining role accounts directly for multi-user test matrix');
 
     // ----------------------------------------------------
@@ -479,12 +497,37 @@ public class Solution {
     console.log('====================================================\n');
   } finally {
     if (server) server.close();
+    try {
+      if (mongoose.connection && mongoose.connection.readyState === 1) {
+        const { runAsPlatform } = require('./src/shared/context/tenantContext');
+        const testEmails = Object.values(emails || {});
+        if (testEmails.length > 0) {
+          await runAsPlatform(async () => {
+            const User = require('./src/models/User');
+            const AuthorizedEmail = require('./src/models/AuthorizedEmail');
+            const Question = require('./src/models/Question');
+            const Submission = require('./src/models/Submission');
+            await User.deleteMany({ email: { $in: testEmails } });
+            await AuthorizedEmail.deleteMany({ email: { $in: testEmails } });
+            if (questionId) await Question.deleteMany({ _id: questionId });
+          });
+        }
+      }
+    } catch (_) {}
     await mongoose.connection.close();
+    try {
+      const { redis } = require('./src/shared/config/redis');
+      if (redis) redis.disconnect();
+    } catch (_) {}
   }
 }
 
-runTestSuite().catch((err) => {
-  console.error('\n❌ TEST SUITE FAILED:', err);
-  if (server) server.close();
-  process.exit(1);
-});
+runTestSuite()
+  .then(() => {
+    process.exit(0);
+  })
+  .catch((err) => {
+    console.error('\n❌ TEST SUITE FAILED:', err);
+    if (server) server.close();
+    process.exit(1);
+  });
