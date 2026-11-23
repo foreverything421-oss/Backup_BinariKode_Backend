@@ -260,7 +260,7 @@ const createDepartmentWithHod = async ({ name, code, hodFullName, hodEmail, acto
         collegeCode: college.code,
         password: tempPassword,
         tempPasswordExpiresAt,
-        loginUrl: `${process.env.APP_URL || 'http://localhost:5173'}/login?college=${college.code}`,
+        loginUrl: `${process.env.CLIENT_URL || process.env.APP_URL || 'http://localhost:5173'}/login?college=${college.code}`,
       });
     } catch (emailErr) {
       // If email transmission fails, abort transaction immediately. Zero orphaned accounts!
@@ -484,7 +484,7 @@ const createDepartmentsBatch = async ({ departments, actorUser, ip }) => {
           collegeCode: college.code,
           password: ep.tempPassword,
           tempPasswordExpiresAt: ep.tempPasswordExpiresAt,
-          loginUrl: `${process.env.APP_URL || 'http://localhost:5173'}/login?college=${college.code}`,
+          loginUrl: `${process.env.CLIENT_URL || process.env.APP_URL || 'http://localhost:5173'}/login?college=${college.code}`,
         });
       } catch (mailErr) {
         await session.abortTransaction();
@@ -563,7 +563,7 @@ const resendHodCredentials = async ({ departmentId, actorUser, ip }) => {
     collegeCode: college.code,
     password: newTempPassword,
     tempPasswordExpiresAt,
-    loginUrl: `${process.env.APP_URL || 'http://localhost:5173'}/login?college=${college.code}`,
+    loginUrl: `${process.env.CLIENT_URL || process.env.APP_URL || 'http://localhost:5173'}/login?college=${college.code}`,
   });
 
   // Audit log
