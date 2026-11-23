@@ -117,7 +117,7 @@ const SetPasswordPage = () => {
   const handleLogout = async () => {
     try {
       await logout();
-      navigate('/login', { replace: true });
+      window.location.href = '/';
     } catch (err) {
       console.error('Logout error:', err);
     }

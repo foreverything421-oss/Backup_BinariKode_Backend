@@ -88,8 +88,8 @@ const Sidebar = ({ open = false, onClose = () => {} }) => {
     } finally {
       setShowUserMenu(false);
       setLoggingOut(false);
-      // Hard navigate to /login to ensure clean reset of all state & memory
-      window.location.href = '/login';
+      // Direct user cleanly to the home "/" route
+      window.location.href = '/';
     }
   };
 
