@@ -29,7 +29,15 @@ const createAdmin = asyncHandler(async (req, res) => {
 });
 
 const logout = asyncHandler(async (req, res) => {
-  res.clearCookie('platformToken');
+  const isProd = process.env.NODE_ENV === 'production';
+  const cookieOpts = {
+    httpOnly: true,
+    secure: isProd,
+    sameSite: isProd ? 'none' : 'lax',
+    path: '/',
+  };
+  res.clearCookie('platformToken', cookieOpts);
+  res.clearCookie('token', cookieOpts);
   return res.status(200).json(new ApiResponse(200, null, 'Logged out successfully.'));
 });
 

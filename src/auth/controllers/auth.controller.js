@@ -45,11 +45,15 @@ const login = asyncHandler(async (req, res) => {
  * POST /auth/logout
  */
 const logout = asyncHandler(async (req, res) => {
-  res.clearCookie('token', {
+  const isProd = process.env.NODE_ENV === 'production';
+  const cookieOpts = {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: process.env.NODE_ENV === 'production' ? 'strict' : 'lax',
-  });
+    secure: isProd,
+    sameSite: isProd ? 'none' : 'lax',
+    path: '/',
+  };
+  res.clearCookie('token', cookieOpts);
+  res.clearCookie('platformToken', cookieOpts);
   return res.status(200).json(new ApiResponse(200, null, 'Logged out successfully.'));
 });
 
