@@ -120,6 +120,7 @@ const SetPasswordPage = () => {
       window.location.href = '/';
     } catch (err) {
       console.error('Logout error:', err);
+      window.location.href = '/';
     }
   };
 

@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
   FileCheck, ArrowLeft, Shield, AlertTriangle, Clock,
-  Award, Check, Maximize2, AlertCircle, Trophy
+  Award, Check, Maximize2, AlertCircle, Trophy, User
 } from 'lucide-react';
 import studentService from '@/student/services/studentService';
 import AssessmentLeaderboardModal from '../components/AssessmentLeaderboardModal';
@@ -117,8 +117,17 @@ const StudentAssessmentLobbyPage = () => {
       {/* Main Briefing Card */}
       <div className="card p-6 md:p-8 space-y-6">
         <div className="border-b border-[#e0dbce] dark:border-[#292524] pb-4">
-          <div className="flex items-center gap-2 text-xs font-ibm-mono text-amber-700 dark:text-amber-400 font-semibold mb-1">
-            <FileCheck size={16} /> OFFICIAL EXAMINATION LOBBY
+          <div className="flex items-center justify-between flex-wrap gap-2 mb-1.5">
+            <div className="flex items-center gap-2 text-xs font-ibm-mono text-amber-700 dark:text-amber-400 font-semibold">
+              <FileCheck size={16} /> OFFICIAL EXAMINATION LOBBY
+            </div>
+            <div className="flex items-center gap-1.5 text-xs font-ibm-mono bg-stone-100 dark:bg-stone-800/80 px-2.5 py-1 rounded-md border border-[#e0dbce] dark:border-stone-700 text-stone-700 dark:text-stone-300">
+              <User size={13} className="text-amber-600 dark:text-amber-500" />
+              <span className="text-stone-500 dark:text-stone-400">Created by:</span>
+              <span className="font-semibold text-stone-900 dark:text-stone-100">
+                {assessment.teacherName || assessment.creatorName || 'Faculty'}
+              </span>
+            </div>
           </div>
           <h1 className="text-2xl font-extrabold text-stone-900 dark:text-stone-100">
             {assessment.title}
@@ -131,7 +140,15 @@ const StudentAssessmentLobbyPage = () => {
         </div>
 
         {/* Structure Overview */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 font-ibm-mono text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 font-ibm-mono text-xs">
+          <div className="p-3.5 rounded-lg border border-[#e0dbce] dark:border-[#292524] bg-[#f6f4ee]/60 dark:bg-[#1c1917]/60">
+            <span className="text-stone-500 block mb-0.5">Faculty / Creator</span>
+            <span className="text-base font-bold text-stone-900 dark:text-stone-100 flex items-center gap-1.5 truncate" title={assessment.teacherName || assessment.creatorName || 'Faculty'}>
+              <User size={16} className="text-amber-700 dark:text-amber-400 flex-shrink-0" />
+              <span className="truncate">{assessment.teacherName || assessment.creatorName || 'Faculty'}</span>
+            </span>
+          </div>
+
           <div className="p-3.5 rounded-lg border border-[#e0dbce] dark:border-[#292524] bg-[#f6f4ee]/60 dark:bg-[#1c1917]/60">
             <span className="text-stone-500 block mb-0.5">Duration</span>
             <span className="text-base font-bold text-stone-900 dark:text-stone-100 flex items-center gap-1.5">

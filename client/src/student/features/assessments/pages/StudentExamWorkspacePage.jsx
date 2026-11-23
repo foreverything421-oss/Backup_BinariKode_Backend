@@ -430,9 +430,16 @@ const StudentExamWorkspacePage = () => {
           <div className="flex items-center gap-2">
             <LogoBadge size={28} />
             <div className="hidden sm:block">
-              <span className="text-xs font-bold text-stone-900 dark:text-stone-100 truncate block max-w-xs">
-                {sessionData.title}
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold text-stone-900 dark:text-stone-100 truncate block max-w-[220px]" title={sessionData.title}>
+                  {sessionData.title}
+                </span>
+                {(sessionData.teacherName || sessionData.creatorName) && (
+                  <span className="text-[10px] font-ibm-mono text-stone-500 dark:text-stone-400 bg-stone-100 dark:bg-stone-800/80 px-1.5 py-0.5 rounded border border-[#e0dbce] dark:border-stone-700 truncate max-w-[140px]" title={sessionData.teacherName || sessionData.creatorName}>
+                    Faculty: {sessionData.teacherName || sessionData.creatorName}
+                  </span>
+                )}
+              </div>
               <span className="text-[10px] font-ibm-mono text-amber-700 dark:text-amber-400 font-semibold">
                 PROCTORED EXAM ENVIRONMENT
               </span>

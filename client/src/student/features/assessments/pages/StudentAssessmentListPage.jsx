@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
   FileCheck, Clock, Calendar, Shield, CheckCircle2,
-  AlertCircle, ArrowRight, RefreshCw, Award, Play, Trophy
+  AlertCircle, ArrowRight, RefreshCw, Award, Play, Trophy, User
 } from 'lucide-react';
 import studentService from '@/student/services/studentService';
 import AssessmentLeaderboardModal from '../components/AssessmentLeaderboardModal';
@@ -158,6 +158,13 @@ const StudentAssessmentListPage = () => {
                   <h3 className="text-base font-bold text-stone-900 dark:text-stone-100 line-clamp-1">
                     {test.title}
                   </h3>
+                  <div className="flex items-center gap-1.5 text-[11px] text-stone-500 dark:text-stone-400 font-ibm-mono mt-1">
+                    <User size={12} className="text-amber-600 dark:text-amber-500 flex-shrink-0" />
+                    <span>Created by:</span>
+                    <span className="text-stone-800 dark:text-stone-200 font-semibold truncate">
+                      {test.teacherName || test.creatorName || 'Faculty'}
+                    </span>
+                  </div>
                   {test.description && (
                     <p className="text-xs text-stone-600 dark:text-stone-400 mt-1 line-clamp-2 leading-relaxed">
                       {test.description}
@@ -166,6 +173,15 @@ const StudentAssessmentListPage = () => {
 
                   {/* Metadata */}
                   <div className="mt-4 pt-3 border-t border-[#e0dbce] dark:border-[#292524] space-y-2 text-xs font-ibm-mono">
+                    <div className="flex items-center justify-between text-stone-600 dark:text-stone-400">
+                      <span className="flex items-center gap-1.5">
+                        <User size={13} className="text-stone-400" /> Instructor:
+                      </span>
+                      <span className="text-stone-900 dark:text-stone-200 font-medium truncate max-w-[150px]" title={test.teacherName || test.creatorName || 'Faculty'}>
+                        {test.teacherName || test.creatorName || 'Faculty'}
+                      </span>
+                    </div>
+
                     <div className="flex items-center justify-between text-stone-600 dark:text-stone-400">
                       <span className="flex items-center gap-1.5">
                         <Calendar size={13} className="text-stone-400" /> Start:
