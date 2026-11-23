@@ -62,6 +62,8 @@ export const AuthProvider = ({ children }) => {
   const logout = async () => {
     try {
       await authService.logout();
+    } catch (err) {
+      console.warn('Logout API notification failed (session locally invalidated):', err);
     } finally {
       localStorage.removeItem('token');
       sessionStorage.removeItem('token');

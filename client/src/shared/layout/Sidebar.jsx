@@ -68,8 +68,8 @@ const Sidebar = ({ open = false, onClose = () => {} }) => {
   const location = useLocation();
   const navigate = useNavigate();
   const [showSettings, setShowSettings] = useState(false);
-  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const menuTimeoutRef = useRef(null);
   const menuRef = useRef(null);
 
@@ -79,11 +79,18 @@ const Sidebar = ({ open = false, onClose = () => {} }) => {
     exact ? location.pathname === to : location.pathname.startsWith(to);
 
   const handleLogout = async () => {
-    setShowLogoutConfirm(false);
-    setShowUserMenu(false);
-    await logout();
-    toast.success('Logged out successfully');
-    navigate('/login', { replace: true });
+    setLoggingOut(true);
+    try {
+      await logout();
+      toast.success('Logged out successfully');
+    } catch (err) {
+      console.warn('Logout warning:', err);
+    } finally {
+      setShowUserMenu(false);
+      setLoggingOut(false);
+      // Hard navigate to /login to ensure clean reset of all state & memory
+      window.location.href = '/login';
+    }
   };
 
   const handleMouseEnter = () => {
@@ -233,21 +240,35 @@ const Sidebar = ({ open = false, onClose = () => {} }) => {
 
               {/* Menu Item: Sign Out */}
               <button
-                onClick={() => {
-                  setShowLogoutConfirm(true);
-                  setShowUserMenu(false);
+                type="button"
+                disabled={loggingOut}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleLogout();
                 }}
-                className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-lg transition-colors cursor-pointer text-left mt-0.5"
+                className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-lg transition-colors cursor-pointer text-left mt-0.5 disabled:opacity-50"
               >
-                <LogOut size={15} className="flex-shrink-0" />
-                <span className="flex-1">Sign out</span>
+                {loggingOut ? (
+                  <>
+                    <div className="w-3.5 h-3.5 border-2 border-red-400 border-t-red-600 rounded-full animate-spin flex-shrink-0" />
+                    <span className="flex-1 font-medium">Signing out...</span>
+                  </>
+                ) : (
+                  <>
+                    <LogOut size={15} className="flex-shrink-0" />
+                    <span className="flex-1">Sign out</span>
+                  </>
+                )}
               </button>
             </div>
           )}
 
           {/* User Card Trigger */}
           <div
-            onClick={() => setShowUserMenu((p) => !p)}
+            onClick={(e) => {
+              e.stopPropagation();
+              setShowUserMenu((p) => !p);
+            }}
             className="flex items-center gap-3 px-3 py-2.5 rounded-xl border border-[#e0dbce] dark:border-[#292524] bg-white dark:bg-[#1c1917] hover:border-amber-600/50 dark:hover:border-amber-500/50 hover:bg-stone-50 dark:hover:bg-[#1c1917] transition-all cursor-pointer shadow-2xs group select-none"
             title="Account options"
           >
@@ -386,34 +407,6 @@ const Sidebar = ({ open = false, onClose = () => {} }) => {
                 className="btn-primary btn-sm cursor-pointer"
               >
                 Done
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Logout Confirmation Dialog */}
-      {showLogoutConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 animate-fade-in font-ibm-sans">
-          <div className="card w-full max-w-sm bg-white dark:bg-[#141210] border-[#e0dbce] dark:border-[#292524] shadow-2xl p-5">
-            <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100 mb-1">
-              Confirm Sign Out
-            </h3>
-            <p className="text-xs text-stone-500 dark:text-stone-400 mb-4">
-              Are you sure you want to exit your active BinariKode session?
-            </p>
-            <div className="flex items-center justify-end gap-2">
-              <button
-                onClick={() => setShowLogoutConfirm(false)}
-                className="btn-secondary btn-sm cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleLogout}
-                className="btn-danger btn-sm cursor-pointer"
-              >
-                Sign out
               </button>
             </div>
           </div>
