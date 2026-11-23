@@ -29,6 +29,8 @@ const listStudentAssessments = async (studentOrId, queryParams = {}) => {
 
     const assessments = await Assessment.find(filter)
       .populate('questions.questionId', 'title difficulty')
+      .populate('teacherId', 'fullName email')
+      .populate('createdBy', 'fullName email')
       .sort({ startTime: 1 })
       .lean();
 
@@ -62,6 +64,15 @@ const listStudentAssessments = async (studentOrId, queryParams = {}) => {
       const start = new Date(test.startTime);
       const end = new Date(test.endTime);
 
+      const teacherName =
+        test.teacherId?.fullName ||
+        test.createdBy?.fullName ||
+        'Faculty';
+      const teacherEmail =
+        test.teacherId?.email ||
+        test.createdBy?.email ||
+        null;
+
       const testItem = {
         _id: test._id,
         title: test.title,
@@ -69,6 +80,11 @@ const listStudentAssessments = async (studentOrId, queryParams = {}) => {
         startTime: test.startTime,
         endTime: test.endTime,
         durationMinutes: test.durationMinutes,
+        teacherId: test.teacherId?._id || test.teacherId,
+        teacherName,
+        teacherEmail,
+        createdBy: test.createdBy?._id || test.createdBy,
+        creatorName: teacherName,
         questionCount: test.questionSnapshots?.length || test.questions?.length || 0,
         totalPoints:
           test.questionSnapshots?.reduce((sum, q) => sum + (q.points || 100), 0) ||
@@ -189,10 +205,13 @@ const startAssessment = async (studentId, assessmentId, user) => {
   const assessment = await Assessment.findOne({
     _id: assessmentId,
     status: ASSESSMENT_STATUS.PUBLISHED,
-  }).populate({
-    path: 'questions.questionId',
-    select: 'title description difficulty tags inputFormat outputFormat constraints examples starterCode',
-  });
+  })
+    .populate({
+      path: 'questions.questionId',
+      select: 'title description difficulty tags inputFormat outputFormat constraints examples starterCode',
+    })
+    .populate('teacherId', 'fullName email')
+    .populate('createdBy', 'fullName email');
 
   if (!assessment) {
     throw new ApiError(404, 'Assessment not found or not open.');
@@ -344,11 +363,25 @@ const startAssessment = async (studentId, assessmentId, user) => {
     };
   });
 
+  const teacherName =
+    assessment.teacherId?.fullName ||
+    assessment.createdBy?.fullName ||
+    'Faculty';
+  const teacherEmail =
+    assessment.teacherId?.email ||
+    assessment.createdBy?.email ||
+    null;
+
   return {
     sessionId: session._id,
     assessmentId: assessment._id,
     title: assessment.title,
     durationMinutes: assessment.durationMinutes,
+    teacherId: assessment.teacherId?._id || assessment.teacherId,
+    teacherName,
+    teacherEmail,
+    createdBy: assessment.createdBy?._id || assessment.createdBy,
+    creatorName: teacherName,
     startedAt: session.startedAt,
     expiresAt: session.expiresAt,
     timeRemainingSeconds: Math.max(0, Math.floor((new Date(session.expiresAt).getTime() - Date.now()) / 1000)),
