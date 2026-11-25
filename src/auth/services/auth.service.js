@@ -720,6 +720,9 @@ const completeStudentProfile = async ({ userId, rollNumber, passingYear, section
       { rollNumber: cleanRoll, passingYear: cleanYear, section: cleanSection }
     );
 
+    // Invalidate cached user session so /auth/me immediately reflects updated academic credentials
+    await cacheService.del(`cache:user:${user._id}`);
+
     return user;
   });
 };
