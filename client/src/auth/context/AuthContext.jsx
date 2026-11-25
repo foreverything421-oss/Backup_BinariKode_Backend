@@ -104,6 +104,7 @@ export const AuthProvider = ({ children }) => {
         register,
         updateFirstTimePassword,
         refetch: fetchCurrentUser,
+        setUser: (updatedUser) => dispatch({ type: 'SET_USER', payload: updatedUser }),
       }}
     >
       {children}

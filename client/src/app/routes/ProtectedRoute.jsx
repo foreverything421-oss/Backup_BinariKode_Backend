@@ -33,7 +33,7 @@ const getRoleHome = (role) => {
  * Redirects users without the required role to their home page.
  */
 export const ProtectedRoute = ({ children, allowedRoles }) => {
-  const { user, loading } = useAuth();
+  const { user, loading, setUser } = useAuth();
 
   if (loading) return <LoadingScreen />;
 
@@ -51,8 +51,12 @@ export const ProtectedRoute = ({ children, allowedRoles }) => {
     return (
       <StudentProfileCompletionModal
         user={user}
-        onComplete={() => {
-          window.location.reload();
+        onComplete={(updatedUser) => {
+          if (setUser && updatedUser) {
+            setUser(updatedUser);
+          } else {
+            window.location.reload();
+          }
         }}
       />
     );
