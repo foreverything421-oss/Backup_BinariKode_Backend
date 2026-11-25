@@ -488,7 +488,7 @@ export default function TeacherStudentsPage() {
                         </td>
                         <td className="py-3.5 px-5 text-stone-600 dark:text-stone-400">
                           {inv.invitationSentAt
-                            ? new Date(inv.invitationSentAt).toLocaleDateString('en-US', {
+                            ? new Date(inv.invitationSentAt).toLocaleString('en-US', {
                                 dateStyle: 'medium',
                                 timeStyle: 'short',
                               })
