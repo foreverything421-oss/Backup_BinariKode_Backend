@@ -32,7 +32,6 @@ function scopeGuard(options = {}) {
     // Extract target departmentId from request params, body, or query
     let targetDeptId =
       req.params?.departmentId ||
-      req.params?.id || // when route is /departments/:id
       req.body?.departmentId ||
       req.query?.departmentId;
 

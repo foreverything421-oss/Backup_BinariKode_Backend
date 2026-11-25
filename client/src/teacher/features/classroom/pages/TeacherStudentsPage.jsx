@@ -206,7 +206,12 @@ export default function TeacherStudentsPage() {
             </div>
           </div>
 
-          <div className="card p-4 border border-stone-200 dark:border-stone-800 flex items-center gap-4">
+          <div
+            onClick={() => setActiveTab('enrolled')}
+            className={`card p-4 border border-stone-200 dark:border-stone-800 flex items-center gap-4 cursor-pointer transition-all hover:border-emerald-400 dark:hover:border-emerald-600/50 ${
+              activeTab === 'enrolled' ? 'ring-1 ring-emerald-500/40' : ''
+            }`}
+          >
             <div className="w-12 h-12 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
               <CheckCircle2 size={22} />
             </div>
@@ -220,7 +225,15 @@ export default function TeacherStudentsPage() {
             </div>
           </div>
 
-          <div className="card p-4 border border-stone-200 dark:border-stone-800 flex items-center gap-4">
+          <div
+            onClick={() => {
+              setActiveTab('pending');
+              fetchInvitations();
+            }}
+            className={`card p-4 border border-stone-200 dark:border-stone-800 flex items-center gap-4 cursor-pointer transition-all hover:border-purple-400 dark:hover:border-purple-600/50 ${
+              activeTab === 'pending' ? 'ring-1 ring-purple-500/40' : ''
+            }`}
+          >
             <div className="w-12 h-12 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
               <Clock size={22} />
             </div>
@@ -252,7 +265,10 @@ export default function TeacherStudentsPage() {
                 Enrolled Students ({pagination.total})
               </button>
               <button
-                onClick={() => setActiveTab('pending')}
+                onClick={() => {
+                  setActiveTab('pending');
+                  fetchInvitations();
+                }}
                 className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
                   activeTab === 'pending'
                     ? 'bg-amber-600 text-white shadow-sm'
