@@ -1,7 +1,13 @@
 # nixpacks.toml configuration for Railway
-# Ensures Java (JDK), Python, and GCC are installed alongside Node.js for sandboxed code execution
+# Ensures OpenJDK 21 (javac compiler + java runtime), Python 3, and GCC/G++ are installed alongside Node.js
 
-providers = ["node"]
+[variables]
+NIXPACKS_JDK_VERSION = "21"
 
 [phases.setup]
-nixPkgs = ["...", "jdk", "python3", "gcc"]
+nixPkgs = [
+  "...",
+  "openjdk21",
+  "python3",
+  "gcc"
+]
