@@ -676,7 +676,7 @@ const getAssessmentLeaderboard = async (assessmentId, currentUserId) => {
         ],
       },
     })
-      .populate('studentId', 'name username avatar')
+      .populate('studentId', 'fullName name username rollNumber avatar')
       .lean();
 
     // Compute metrics and sort: totalScore DESC, timeTakenSeconds ASC, submittedAt ASC
@@ -692,7 +692,9 @@ const getAssessmentLeaderboard = async (assessmentId, currentUserId) => {
         return {
           sessionId: s._id,
           studentId: student._id,
-          studentName: student.name || student.username || 'Anonymous Student',
+          studentName: student.fullName
+            ? (student.rollNumber ? `${student.fullName} (${student.rollNumber})` : student.fullName)
+            : student.name || student.username || 'Anonymous Student',
           avatar: student.avatar || null,
           totalScore: s.totalScore || 0,
           maxScore: s.maxScore || 100,

@@ -13,6 +13,43 @@ import useProctoringWatchdog from '../hooks/useProctoringWatchdog';
 import AssessmentLeaderboardModal from '../components/AssessmentLeaderboardModal';
 import toast from 'react-hot-toast';
 
+const DEFAULT_STARTER_CODE = {
+  java: `import java.util.*;
+
+public class Solution {
+    public static void main(String[] args) {
+        Scanner scanner = new Scanner(System.in);
+        // Write your solution here
+        
+        scanner.close();
+    }
+}`,
+  cpp: `#include <iostream>
+#include <vector>
+#include <string>
+#include <algorithm>
+using namespace std;
+
+int main() {
+    // Fast I/O
+    ios_base::sync_with_stdio(false);
+    cin.tie(NULL);
+
+    // Write your solution here
+
+    return 0;
+}`,
+  python: `import sys
+
+def main():
+    # Read from standard input
+    # Write your solution here
+    pass
+
+if __name__ == "__main__":
+    main()`,
+};
+
 const StudentExamWorkspacePage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -163,9 +200,31 @@ const StudentExamWorkspacePage = () => {
         const initialLangs = {};
 
         data.questions.forEach((q) => {
+          const cachedLang = localStorage.getItem(`assessment_${id}_${q._id}_language`);
+          const lang = cachedLang || q.savedLanguage || 'java';
+          initialLangs[q._id] = lang;
+
+          const cachedCodeForLang = localStorage.getItem(`assessment_${id}_${q._id}_code_${lang}`);
           const cachedLocal = localStorage.getItem(`assessment_${id}_${q._id}_code`);
-          initialCodes[q._id] = cachedLocal || q.savedCode || q.starterCode?.java || '';
-          initialLangs[q._id] = q.savedLanguage || 'java';
+
+          let codeToUse = cachedCodeForLang || cachedLocal || q.savedCode || '';
+
+          // Detect if cached code is a mismatched language template
+          const isJavaCode = codeToUse.includes('import java.util') || codeToUse.includes('public class Solution') || codeToUse.includes('Scanner scanner');
+          const isCppCode = codeToUse.includes('#include <iostream>') || codeToUse.includes('using namespace std');
+          const isPythonCode = codeToUse.includes('def main():') || codeToUse.includes('import sys');
+
+          if (lang === 'cpp' && (isJavaCode || isPythonCode || !codeToUse.trim())) {
+            codeToUse = q.starterCode?.cpp || DEFAULT_STARTER_CODE.cpp;
+          } else if (lang === 'python' && (isJavaCode || isCppCode || !codeToUse.trim())) {
+            codeToUse = q.starterCode?.python || DEFAULT_STARTER_CODE.python;
+          } else if (lang === 'java' && (isCppCode || isPythonCode || !codeToUse.trim())) {
+            codeToUse = q.starterCode?.java || DEFAULT_STARTER_CODE.java;
+          } else if (!codeToUse.trim()) {
+            codeToUse = q.starterCode?.[lang] || DEFAULT_STARTER_CODE[lang] || '';
+          }
+
+          initialCodes[q._id] = codeToUse;
         });
 
         setCodes(initialCodes);
@@ -211,18 +270,21 @@ const StudentExamWorkspacePage = () => {
   }, [executeFinalSubmit, loading, submittedOverview, timeRemaining]);
 
   // 5. Keystroke Autosave Engine (0ms local cache + 2.5s debounced server sync)
-  const handleCodeChange = (newVal) => {
+  const handleCodeChange = (newVal, overrideLang) => {
     if (!sessionData) return;
     const currentQ = sessionData.questions[currentQuestionIdx];
     if (!currentQ) return;
 
     const qId = currentQ._id;
-    const updated = newVal || '';
+    const updated = newVal !== undefined ? newVal : '';
+    const activeLang = overrideLang || languages[qId] || 'java';
 
     // A. 0ms instant local cache
     setCodes((prev) => ({ ...prev, [qId]: updated }));
     try {
       localStorage.setItem(`assessment_${id}_${qId}_code`, updated);
+      localStorage.setItem(`assessment_${id}_${qId}_code_${activeLang}`, updated);
+      localStorage.setItem(`assessment_${id}_${qId}_language`, activeLang);
     } catch (e) {
       // storage quota fallback
     }
@@ -237,13 +299,64 @@ const StudentExamWorkspacePage = () => {
         await studentService.autosaveDraft(id, {
           questionId: qId,
           code: updated,
-          language: languages[qId] || 'java',
+          language: activeLang,
         });
         setSaveStatus('saved');
       } catch (e) {
         setSaveStatus('unsaved');
       }
     }, 2500);
+  };
+
+  // 5b. Language Switch Handler
+  const handleLanguageSwitch = (newL) => {
+    if (!sessionData) return;
+    const currentQ = sessionData.questions[currentQuestionIdx];
+    if (!currentQ) return;
+
+    const qId = currentQ._id;
+    const oldL = languages[qId] || 'java';
+    if (newL === oldL) return;
+
+    // Save previous code with its specific language tag
+    try {
+      localStorage.setItem(`assessment_${id}_${qId}_code_${oldL}`, currentCode);
+      localStorage.setItem(`assessment_${id}_${qId}_language`, newL);
+    } catch (e) {}
+
+    setLanguages((prev) => ({ ...prev, [qId]: newL }));
+
+    // 1. If user previously worked in this new language, restore that code
+    const cachedForNewL = localStorage.getItem(`assessment_${id}_${qId}_code_${newL}`);
+    if (cachedForNewL && cachedForNewL.trim()) {
+      handleCodeChange(cachedForNewL, newL);
+      return;
+    }
+
+    // 2. Check if current code is an untouched starter template from the previous language
+    const isOldTemplate =
+      !currentCode.trim() ||
+      currentCode.trim() === (currentQ.starterCode?.[oldL] || '').trim() ||
+      currentCode.trim() === (DEFAULT_STARTER_CODE[oldL] || '').trim() ||
+      (oldL === 'java' && (currentCode.includes('public class Solution') && currentCode.includes('Scanner scanner'))) ||
+      (oldL === 'cpp' && (currentCode.includes('#include <iostream>') && currentCode.includes('using namespace std'))) ||
+      (oldL === 'python' && (currentCode.includes('def main():') && currentCode.includes('__name__')));
+
+    const newTemplate = currentQ.starterCode?.[newL] || DEFAULT_STARTER_CODE[newL] || '';
+
+    if (isOldTemplate) {
+      handleCodeChange(newTemplate, newL);
+    } else {
+      if (
+        window.confirm(
+          `Switch to ${newL.toUpperCase()} starter template? Your code written for ${oldL.toUpperCase()} is preserved and will be restored if you switch back.`
+        )
+      ) {
+        handleCodeChange(newTemplate, newL);
+      } else {
+        handleCodeChange(currentCode, newL);
+      }
+    }
   };
 
   // 6. Run Sample Tests on visible test cases
@@ -646,19 +759,33 @@ const StudentExamWorkspacePage = () => {
               <span className="font-ibm-mono text-stone-500 text-[11px]">Language:</span>
               <select
                 value={currentLang}
-                onChange={(e) => {
-                  const newL = e.target.value;
-                  setLanguages((prev) => ({ ...prev, [currentQ._id]: newL }));
-                  if (currentQ.starterCode?.[newL] && !currentCode.trim()) {
-                    handleCodeChange(currentQ.starterCode[newL]);
-                  }
-                }}
-                className="bg-white dark:bg-[#141210] border border-[#e0dbce] dark:border-[#292524] text-stone-800 dark:text-stone-200 text-xs rounded px-2 py-0.5 outline-none cursor-pointer"
+                onChange={(e) => handleLanguageSwitch(e.target.value)}
+                className="bg-white dark:bg-[#141210] border border-[#e0dbce] dark:border-[#292524] text-stone-800 dark:text-stone-200 text-xs rounded px-2 py-0.5 outline-none cursor-pointer font-ibm-mono"
               >
                 <option value="java">Java (OpenJDK 21)</option>
                 <option value="python">Python 3.12</option>
                 <option value="cpp">C++ (GCC 14)</option>
               </select>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const template = currentQ.starterCode?.[currentLang] || DEFAULT_STARTER_CODE[currentLang] || '';
+                  if (
+                    window.confirm(
+                      `Reset code to ${currentLang.toUpperCase()} starter template? Any unsaved edits will be lost.`
+                    )
+                  ) {
+                    handleCodeChange(template, currentLang);
+                    toast.success('Code reset to starter template.');
+                  }
+                }}
+                className="btn-secondary btn-sm py-0.5 px-2 text-[11px] flex items-center gap-1 cursor-pointer text-stone-600 dark:text-stone-300 ml-1"
+                title="Reset code to starter template"
+              >
+                <RotateCcw size={11} />
+                <span>Reset</span>
+              </button>
             </div>
 
             <button
