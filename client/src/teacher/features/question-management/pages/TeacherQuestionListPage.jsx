@@ -2,7 +2,8 @@ import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Plus, Edit2, Trash2, Filter, RefreshCw, BarChart2,
-  ChevronLeft, ChevronRight, Search, BookOpen, Terminal
+  ChevronLeft, ChevronRight, Search, BookOpen, Terminal,
+  User, Globe
 } from 'lucide-react';
 import { teacherService } from '@/teacher/services/teacherService';
 import toast from 'react-hot-toast';
@@ -12,6 +13,7 @@ const TeacherQuestionListPage = () => {
   const [loading, setLoading] = useState(true);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
   const [filters, setFilters] = useState({ difficulty: '', status: '', search: '' });
+  const [scopeTab, setScopeTab] = useState('me'); // 'me' | 'all'
 
   const fetchQuestions = useCallback(async (page = 1) => {
     setLoading(true);
@@ -22,6 +24,8 @@ const TeacherQuestionListPage = () => {
         difficulty: filters.difficulty || undefined,
         status: filters.status || undefined,
         search: filters.search || undefined,
+        scope: scopeTab === 'all' ? 'all' : undefined,
+        createdBy: scopeTab === 'me' ? 'me' : undefined,
       };
       const res = await teacherService.getMyQuestions(params);
       setQuestions(res.data.data.questions || []);
@@ -31,7 +35,7 @@ const TeacherQuestionListPage = () => {
     } finally {
       setLoading(false);
     }
-  }, [filters, pagination.limit]);
+  }, [filters, pagination.limit, scopeTab]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -80,16 +84,16 @@ const TeacherQuestionListPage = () => {
   };
 
   return (
-    <div className="space-y-6 animate-fade-in font-ibm-sans">
+    <div className="space-y-5 animate-fade-in font-ibm-sans">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-2xl font-extrabold text-stone-900 dark:text-stone-100 flex items-center gap-2.5 tracking-tight">
             <Terminal className="text-amber-700 dark:text-amber-400" size={24} />
-            Question Library
+            Question Management
           </h2>
           <p className="text-stone-600 dark:text-stone-400 text-sm mt-1">
-            Author and maintain programming challenges, automated test suites, and starter templates.
+            Author programming challenges, monitor student submissions and pass rates, or browse the complete institution catalog.
           </p>
         </div>
         <div>
@@ -99,8 +103,32 @@ const TeacherQuestionListPage = () => {
         </div>
       </div>
 
+      {/* Dual Tabs: My Questions vs All Questions */}
+      <div className="flex items-center gap-2 border-b border-[#e0dbce] dark:border-[#292524] pb-2">
+        <button
+          onClick={() => setScopeTab('me')}
+          className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold font-ibm-sans transition-colors cursor-pointer flex items-center gap-1.5 ${
+            scopeTab === 'me'
+              ? 'bg-amber-700 dark:bg-amber-600 text-white shadow-xs'
+              : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-100 dark:hover:bg-[#1c1917]'
+          }`}
+        >
+          <User size={14} /> My Questions
+        </button>
+        <button
+          onClick={() => setScopeTab('all')}
+          className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold font-ibm-sans transition-colors cursor-pointer flex items-center gap-1.5 ${
+            scopeTab === 'all'
+              ? 'bg-amber-700 dark:bg-amber-600 text-white shadow-xs'
+              : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-100 dark:hover:bg-[#1c1917]'
+          }`}
+        >
+          <Globe size={14} /> All Questions
+        </button>
+      </div>
+
       {/* Filters & Search */}
-      <div className="card p-3.5 flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+      <div className="card p-3 flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
         <div className="relative flex-1">
           <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400 dark:text-stone-500" />
           <input
@@ -150,7 +178,7 @@ const TeacherQuestionListPage = () => {
       </div>
 
       {/* Table */}
-      <div className="card p-0 overflow-hidden shadow-sm">
+      <div className="card p-0 overflow-hidden shadow-sm border border-[#e0dbce] dark:border-[#292524]">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm font-ibm-sans">
             <thead className="bg-[#f6f4ee] dark:bg-[#1c1917] border-b border-[#e0dbce] dark:border-[#292524] text-xs uppercase text-stone-600 dark:text-stone-300 font-semibold font-ibm-mono">
@@ -159,7 +187,9 @@ const TeacherQuestionListPage = () => {
                 <th className="px-5 py-3.5">Difficulty</th>
                 <th className="px-5 py-3.5">Status</th>
                 <th className="px-5 py-3.5">Test Cases</th>
-                <th className="px-5 py-3.5">Submissions</th>
+                <th className="px-5 py-3.5">
+                  {scopeTab === 'me' ? 'Student Submissions' : 'Submissions'}
+                </th>
                 <th className="px-5 py-3.5 text-right">Actions</th>
               </tr>
             </thead>
@@ -175,7 +205,7 @@ const TeacherQuestionListPage = () => {
                 <tr>
                   <td colSpan={6} className="py-12 text-center text-stone-400 dark:text-stone-500 font-ibm-mono text-xs">
                     <BookOpen size={36} className="mx-auto mb-2 opacity-40 text-stone-400" />
-                    No questions found matching your criteria.
+                    No questions found in this section.
                   </td>
                 </tr>
               ) : (
@@ -227,8 +257,28 @@ const TeacherQuestionListPage = () => {
                         ({q.testCases?.filter((t) => t.isHidden).length || 0} hidden)
                       </span>
                     </td>
-                    <td className="px-5 py-3.5 font-ibm-mono text-stone-700 dark:text-stone-300 text-xs">
-                      {q.submissionCount || 0}
+                    <td className="px-5 py-3.5">
+                      {scopeTab === 'me' ? (
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-ibm-mono text-stone-900 dark:text-stone-100 font-bold text-xs">
+                              {q.submissionCount || 0} attempts
+                            </span>
+                            <span className="text-[11px] font-ibm-mono px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/40 font-medium">
+                              {q.solvedCount || 0} solved
+                            </span>
+                          </div>
+                          <div className="text-[10px] text-stone-400 dark:text-stone-500 font-ibm-sans mt-0.5">
+                            {q.submissionCount > 0
+                              ? `${Math.round(((q.solvedCount || 0) / q.submissionCount) * 100)}% pass rate`
+                              : 'No student submissions yet'}
+                          </div>
+                        </div>
+                      ) : (
+                        <span className="font-ibm-mono text-stone-700 dark:text-stone-300 text-xs">
+                          {q.submissionCount || 0} submissions
+                        </span>
+                      )}
                     </td>
                     <td className="px-5 py-3.5 text-right">
                       <div className="flex items-center justify-end gap-1.5">
@@ -264,7 +314,7 @@ const TeacherQuestionListPage = () => {
 
         {/* Pagination Bar */}
         {!loading && pagination.total > 0 && (
-          <div className="flex items-center justify-between px-5 py-3.5 border-t border-[#e0dbce] dark:border-[#292524] bg-[#f6f4ee]/70 dark:bg-[#1c1917]/70 text-xs text-stone-600 dark:text-stone-300 font-ibm-mono">
+          <div className="flex items-center justify-between p-3.5 border-t border-[#e0dbce] dark:border-[#292524] text-xs text-stone-600 dark:text-stone-300 font-ibm-mono bg-[#f6f4ee]/50 dark:bg-[#141210]">
             <div>
               Showing {((pagination.page - 1) * pagination.limit) + 1} to{' '}
               {Math.min(pagination.page * pagination.limit, pagination.total)} of {pagination.total} questions

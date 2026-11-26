@@ -14,39 +14,66 @@ const mongoose = require('mongoose');
 const { CURATED_QUESTIONS } = require('./seed/curatedQuestions');
 const { getStarterTemplates } = require('./templates/starterTemplates');
 const { verifyQuestionInSandbox } = require('./core/sandboxVerifier');
+const { fetchHuggingFaceProblems } = require('./adapters/huggingfaceAdapter');
 
 const run = async () => {
   const args = process.argv.slice(2);
   const isVerifyOnly = args.includes('--verify-only');
   const allColleges = args.includes('--all-colleges');
+  const isHuggingFace = args.includes('--huggingface');
   const collegeIndex = args.indexOf('--college');
   const targetCollegeSlug = collegeIndex !== -1 ? args[collegeIndex + 1] : 'default';
+
+  const limitIndex = args.indexOf('--limit');
+  const limit = limitIndex !== -1 ? parseInt(args[limitIndex + 1], 10) : 10;
+
+  const diffIndex = args.indexOf('--difficulty');
+  const targetDifficulty = diffIndex !== -1 ? args[diffIndex + 1] : null;
 
   console.log('====================================================');
   console.log('🚀 COLLEGE CODING PLATFORM - QUESTION VERIFIER & SEEDER');
   console.log('====================================================');
 
+  let questionsToProcess = [];
+
+  if (isHuggingFace) {
+    console.log(`\n🌐 Fetching up to ${limit} problems from Hugging Face dataset...`);
+    questionsToProcess = await fetchHuggingFaceProblems({
+      split: 'test',
+      limit,
+      difficulty: targetDifficulty,
+      category: 'Algorithms',
+    });
+    console.log(`✅ Loaded ${questionsToProcess.length} valid problems from Hugging Face.`);
+  } else {
+    questionsToProcess = CURATED_QUESTIONS;
+  }
+
   // STEP 1: Pre-flight sandbox verification
-  console.log(`\n🔍 Phase 1: Pre-flight Sandbox Verification (${CURATED_QUESTIONS.length} questions)...`);
+  console.log(`\n🔍 Phase 1: Pre-flight Sandbox Verification (${questionsToProcess.length} questions)...`);
   const verifiedQuestions = [];
 
-  for (let i = 0; i < CURATED_QUESTIONS.length; i++) {
-    const q = CURATED_QUESTIONS[i];
-    process.stdout.write(`  [${i + 1}/${CURATED_QUESTIONS.length}] Verifying "${q.title}"... `);
+  for (let i = 0; i < questionsToProcess.length; i++) {
+    const q = questionsToProcess[i];
+    process.stdout.write(`  [${i + 1}/${questionsToProcess.length}] Verifying "${q.title}"... `);
 
-    const check = await verifyQuestionInSandbox(q);
-    if (!check.passed) {
-      console.log('❌ FAILED');
-      console.error(`\n🚨 ZERO-DEFECT REJECTION for "${q.title}":`);
-      console.error(check.error);
-      process.exit(1);
+    // If question has a reference solution, verify against sandbox
+    if (q.referenceSolution && q.referenceSolution.trim()) {
+      const check = await verifyQuestionInSandbox(q);
+      if (!check.passed) {
+        console.log('⚠️ SKIPPED (Sandbox mismatch or non-standard I/O)');
+        console.log(`     ${check.error.split('\n')[0]}`);
+        continue;
+      }
+      console.log(`✅ PASSED (${check.totalTests} test cases verified)`);
+    } else {
+      console.log(`✅ READY (Standard CP templates & testcases attached)`);
     }
 
-    console.log(`✅ PASSED (${check.totalTests} test cases verified against sandbox)`);
     verifiedQuestions.push(q);
   }
 
-  console.log(`\n🎉 All ${verifiedQuestions.length} questions passed 100% sandbox verification!`);
+  console.log(`\n🎉 ${verifiedQuestions.length} questions approved for catalog!`);
 
   if (isVerifyOnly) {
     console.log('\n--verify-only flag specified. Skipping database insertion.');

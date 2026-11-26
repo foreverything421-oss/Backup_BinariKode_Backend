@@ -2,7 +2,8 @@ import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
   BookOpen, Search, CheckCircle2, AlertCircle,
-  Terminal, ArrowRight, RefreshCw, ChevronLeft, ChevronRight
+  Terminal, ArrowRight, RefreshCw, ChevronLeft, ChevronRight,
+  GraduationCap, Code2
 } from 'lucide-react';
 import { studentService } from '@/student/services/studentService';
 import toast from 'react-hot-toast';
@@ -10,9 +11,10 @@ import toast from 'react-hot-toast';
 const StudentQuestionListPage = () => {
   const [questions, setQuestions] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [pagination, setPagination] = useState({ page: 1, limit: 12, total: 0, totalPages: 1 });
+  const [pagination, setPagination] = useState({ page: 1, limit: 15, total: 0, totalPages: 1 });
   const [search, setSearch] = useState('');
   const [difficulty, setDifficulty] = useState('');
+  const [source, setSource] = useState('');
 
   const fetchQuestions = useCallback(async (page = 1) => {
     setLoading(true);
@@ -22,6 +24,7 @@ const StudentQuestionListPage = () => {
         limit: pagination.limit,
         search: search || undefined,
         difficulty: difficulty || undefined,
+        source: source || undefined,
       };
       const res = await studentService.getQuestions(params);
       setQuestions(res.data.data.questions || []);
@@ -31,7 +34,7 @@ const StudentQuestionListPage = () => {
     } finally {
       setLoading(false);
     }
-  }, [difficulty, pagination.limit, search]);
+  }, [difficulty, pagination.limit, search, source]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -51,31 +54,19 @@ const StudentQuestionListPage = () => {
     }
   };
 
-  const getUserStatusBadge = (status) => {
+  const getUserStatusIcon = (status) => {
     switch (status) {
       case 'accepted':
-        return (
-          <span className="badge-accepted">
-            <CheckCircle2 size={12} /> Solved
-          </span>
-        );
+        return <CheckCircle2 size={16} className="text-emerald-600 dark:text-emerald-400 mx-auto" title="Solved" />;
       case 'attempted':
-        return (
-          <span className="badge-medium">
-            <AlertCircle size={12} /> Attempted
-          </span>
-        );
+        return <AlertCircle size={16} className="text-amber-600 dark:text-amber-400 mx-auto" title="Attempted" />;
       default:
-        return (
-          <span className="text-stone-400 dark:text-stone-500 font-ibm-mono text-[11px]">
-            Unattempted
-          </span>
-        );
+        return <span className="text-stone-300 dark:text-stone-600 font-mono text-xs select-none">—</span>;
     }
   };
 
   return (
-    <div className="space-y-6 animate-fade-in font-ibm-sans">
+    <div className="space-y-5 animate-fade-in font-ibm-sans">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -89,8 +80,34 @@ const StudentQuestionListPage = () => {
         </div>
       </div>
 
-      {/* Search & Filters (Contextual Search for Problems) */}
-      <div className="card p-3.5 flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+      {/* Section Tabs (Faculty vs Practice vs All) */}
+      <div className="flex items-center gap-2 border-b border-[#e0dbce] dark:border-[#292524] pb-2">
+        {[
+          { label: 'All Problems', value: '', icon: null },
+          { label: 'Faculty Questions', value: 'faculty', icon: GraduationCap },
+          { label: 'Practice Problems', value: 'practice', icon: Code2 },
+        ].map((tab) => {
+          const Icon = tab.icon;
+          const isActive = source === tab.value;
+          return (
+            <button
+              key={tab.label}
+              onClick={() => setSource(tab.value)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold font-ibm-sans transition-colors cursor-pointer flex items-center gap-1.5 ${
+                isActive
+                  ? 'bg-amber-700 dark:bg-amber-600 text-white shadow-xs'
+                  : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-100 dark:hover:bg-[#1c1917]'
+              }`}
+            >
+              {Icon && <Icon size={14} />}
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Search & Filters */}
+      <div className="card p-3 flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
         <div className="relative flex-1">
           <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400 dark:text-stone-500" />
           <input
@@ -132,9 +149,9 @@ const StudentQuestionListPage = () => {
         </div>
       </div>
 
-      {/* Question Cards Grid */}
+      {/* LeetCode-Style Question Table */}
       {loading ? (
-        <div className="py-24 text-center text-stone-500 dark:text-stone-400">
+        <div className="py-24 text-center text-stone-500 dark:text-stone-400 card">
           <div className="spinner w-8 h-8 mx-auto mb-2" />
           Loading challenges...
         </div>
@@ -147,49 +164,74 @@ const StudentQuestionListPage = () => {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {questions.map((q) => (
-            <Link
-              key={q._id}
-              to={`/student/questions/${q._id}`}
-              className="card hover:border-[#cac4b5] dark:hover:border-stone-700 hover:shadow-md transition-all flex flex-col justify-between group p-5"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2 mb-2.5">
-                  {getDifficultyBadge(q.difficulty)}
-                  {getUserStatusBadge(q.userStatus)}
-                </div>
-
-                <h3 className="font-bold text-stone-900 dark:text-stone-100 text-base group-hover:text-amber-700 dark:group-hover:text-amber-400 transition-colors line-clamp-1 font-ibm-sans">
-                  {q.title}
-                </h3>
-
-                <p className="text-stone-600 dark:text-stone-400 text-xs mt-2 line-clamp-2 leading-relaxed">
-                  {q.description}
-                </p>
-              </div>
-
-              <div className="pt-4 border-t border-[#e0dbce] dark:border-[#292524] mt-4 flex items-center justify-between">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  {q.tags?.slice(0, 2).map((t) => (
-                    <span
-                      key={t}
-                      className="text-[10px] font-ibm-mono bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 px-2 py-0.5 rounded border border-stone-200 dark:border-stone-700"
-                    >
-                      {t}
-                    </span>
-                  ))}
-                  {q.tags?.length > 2 && (
-                    <span className="text-[10px] font-ibm-mono text-stone-400 dark:text-stone-500">+{q.tags.length - 2}</span>
-                  )}
-                </div>
-
-                <span className="text-xs font-semibold font-ibm-mono text-amber-700 dark:text-amber-400 group-hover:text-amber-800 dark:group-hover:text-amber-300 inline-flex items-center gap-1">
-                  Solve <ArrowRight size={13} className="transition-transform group-hover:translate-x-1" />
-                </span>
-              </div>
-            </Link>
-          ))}
+        <div className="card p-0 overflow-hidden shadow-sm border border-[#e0dbce] dark:border-[#292524]">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm font-ibm-sans">
+              <thead className="bg-[#f6f4ee] dark:bg-[#141210] border-b border-[#e0dbce] dark:border-[#292524] text-xs uppercase text-stone-500 dark:text-stone-400 font-semibold font-ibm-mono">
+                <tr>
+                  <th className="w-12 px-4 py-3 text-center">Status</th>
+                  <th className="px-5 py-3">Title</th>
+                  <th className="px-5 py-3 w-28">Difficulty</th>
+                  <th className="px-5 py-3 w-36">Category</th>
+                  <th className="px-5 py-3 text-right w-24">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#e0dbce]/60 dark:divide-[#292524]/60 font-ibm-sans">
+                {questions.map((q, idx) => (
+                  <tr
+                    key={q._id}
+                    className="hover:bg-amber-50/40 dark:hover:bg-[#1c1917]/60 transition-colors group"
+                  >
+                    <td className="px-4 py-3.5 text-center">
+                      {getUserStatusIcon(q.userStatus)}
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <Link
+                        to={`/student/questions/${q._id}`}
+                        className="font-semibold text-stone-900 dark:text-stone-100 group-hover:text-amber-700 dark:group-hover:text-amber-400 transition-colors"
+                      >
+                        {idx + 1 + (pagination.page - 1) * pagination.limit}. {q.title}
+                      </Link>
+                      {q.tags && q.tags.length > 0 && (
+                        <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                          {q.tags.slice(0, 3).map((t) => (
+                            <span
+                              key={t}
+                              className="text-[10px] font-ibm-mono bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-400 px-1.5 py-0.5 rounded border border-stone-200 dark:border-stone-700/60"
+                            >
+                              #{t}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </td>
+                    <td className="px-5 py-3.5">
+                      {getDifficultyBadge(q.difficulty)}
+                    </td>
+                    <td className="px-5 py-3.5 text-xs font-ibm-mono">
+                      {q.isFaculty ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900/40 text-[11px] font-medium">
+                          Faculty
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-400 border border-stone-200 dark:border-stone-700 text-[11px] font-medium">
+                          Practice
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-5 py-3.5 text-right">
+                      <Link
+                        to={`/student/questions/${q._id}`}
+                        className="btn-secondary btn-sm inline-flex items-center gap-1 text-xs py-1 px-2.5 font-ibm-mono font-medium group-hover:border-amber-600/40 group-hover:text-amber-700 dark:group-hover:text-amber-400"
+                      >
+                        Solve <ArrowRight size={12} className="transition-transform group-hover:translate-x-0.5" />
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 

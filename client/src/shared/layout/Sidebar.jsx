@@ -36,13 +36,13 @@ const NAV_ITEMS = {
     { to: '/teacher', icon: LayoutDashboard, label: 'Dashboard', exact: true },
     { to: '/teacher/faculty', icon: Users, label: 'Faculty & Staff' },
     { to: '/teacher/tests', icon: FileCheck, label: 'Assessments' },
-    { to: '/teacher/questions', icon: BookOpen, label: 'My Questions' },
+    { to: '/teacher/questions', icon: BookOpen, label: 'Questions' },
     { to: '/teacher/students', icon: ClipboardList, label: 'Students' },
   ],
   teacher: [
     { to: '/teacher', icon: LayoutDashboard, label: 'Dashboard', exact: true },
     { to: '/teacher/tests', icon: FileCheck, label: 'Assessments' },
-    { to: '/teacher/questions', icon: BookOpen, label: 'My Questions' },
+    { to: '/teacher/questions', icon: BookOpen, label: 'Questions' },
     { to: '/teacher/students', icon: Users, label: 'Students' },
   ],
   student: [
