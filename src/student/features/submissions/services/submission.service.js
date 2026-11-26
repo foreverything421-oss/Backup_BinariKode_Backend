@@ -51,6 +51,7 @@ const submitAndEvaluateCode = async (questionId, user, { sourceCode, language = 
   let overallStatus = SUBMISSION_STATUS.ACCEPTED;
   let maxTimeMs = 0;
   let compileErrorOutput = null;
+  let runtimeErrorOutput = null;
   const testResults = [];
 
   for (let i = 0; i < testCases.length; i++) {
@@ -68,7 +69,7 @@ const submitAndEvaluateCode = async (questionId, user, { sourceCode, language = 
         testCaseIndex: i + 1,
         passed: false,
         isHidden: tc.isHidden,
-        error: 'Compilation Error',
+        error: execRes.compile_output || 'Compilation Error',
       });
       break;
     }
@@ -79,6 +80,9 @@ const submitAndEvaluateCode = async (questionId, user, { sourceCode, language = 
         testCaseIndex: i + 1,
         passed: false,
         isHidden: tc.isHidden,
+        input: tc.input,
+        expectedOutput: tc.expectedOutput,
+        actualOutput: execRes.stdout || '',
         error: 'Time Limit Exceeded',
       });
       break;
@@ -86,10 +90,14 @@ const submitAndEvaluateCode = async (questionId, user, { sourceCode, language = 
 
     if (execRes.status === SUBMISSION_STATUS.RUNTIME_ERROR) {
       overallStatus = SUBMISSION_STATUS.RUNTIME_ERROR;
+      runtimeErrorOutput = execRes.stderr || 'Runtime Error';
       testResults.push({
         testCaseIndex: i + 1,
         passed: false,
         isHidden: tc.isHidden,
+        input: tc.input,
+        expectedOutput: tc.expectedOutput,
+        actualOutput: execRes.stdout || '',
         error: execRes.stderr || 'Runtime Error',
       });
       break;
@@ -112,9 +120,9 @@ const submitAndEvaluateCode = async (questionId, user, { sourceCode, language = 
         testCaseIndex: i + 1,
         passed: false,
         isHidden: tc.isHidden,
-        input: tc.isHidden ? undefined : tc.input,
-        expectedOutput: tc.isHidden ? undefined : tc.expectedOutput,
-        actualOutput: tc.isHidden ? undefined : execRes.stdout,
+        input: tc.input,
+        expectedOutput: tc.expectedOutput,
+        actualOutput: execRes.stdout,
       });
     }
   }
@@ -124,7 +132,7 @@ const submitAndEvaluateCode = async (questionId, user, { sourceCode, language = 
     passedTests,
     totalTests: testCases.length,
     executionTimeMs: maxTimeMs,
-    errorMessage: compileErrorOutput,
+    errorMessage: compileErrorOutput || runtimeErrorOutput || null,
     publicOutput: testResults.length > 0 && !testResults[0].isHidden ? testResults[0].actualOutput : null,
   };
   submission.evaluatedAt = new Date();
@@ -146,7 +154,7 @@ const submitAndEvaluateCode = async (questionId, user, { sourceCode, language = 
     totalTests: testCases.length,
     executionTimeMs: maxTimeMs,
     testResults,
-    errorMessage: compileErrorOutput,
+    errorMessage: compileErrorOutput || runtimeErrorOutput || null,
     createdAt: submission.createdAt,
   };
 };
