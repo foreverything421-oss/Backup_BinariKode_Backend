@@ -2,18 +2,16 @@
   "$schema": "https://schema.railpack.com",
   "buildAptPackages": [
     "...",
-    "default-jdk",
+    "default-jdk-headless",
     "python3",
-    "g++",
-    "build-essential"
+    "g++"
   ],
   "deploy": {
     "aptPackages": [
       "...",
-      "default-jdk",
+      "default-jdk-headless",
       "python3",
-      "g++",
-      "build-essential"
+      "g++"
     ]
   }
 }
