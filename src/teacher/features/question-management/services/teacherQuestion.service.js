@@ -126,9 +126,15 @@ const listTeacherQuestions = async (userOrId, queryParams = {}) => {
     ]);
 
     const questionIds = questions.map((q) => q._id);
-    const submissionCounts = await Submission.aggregate([
-      { $match: { questionId: { $in: questionIds } } },
-      { $group: { _id: '$questionId', count: { $sum: 1 } } },
+    const [submissionCounts, solvedCounts] = await Promise.all([
+      Submission.aggregate([
+        { $match: { questionId: { $in: questionIds } } },
+        { $group: { _id: '$questionId', count: { $sum: 1 } } },
+      ]),
+      Submission.aggregate([
+        { $match: { questionId: { $in: questionIds }, status: 'accepted' } },
+        { $group: { _id: '$questionId', uniqueStudents: { $addToSet: '$studentId' } } },
+      ]),
     ]);
 
     const countMap = {};
@@ -136,9 +142,15 @@ const listTeacherQuestions = async (userOrId, queryParams = {}) => {
       countMap[c._id.toString()] = c.count;
     });
 
+    const solvedMap = {};
+    solvedCounts.forEach((c) => {
+      solvedMap[c._id.toString()] = c.uniqueStudents ? c.uniqueStudents.length : 0;
+    });
+
     const enrichedQuestions = questions.map((q) => {
       const obj = q.toObject();
       obj.submissionCount = countMap[q._id.toString()] || 0;
+      obj.solvedCount = solvedMap[q._id.toString()] || 0;
       return obj;
     });
 

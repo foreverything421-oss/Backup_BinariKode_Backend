@@ -14,7 +14,7 @@ const listPublishedQuestions = async (user, queryParams) => {
   const limit = Math.min(parseInt(queryParams.limit, 10) || 20, 100);
   const skip = (page - 1) * limit;
 
-  const { difficulty, tag, search, teacherId } = queryParams;
+  const { difficulty, tag, search, teacherId, source } = queryParams;
 
   // Build multi-tenant visibility filter based on student department & college settings
   const query = buildStudentQuestionFilter(user, queryParams.collegeSettings);
@@ -23,6 +23,11 @@ const listPublishedQuestions = async (user, queryParams) => {
   if (tag) query.tags = tag.toLowerCase().trim();
   if (teacherId && mongoose.Types.ObjectId.isValid(teacherId)) {
     query.createdBy = teacherId;
+  }
+  if (source === 'faculty') {
+    query.createdBy = { $exists: true, $ne: null };
+  } else if (source === 'practice') {
+    query.createdBy = null;
   }
 
   if (search) {
@@ -33,7 +38,7 @@ const listPublishedQuestions = async (user, queryParams) => {
 
   const collegeId = user?.collegeId || 'public';
   const deptId = user?.departmentId || 'all';
-  const listCacheKey = `cache:questions:catalog:${collegeId}:${deptId}:${page}:${limit}:${difficulty || 'all'}:${tag || 'all'}:${search || ''}:${teacherId || ''}`;
+  const listCacheKey = `cache:questions:catalog:${collegeId}:${deptId}:${page}:${limit}:${difficulty || 'all'}:${tag || 'all'}:${search || ''}:${teacherId || ''}:${source || 'all'}`;
 
   const catalogData = await cacheService.remember(listCacheKey, 300, async () => {
     const [questions, total] = await Promise.all([
@@ -50,9 +55,10 @@ const listPublishedQuestions = async (user, queryParams) => {
 
     const enriched = questions.map((q) => ({
       ...q,
+      isFaculty: Boolean(q.createdBy && q.createdBy.role === 'teacher'),
       postedBy: {
         teacherId: q.createdBy?._id,
-        name: q.createdBy?.fullName || 'Faculty Member',
+        name: q.createdBy?.fullName || (q.createdBy?.role === 'teacher' ? 'Faculty Member' : 'Campus Platform'),
         departmentCode: q.departmentId?.code || null,
         departmentName: q.departmentId?.name || null,
       },
