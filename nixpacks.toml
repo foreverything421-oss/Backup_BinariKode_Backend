@@ -1,0 +1,13 @@
+# nixpacks.toml configuration for Railway
+# Ensures OpenJDK 21 (javac compiler + java runtime), Python 3, and GCC/G++ are installed alongside Node.js
+
+[variables]
+NIXPACKS_JDK_VERSION = "21"
+
+[phases.setup]
+nixPkgs = [
+  "...",
+  "openjdk21",
+  "python3",
+  "gcc"
+]

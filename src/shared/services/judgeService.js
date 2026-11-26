@@ -77,11 +77,30 @@ const executeViaJudge0 = async (sourceCode, language, stdin = '', timeLimitMs = 
 };
 
 /**
+ * Resolves an execution environment with extended PATH for Nixpacks / container binaries
+ */
+const getExecutionEnv = () => {
+  const currentPath = process.env.PATH || '';
+  const extraPaths = [
+    '/root/.nix-profile/bin',
+    '/nix/var/nix/profiles/default/bin',
+    '/usr/local/bin',
+    '/usr/bin',
+    '/bin',
+  ];
+  return {
+    ...process.env,
+    PATH: `${currentPath}:${extraPaths.join(':')}`,
+  };
+};
+
+/**
  * Executes code via sandboxed local child process runner as fallback
  */
 const executeLocally = async (sourceCode, language, stdin = '', timeLimitMs = 5000) => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cp-exec-'));
   const startTime = Date.now();
+  const execEnv = getExecutionEnv();
 
   try {
     const lang = language.toLowerCase();
@@ -98,7 +117,7 @@ const executeLocally = async (sourceCode, language, stdin = '', timeLimitMs = 50
       // Compile (using --release 21 if available to match Java 21 runtime)
       try {
         await new Promise((resolve, reject) => {
-          exec(`javac --release 21 ${className}.java 2>/dev/null || javac ${className}.java`, { cwd: tmpDir, timeout: 8000, env: process.env }, (err, stdout, stderr) => {
+          exec(`javac --release 21 ${className}.java 2>/dev/null || javac ${className}.java`, { cwd: tmpDir, timeout: 8000, env: execEnv }, (err, stdout, stderr) => {
             if (err) return reject({ compile: true, stderr: stderr || err.message });
             resolve();
           });
@@ -115,7 +134,7 @@ const executeLocally = async (sourceCode, language, stdin = '', timeLimitMs = 50
       }
 
       // Run
-      const runResult = await runProcessWithStdin('java', ['-cp', '.', className], tmpDir, stdin, timeLimitMs);
+      const runResult = await runProcessWithStdin('java', ['-cp', '.', className], tmpDir, stdin, timeLimitMs, execEnv);
       return {
         ...runResult,
         compile_output: '',
@@ -124,7 +143,7 @@ const executeLocally = async (sourceCode, language, stdin = '', timeLimitMs = 50
     } else if (lang === 'python') {
       const filePath = path.join(tmpDir, 'solution.py');
       fs.writeFileSync(filePath, sourceCode);
-      const runResult = await runProcessWithStdin('python3', ['solution.py'], tmpDir, stdin, timeLimitMs);
+      const runResult = await runProcessWithStdin('python3', ['solution.py'], tmpDir, stdin, timeLimitMs, execEnv);
       return {
         ...runResult,
         compile_output: '',
@@ -136,7 +155,7 @@ const executeLocally = async (sourceCode, language, stdin = '', timeLimitMs = 50
 
       try {
         await new Promise((resolve, reject) => {
-          exec(`g++ -O2 solution.cpp -o solution`, { cwd: tmpDir, timeout: 8000 }, (err, stdout, stderr) => {
+          exec(`g++ -O2 solution.cpp -o solution`, { cwd: tmpDir, timeout: 8000, env: execEnv }, (err, stdout, stderr) => {
             if (err) return reject({ compile: true, stderr: stderr || err.message });
             resolve();
           });
@@ -152,7 +171,7 @@ const executeLocally = async (sourceCode, language, stdin = '', timeLimitMs = 50
         };
       }
 
-      const runResult = await runProcessWithStdin('./solution', [], tmpDir, stdin, timeLimitMs);
+      const runResult = await runProcessWithStdin('./solution', [], tmpDir, stdin, timeLimitMs, execEnv);
       return {
         ...runResult,
         compile_output: '',
@@ -173,13 +192,13 @@ const executeLocally = async (sourceCode, language, stdin = '', timeLimitMs = 50
 /**
  * Runs a child process with stdin piping and strict timeout
  */
-const runProcessWithStdin = (command, args, cwd, stdin, timeoutMs) => {
+const runProcessWithStdin = (command, args, cwd, stdin, timeoutMs, customEnv) => {
   return new Promise((resolve) => {
     let stdout = '';
     let stderr = '';
     let timedOut = false;
 
-    const child = spawn(command, args, { cwd, env: process.env });
+    const child = spawn(command, args, { cwd, env: customEnv || getExecutionEnv() });
 
     const timer = setTimeout(() => {
       timedOut = true;
