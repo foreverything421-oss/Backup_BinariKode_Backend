@@ -155,7 +155,36 @@ const completeStudentProfile = asyncHandler(async (req, res) => {
   return res.status(200).json(new ApiResponse(200, userObj, 'Academic profile configured successfully.'));
 });
 
+/**
+ * POST /auth/forgot-password
+ */
+const forgotPassword = asyncHandler(async (req, res) => {
+  const result = await authService.requestPasswordReset(req.body);
+  return res.status(200).json(new ApiResponse(200, result, result?.message || 'A 6-digit verification code has been sent to your email.'));
+});
+
+/**
+ * POST /auth/forgot-password/verify
+ */
+const verifyForgotPasswordOtp = asyncHandler(async (req, res) => {
+  const result = await authService.verifyPasswordResetOtp(req.body);
+  return res.status(200).json(new ApiResponse(200, result, 'Code verified.'));
+});
+
+/**
+ * POST /auth/reset-password — revokes all sessions; user must log in again
+ */
+const resetPassword = asyncHandler(async (req, res) => {
+  await authService.resetPassword(req.body);
+  const isProd = process.env.NODE_ENV === 'production';
+  res.clearCookie('token', { httpOnly: true, secure: isProd, sameSite: isProd ? 'none' : 'lax', path: '/' });
+  return res.status(200).json(new ApiResponse(200, null, 'Password reset successfully. Please sign in with your new password.'));
+});
+
 module.exports = {
+  forgotPassword,
+  verifyForgotPasswordOtp,
+  resetPassword,
   register,
   registerTeacher,
   verifyOtp,
