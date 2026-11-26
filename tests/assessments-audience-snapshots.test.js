@@ -120,7 +120,7 @@ async function runTests() {
         collegeId: collegeA._id,
         createdBy: teacherCSE._id,
         departmentId: deptCSE._id,
-        title: 'Original Two Sum Snapshot Test',
+        title: `Original Two Sum Snapshot Test ${timestamp}`,
         description: 'Original problem statement before teacher updates it',
         difficulty: 'Easy',
         status: 'published',
@@ -269,7 +269,7 @@ async function runTests() {
     // TEST 6: Question Snapshot Freezing
     await runInTenantContext(collegeA._id.toString(), async () => {
       // Teacher modifies question in Question collection
-      question1.title = 'MODIFIED TITLE AFTER TEST STARTED';
+      question1.title = `MODIFIED TITLE AFTER TEST STARTED ${timestamp}`;
       question1.description = 'MODIFIED DESCRIPTION THAT SHOULD NOT AFFECT LIVE TEST';
       await question1.save();
 
@@ -287,7 +287,7 @@ async function runTests() {
 
       assert(workspace.questions.length === 1, 'Student workspace initialized with 1 question');
       assert(
-        workspace.questions[0].title === 'Original Two Sum Snapshot Test',
+        workspace.questions[0].title === `Original Two Sum Snapshot Test ${timestamp}`,
         'Student workspace question title matches original frozen snapshot, NOT teacher edit'
       );
       assert(
@@ -340,6 +340,11 @@ async function runTests() {
     process.exit(1);
   } finally {
     await mongoose.disconnect();
+    try {
+      const { redis } = require('../src/shared/config/redis');
+      if (redis) redis.disconnect();
+    } catch (_) {}
+    process.exit(failed > 0 ? 1 : 0);
   }
 }
 
