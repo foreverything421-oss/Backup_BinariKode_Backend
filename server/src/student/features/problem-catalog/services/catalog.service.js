@@ -13,7 +13,7 @@ const {
 
 const listPublishedQuestions = async (user, queryParams) => {
   const page = parseInt(queryParams.page, 10) || 1;
-  const limit = Math.min(parseInt(queryParams.limit, 10) || 20, 100);
+  const limit = Math.min(parseInt(queryParams.limit, 10) || 100, 200);
   const skip = (page - 1) * limit;
 
   const { difficulty, tag, search, teacherId, source } = queryParams;

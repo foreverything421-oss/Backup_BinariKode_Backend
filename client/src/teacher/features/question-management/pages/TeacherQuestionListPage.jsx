@@ -11,7 +11,7 @@ import toast from 'react-hot-toast';
 const TeacherQuestionListPage = () => {
   const [questions, setQuestions] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
+  const [pagination, setPagination] = useState({ page: 1, limit: 100, total: 0, totalPages: 1 });
   const [filters, setFilters] = useState({ difficulty: '', status: '', search: '' });
   const [scopeTab, setScopeTab] = useState('me'); // 'me' | 'all'
 
@@ -316,28 +316,29 @@ const TeacherQuestionListPage = () => {
         {!loading && pagination.total > 0 && (
           <div className="flex items-center justify-between p-3.5 border-t border-[#e0dbce] dark:border-[#292524] text-xs text-stone-600 dark:text-stone-300 font-ibm-mono bg-[#f6f4ee]/50 dark:bg-[#141210]">
             <div>
-              Showing {((pagination.page - 1) * pagination.limit) + 1} to{' '}
-              {Math.min(pagination.page * pagination.limit, pagination.total)} of {pagination.total} questions
+              Showing all {questions.length} of {pagination.total} questions at one place
             </div>
-            <div className="flex items-center gap-2">
-              <button
-                disabled={pagination.page <= 1}
-                onClick={() => fetchQuestions(pagination.page - 1)}
-                className="btn-secondary btn-sm disabled:opacity-40"
-              >
-                <ChevronLeft size={14} /> Previous
-              </button>
-              <span className="px-2 font-medium text-stone-800 dark:text-stone-200">
-                Page {pagination.page} of {pagination.totalPages}
-              </span>
-              <button
-                disabled={pagination.page >= pagination.totalPages}
-                onClick={() => fetchQuestions(pagination.page + 1)}
-                className="btn-secondary btn-sm disabled:opacity-40"
-              >
-                Next <ChevronRight size={14} />
-              </button>
-            </div>
+            {pagination.totalPages > 1 && (
+              <div className="flex items-center gap-2">
+                <button
+                  disabled={pagination.page <= 1}
+                  onClick={() => fetchQuestions(pagination.page - 1)}
+                  className="btn-secondary btn-sm disabled:opacity-40"
+                >
+                  <ChevronLeft size={14} /> Previous
+                </button>
+                <span className="px-2 font-medium text-stone-800 dark:text-stone-200">
+                  Page {pagination.page} of {pagination.totalPages}
+                </span>
+                <button
+                  disabled={pagination.page >= pagination.totalPages}
+                  onClick={() => fetchQuestions(pagination.page + 1)}
+                  className="btn-secondary btn-sm disabled:opacity-40"
+                >
+                  Next <ChevronRight size={14} />
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>
