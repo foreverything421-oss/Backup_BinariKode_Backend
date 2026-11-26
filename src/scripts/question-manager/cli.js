@@ -103,6 +103,11 @@ const run = async () => {
     new mongoose.Schema({}, { strict: false })
   );
 
+  const User = mongoose.model(
+    'User',
+    new mongoose.Schema({}, { strict: false })
+  );
+
   let targetColleges = [];
   if (allColleges) {
     targetColleges = await College.find();
@@ -129,12 +134,30 @@ const run = async () => {
   for (const college of targetColleges) {
     console.log(`\nProcessing for College: "${college.name}" (${college._id})...`);
 
+    let facultyMember = null;
+    try {
+      facultyMember = await User.findOne({
+        collegeId: college._id,
+        role: { $in: ['teacher', 'hod'] },
+      });
+      if (facultyMember) {
+        console.log(`  👤 Found College Faculty: ${facultyMember.fullName || facultyMember.email} (${facultyMember.role})`);
+      }
+    } catch {}
+
     for (const q of verifiedQuestions) {
       // Ensure unique slug if legacy global slug_1 index is present
       let questionSlug = q.slug;
       const existingWithSlug = await Question.findOne({ slug: questionSlug });
       if (existingWithSlug && existingWithSlug.collegeId && existingWithSlug.collegeId.toString() !== college._id.toString()) {
         questionSlug = `${q.slug}-${college.slug || college._id.toString().slice(-4)}`;
+      }
+
+      let createdBy = null;
+      let departmentId = null;
+      if (q.isFacultyQuestion && facultyMember) {
+        createdBy = facultyMember._id;
+        departmentId = facultyMember.departmentId || null;
       }
 
       const questionPayload = {
@@ -159,6 +182,8 @@ const run = async () => {
           scope: 'college',
           departmentIds: [],
         },
+        createdBy,
+        departmentId,
         timeLimitMs: 5000,
         memoryLimitKb: 262144,
         isAssessmentOnly: false,
@@ -183,6 +208,15 @@ const run = async () => {
   console.log('\n====================================================');
   console.log('🎉 QUESTION PIPELINE COMPLETE WITH ZERO DEFECTS!');
   console.log('====================================================');
+
+  try {
+    const cacheService = require('../../shared/services/cacheService');
+    await cacheService.delPattern('cache:questions:*');
+    await cacheService.delPattern('cache:teacher:questions:*');
+    console.log('🧹 Purged catalog and teacher question Redis caches.');
+  } catch (err) {
+    console.warn('⚠️ Cache purge skipped:', err.message);
+  }
 
   await mongoose.disconnect();
   process.exit(0);

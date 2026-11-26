@@ -1,6 +1,8 @@
 const mongoose = require('mongoose');
 const Question = require('../../../../models/Question');
 const Submission = require('../../../../models/Submission');
+const Department = require('../../../../models/Department');
+const User = require('../../../../models/User');
 const ApiError = require('../../../../shared/utils/ApiError');
 const cacheService = require('../../../../shared/services/cacheService');
 const { QUESTION_STATUS, SUBMISSION_STATUS } = require('../../../../shared/utils/constants');
@@ -27,7 +29,7 @@ const listPublishedQuestions = async (user, queryParams) => {
   if (source === 'faculty') {
     query.createdBy = { $exists: true, $ne: null };
   } else if (source === 'practice') {
-    query.createdBy = null;
+    query.createdBy = { $in: [null, undefined] };
   }
 
   if (search) {
@@ -55,10 +57,10 @@ const listPublishedQuestions = async (user, queryParams) => {
 
     const enriched = questions.map((q) => ({
       ...q,
-      isFaculty: Boolean(q.createdBy && q.createdBy.role === 'teacher'),
+      isFaculty: Boolean(q.createdBy && (q.createdBy.role === 'teacher' || q.createdBy.role === 'hod')),
       postedBy: {
         teacherId: q.createdBy?._id,
-        name: q.createdBy?.fullName || (q.createdBy?.role === 'teacher' ? 'Faculty Member' : 'Campus Platform'),
+        name: q.createdBy?.fullName || (['teacher', 'hod'].includes(q.createdBy?.role) ? 'Faculty Member' : 'Campus Platform'),
         departmentCode: q.departmentId?.code || null,
         departmentName: q.departmentId?.name || null,
       },
