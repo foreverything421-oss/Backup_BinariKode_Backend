@@ -69,7 +69,7 @@ const getStudentDashboardMetrics = async (userOrId) => {
   const userId = userOrId._id || userOrId;
   const user = userOrId._id
     ? userOrId
-    : await User.findById(userId).select('fullName email rollNumber section passingYear collegeId departmentId role').lean();
+    : await User.findById(userId).select('fullName email rollNumber section passingYear collegeId departmentId role avatar').lean();
 
   if (!user) return null;
 
@@ -458,6 +458,7 @@ const getStudentDashboardMetrics = async (userOrId) => {
       student: {
         id: userId,
         fullName: user.fullName,
+        avatar: user.avatar || null,
         email: user.email,
         rollNumber: user.rollNumber,
         section: user.section,

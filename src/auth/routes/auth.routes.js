@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 
 const {
+  updateProfile,
   forgotPassword,
   verifyForgotPasswordOtp,
   resetPassword,
@@ -61,6 +62,9 @@ router.post('/logout', logout);
 
 // GET /api/v1/auth/me (protected)
 router.get('/me', authenticate, me);
+
+// PATCH /api/v1/auth/profile (protected)
+router.patch('/profile', authenticate, updateProfile);
 
 // POST /api/v1/auth/complete-student-profile (protected)
 router.post('/complete-student-profile', authenticate, completeStudentProfile);
