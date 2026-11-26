@@ -92,11 +92,14 @@ const submissionSchema = new mongoose.Schema(
   }
 );
 
-// Indexes for common query patterns (tenant-isolated)
+// Indexes for common query patterns (tenant-isolated & student analytics)
 submissionSchema.index({ collegeId: 1, questionId: 1, studentId: 1, createdAt: -1 });
 submissionSchema.index({ collegeId: 1, studentId: 1, createdAt: -1 });
 submissionSchema.index({ collegeId: 1, questionId: 1, createdAt: -1 });
 submissionSchema.index({ collegeId: 1, 'teacherReview.status': 1 });
+submissionSchema.index({ studentId: 1, questionId: 1, status: 1 });
+submissionSchema.index({ studentId: 1, createdAt: -1 });
+submissionSchema.index({ questionId: 1, studentId: 1, createdAt: -1 });
 
 // Apply multi-tenant isolation plugin
 submissionSchema.plugin(tenantScopePlugin);

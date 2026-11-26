@@ -1,6 +1,7 @@
 const path = require('path');
 const fs = require('fs');
 const express = require('express');
+const compression = require('compression');
 const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
@@ -22,6 +23,19 @@ const app = express();
 
 // Trust reverse proxy (Railway, Render, NGINX) for accurate client IP and rate limiting
 app.set('trust proxy', 1);
+
+// ─── High-Performance Compression & Caching ──────────────────────────────
+// Gzip & Deflate all responses > 1KB to optimize mobile and desktop network transit times
+app.use(
+  compression({
+    level: 6,
+    threshold: 1024,
+    filter: (req, res) => {
+      if (req.headers['x-no-compression']) return false;
+      return compression.filter(req, res);
+    },
+  })
+);
 
 // ─── Security Middleware ───────────────────────────────────────────────────
 app.use(

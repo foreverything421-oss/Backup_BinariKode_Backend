@@ -12,6 +12,15 @@ const { parseAuthorizedEmailsCsv, parseHodCsv } = require('../../shared/services
 const { sendTeacherInvitationEmail, sendStudentInvitationEmail } = require('../../shared/services/emailService');
 const { checkStudentBatchQuota, notifySeatThresholds } = require('../../shared/services/usageMeter');
 
+const invalidateDeptCaches = async (departmentId) => {
+  if (!departmentId) return;
+  await cacheService.delPattern(`cache:dept:*:${departmentId}*`);
+  await cacheService.delPattern('cache:classroom:roster:*');
+  await cacheService.delPattern('cache:admin:users:*');
+  await cacheService.delPattern('cache:admin:stats:*');
+  await cacheService.delPattern('cache:departments:*');
+};
+
 const getDepartmentOverview = async (departmentId) => {
   const cacheKey = `cache:dept:overview:${departmentId}`;
 
@@ -155,6 +164,7 @@ const inviteDepartmentMember = async ({
     isActive: true,
   });
 
+  await invalidateDeptCaches(departmentId);
   return authorized;
 };
 
@@ -239,6 +249,7 @@ const importDepartmentStudentsCsv = async ({ departmentId, collegeId, fileBuffer
   }
 
   const allDuplicates = Array.from(new Set([...duplicatesInCsv, ...duplicatesInDb]));
+  await invalidateDeptCaches(departmentId);
   return {
     totalRows: validRows.length + errors.length,
     inserted: insertedCount,
@@ -334,6 +345,7 @@ const importDepartmentTeachersCsv = async ({ departmentId, collegeId, fileBuffer
   }
 
   const allDuplicates = Array.from(new Set([...duplicatesInCsv, ...duplicatesInDb]));
+  await invalidateDeptCaches(departmentId);
   return {
     totalRows: validRows.length + errors.length,
     inserted: insertedCount,
@@ -439,6 +451,7 @@ const inviteDepartmentStudent = async ({
   // Student invitation email dispatch paused to conserve Brevo free-tier quota (300 emails/day)
   console.log(`✓ Student authorized in DB: ${normalizedEmail} (email invite paused for Brevo quota)`);
   notifySeatThresholds(targetCollegeId);
+  await invalidateDeptCaches(departmentId);
 
   return {
     id: authorizedRecord._id,
@@ -491,6 +504,7 @@ const revokeDepartmentStudentInvitation = async ({ departmentId, invitationId })
   invitation.status = 'revoked';
   invitation.isActive = false;
   await invitation.save();
+  await invalidateDeptCaches(departmentId);
 
   return { success: true, message: 'Student invitation successfully revoked.' };
 };
@@ -637,6 +651,8 @@ const inviteDepartmentTeacher = async ({
     registerUrl,
   });
 
+  await invalidateDeptCaches(departmentId);
+
   return {
     id: authorizedRecord._id,
     email: authorizedRecord.email,
@@ -684,6 +700,7 @@ const revokeDepartmentInvitation = async ({ departmentId, invitationId }) => {
   invitation.status = 'revoked';
   invitation.isActive = false;
   await invitation.save();
+  await invalidateDeptCaches(departmentId);
 
   return { success: true, message: 'Invitation successfully revoked.' };
 };

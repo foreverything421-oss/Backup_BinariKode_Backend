@@ -2,8 +2,12 @@ const AuthorizedEmail = require('../../../../models/AuthorizedEmail');
 const User = require('../../../../models/User');
 const cacheService = require('../../../../shared/services/cacheService');
 
-const getDashboardStats = async () => {
-  return cacheService.remember('cache:admin:stats', 60, async () => {
+const getDashboardStats = async (collegeId = null) => {
+  const cacheKey = `cache:admin:stats:${collegeId || 'global'}`;
+  return cacheService.remember(cacheKey, 60, async () => {
+    const authQuery = collegeId ? { collegeId } : {};
+    const userQuery = collegeId ? { collegeId } : {};
+
     const [
       totalAuthorized,
       activeAuthorized,
@@ -11,11 +15,11 @@ const getDashboardStats = async () => {
       totalStudents,
       totalTeachers,
     ] = await Promise.all([
-      AuthorizedEmail.countDocuments(),
-      AuthorizedEmail.countDocuments({ isActive: true }),
-      User.countDocuments(),
-      User.countDocuments({ role: 'student' }),
-      User.countDocuments({ role: 'teacher' }),
+      AuthorizedEmail.countDocuments(authQuery),
+      AuthorizedEmail.countDocuments({ ...authQuery, isActive: true }),
+      User.countDocuments(userQuery),
+      User.countDocuments({ ...userQuery, role: 'student' }),
+      User.countDocuments({ ...userQuery, role: 'teacher' }),
     ]);
 
     return {

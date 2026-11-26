@@ -74,32 +74,37 @@ const listPublishedQuestions = async (user, queryParams) => {
 
   if (user) {
     const questionIds = questions.map((q) => q._id);
-    const userSubmissions = await Submission.aggregate([
-      {
-        $match: {
-          studentId: user._id,
-          questionId: { $in: questionIds },
-        },
-      },
-      {
-        $group: {
-          _id: '$questionId',
-          hasAccepted: {
-            $max: {
-              $cond: [{ $eq: ['$status', SUBMISSION_STATUS.ACCEPTED] }, 1, 0],
-            },
-          },
-          totalAttempts: { $sum: 1 },
-        },
-      },
-    ]);
+    const statusCacheKey = `cache:student:status:${user._id}:${questionIds.map((id) => id.toString()).sort().join('_')}`;
 
-    const statusMap = {};
-    userSubmissions.forEach((sub) => {
-      statusMap[sub._id.toString()] = {
-        status: sub.hasAccepted === 1 ? 'accepted' : 'attempted',
-        attempts: sub.totalAttempts,
-      };
+    const statusMap = await cacheService.remember(statusCacheKey, 30, async () => {
+      const userSubmissions = await Submission.aggregate([
+        {
+          $match: {
+            studentId: user._id,
+            questionId: { $in: questionIds },
+          },
+        },
+        {
+          $group: {
+            _id: '$questionId',
+            hasAccepted: {
+              $max: {
+                $cond: [{ $eq: ['$status', SUBMISSION_STATUS.ACCEPTED] }, 1, 0],
+              },
+            },
+            totalAttempts: { $sum: 1 },
+          },
+        },
+      ]);
+
+      const map = {};
+      userSubmissions.forEach((sub) => {
+        map[sub._id.toString()] = {
+          status: sub.hasAccepted === 1 ? 'accepted' : 'attempted',
+          attempts: sub.totalAttempts,
+        };
+      });
+      return map;
     });
 
     enrichedQuestions = questions.map((q) => {
