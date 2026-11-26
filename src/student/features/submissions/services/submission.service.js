@@ -141,11 +141,17 @@ const submitAndEvaluateCode = async (questionId, user, { sourceCode, language = 
   await submission.save();
 
   // Invalidate student dashboard metrics, question submissions, and catalog user stats
-  await cacheService.del(`cache:student:dash:${user._id}`);
-  await cacheService.del(`cache:submissions:${question._id || questionId}:${user._id}`);
-  await cacheService.delPattern(`cache:question:${question._id || questionId}:*`);
+  const targetQId = question._id || questionId;
+  await cacheService.delPattern(`cache:student:dash:*${user._id}*`);
+  await cacheService.delPattern(`cache:student:status:${user._id}:*`);
+  await cacheService.delPattern(`cache:submissions:user:${user._id}:*`);
+  await cacheService.del(`cache:submission:detail:${submission._id}`);
+  await cacheService.del(`cache:submissions:${targetQId}:${user._id}`);
+  await cacheService.delPattern(`cache:question:${targetQId}:*`);
   await cacheService.delPattern('cache:questions:catalog:*');
   await cacheService.delPattern('cache:teacher:questions:*');
+  await cacheService.delPattern(`cache:teacher:review:submissions:${targetQId}:*`);
+  await cacheService.delPattern('cache:student:teachers:*');
 
   if (!questionOverride) firstQuestionSubmission({ question, student: user });
 
@@ -167,25 +173,29 @@ const listUserSubmissions = async (userId, queryParams) => {
   const page = parseInt(queryParams.page, 10) || 1;
   const limit = Math.min(parseInt(queryParams.limit, 10) || 20, 100);
   const skip = (page - 1) * limit;
+  const cacheKey = `cache:submissions:user:${userId}:${page}:${limit}`;
 
-  const [submissions, total] = await Promise.all([
-    Submission.find({ studentId: userId })
-      .populate('questionId', 'title slug difficulty')
-      .sort({ createdAt: -1 })
-      .skip(skip)
-      .limit(limit),
-    Submission.countDocuments({ studentId: userId }),
-  ]);
+  return cacheService.remember(cacheKey, 30, async () => {
+    const [submissions, total] = await Promise.all([
+      Submission.find({ studentId: userId })
+        .populate('questionId', 'title slug difficulty')
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+      Submission.countDocuments({ studentId: userId }),
+    ]);
 
-  return {
-    submissions,
-    pagination: {
-      total,
-      page,
-      limit,
-      totalPages: Math.ceil(total / limit) || 1,
-    },
-  };
+    return {
+      submissions,
+      pagination: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit) || 1,
+      },
+    };
+  });
 };
 
 const listQuestionSubmissionsForUser = async (questionId, userId) => {
@@ -203,10 +213,12 @@ const listQuestionSubmissionsForUser = async (questionId, userId) => {
 };
 
 const getSubmissionDetail = async (submissionId, user) => {
-  const submission = await Submission.findById(submissionId).populate(
-    'questionId',
-    'title slug difficulty'
-  );
+  const cacheKey = `cache:submission:detail:${submissionId}`;
+  const submission = await cacheService.remember(cacheKey, 60, async () => {
+    return Submission.findById(submissionId)
+      .populate('questionId', 'title slug difficulty')
+      .lean();
+  });
 
   if (!submission) {
     throw new ApiError(404, 'Submission not found.');
