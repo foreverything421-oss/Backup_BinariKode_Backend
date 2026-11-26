@@ -77,20 +77,34 @@ const executeViaJudge0 = async (sourceCode, language, stdin = '', timeLimitMs = 
 };
 
 /**
- * Resolves an execution environment with extended PATH for Nixpacks / container binaries
+ * Resolves an execution environment with extended PATH for Railpack (apt/mise), Nixpacks, and container binaries
  */
 const getExecutionEnv = () => {
   const currentPath = process.env.PATH || '';
+  const home = os.homedir();
   const extraPaths = [
+    // Mise shims & tool installation paths (used by Railpack)
+    path.join(home, '.local/share/mise/shims'),
+    path.join(home, '.local/share/mise/installs/java/21/bin'),
+    '/root/.local/share/mise/shims',
+    '/home/railway/.local/share/mise/shims',
+    '/root/.local/share/mise/installs/java/21/bin',
+    '/home/railway/.local/share/mise/installs/java/21/bin',
+    // Debian / Ubuntu JVM default-jdk paths
+    '/usr/lib/jvm/default-java/bin',
+    '/usr/lib/jvm/java-21-openjdk-amd64/bin',
+    '/usr/lib/jvm/java-17-openjdk-amd64/bin',
+    // Nixpacks profile paths
     '/root/.nix-profile/bin',
     '/nix/var/nix/profiles/default/bin',
+    // System standard paths
     '/usr/local/bin',
     '/usr/bin',
     '/bin',
   ];
   return {
     ...process.env,
-    PATH: `${currentPath}:${extraPaths.join(':')}`,
+    PATH: `${extraPaths.join(':')}:${currentPath}`,
   };
 };
 
