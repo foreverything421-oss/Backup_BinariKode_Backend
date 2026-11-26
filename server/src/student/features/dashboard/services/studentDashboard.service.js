@@ -375,6 +375,10 @@ const getStudentDashboardMetrics = async (userOrId) => {
 
     if (collegeId) {
       // Aggregate unique accepted questions solved by each student in this college
+      // Deterministic LeetCode/Codeforces standard ranking:
+      // 1. More questions solved = higher rank (solvedCount DESC)
+      // 2. Tiebreaker: Earliest completion time (lastSolvedAt ASC)
+      // 3. Fallback: _id ASC (eliminates non-deterministic MongoDB sort fluctuations)
       const leaderboard = await Submission.aggregate([
         {
           $match: {
@@ -385,15 +389,23 @@ const getStudentDashboardMetrics = async (userOrId) => {
         {
           $group: {
             _id: { studentId: '$studentId', questionId: '$questionId' },
+            firstAcceptedAt: { $min: '$createdAt' },
           },
         },
         {
           $group: {
             _id: '$_id.studentId',
             solvedCount: { $sum: 1 },
+            lastSolvedAt: { $max: '$firstAcceptedAt' },
           },
         },
-        { $sort: { solvedCount: -1 } },
+        {
+          $sort: {
+            solvedCount: -1,
+            lastSolvedAt: 1,
+            _id: 1,
+          },
+        },
       ]);
 
       const studentIndex = leaderboard.findIndex(
