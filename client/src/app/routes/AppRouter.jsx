@@ -11,6 +11,10 @@ const VerifyEmailPage = lazy(() => import('@/auth/pages/VerifyEmailPage'));
 const SetPasswordPage = lazy(() => import('@/auth/pages/SetPasswordPage'));
 const ForgotPasswordPage = lazy(() => import('@/auth/pages/ForgotPasswordPage'));
 
+// Legal pages
+const PrivacyPolicyPage = lazy(() => import('@/legal/pages/PrivacyPolicyPage'));
+const TermsOfServicePage = lazy(() => import('@/legal/pages/TermsOfServicePage'));
+
 // Domain-isolated module routes
 const AdminRoutes = lazy(() => import('@/admin/routes/adminRoutes'));
 const TeacherRoutes = lazy(() => import('@/teacher/routes/teacherRoutes'));
@@ -58,6 +62,10 @@ const AppRouter = () => {
           <Route path="/signup" element={<PublicRoute><RegisterPage /></PublicRoute>} />
           <Route path="/forgot-password" element={<PublicRoute><ForgotPasswordPage /></PublicRoute>} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />
+          <Route path="/privacy" element={<PrivacyPolicyPage />} />
+          <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
+          <Route path="/terms" element={<TermsOfServicePage />} />
+          <Route path="/terms-of-service" element={<TermsOfServicePage />} />
           <Route
             path="/set-password"
             element={

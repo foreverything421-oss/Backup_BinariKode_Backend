@@ -46,6 +46,20 @@ export default function Footer() {
             </>
           )}
           <a
+            href="#"
+            className="font-ibm-sans text-[0.85rem] text-[#8c857b] hover:text-[#5f5b55] no-underline transition-colors"
+            onClick={(e) => { e.preventDefault(); navigate('/terms'); }}
+          >
+            Terms
+          </a>
+          <a
+            href="#"
+            className="font-ibm-sans text-[0.85rem] text-[#8c857b] hover:text-[#5f5b55] no-underline transition-colors"
+            onClick={(e) => { e.preventDefault(); navigate('/privacy'); }}
+          >
+            Privacy
+          </a>
+          <a
             href="mailto:contact@binarikode.com"
             className="font-ibm-sans text-[0.85rem] text-[#8c857b] hover:text-[#5f5b55] no-underline transition-colors"
           >

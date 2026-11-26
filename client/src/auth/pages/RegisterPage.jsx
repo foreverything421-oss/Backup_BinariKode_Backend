@@ -368,6 +368,17 @@ const RegisterPage = () => {
                 </>
               )}
             </button>
+
+            <p className="text-[11px] text-center text-stone-500 dark:text-stone-400 mt-1 leading-normal">
+              By creating an account, you agree to BinariKode&apos;s{' '}
+              <Link to="/terms" target="_blank" className="text-amber-700 dark:text-amber-400 underline hover:text-amber-800">
+                Terms of Service
+              </Link>{' '}
+              and{' '}
+              <Link to="/privacy" target="_blank" className="text-amber-700 dark:text-amber-400 underline hover:text-amber-800">
+                Privacy Policy
+              </Link>.
+            </p>
           </form>
 
           <div className="divider" />
