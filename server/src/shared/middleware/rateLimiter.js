@@ -123,6 +123,29 @@ const otpVerifyLimiter = createCompositeAuthLimiter({
   message: 'Too many verification attempts. Please wait 15 minutes or request a new OTP.',
 });
 
+/**
+ * Forgot password: 3 requests / 15 min per IP + email, and 20 / hour per IP (anti email-bombing)
+ */
+const forgotPasswordLimiter = createCompositeAuthLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 3,
+  message: 'Too many password reset requests. Please try again in 15 minutes.',
+});
+const forgotPasswordIpLimiter = createIpLimiter({
+  windowMs: 60 * 60 * 1000,
+  max: 20,
+  message: 'Too many password reset requests from this network. Please try again later.',
+});
+
+/**
+ * Reset password submit: 5 attempts / 15 min per IP
+ */
+const resetPasswordLimiter = createIpLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  message: 'Too many password reset attempts. Please try again in 15 minutes.',
+});
+
 // ─────────────────────────────────────────────────────────────────────────────
 // TIER 2: CODE EXECUTION & JUDGE0 COMPUTE LIMITERS (User-Scoped)
 // ─────────────────────────────────────────────────────────────────────────────
@@ -236,6 +259,9 @@ module.exports = {
   registerLimiter,
   otpResendLimiter,
   otpVerifyLimiter,
+  forgotPasswordLimiter,
+  forgotPasswordIpLimiter,
+  resetPasswordLimiter,
 
   // Tier 2 Compute
   runCodeLimiter,

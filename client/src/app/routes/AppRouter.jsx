@@ -9,6 +9,7 @@ const LoginPage = lazy(() => import('@/auth/pages/LoginPage'));
 const RegisterPage = lazy(() => import('@/auth/pages/RegisterPage'));
 const VerifyEmailPage = lazy(() => import('@/auth/pages/VerifyEmailPage'));
 const SetPasswordPage = lazy(() => import('@/auth/pages/SetPasswordPage'));
+const ForgotPasswordPage = lazy(() => import('@/auth/pages/ForgotPasswordPage'));
 
 // Domain-isolated module routes
 const AdminRoutes = lazy(() => import('@/admin/routes/adminRoutes'));
@@ -55,6 +56,7 @@ const AppRouter = () => {
           <Route path="/login" element={<PublicRoute><LoginPage /></PublicRoute>} />
           <Route path="/register" element={<PublicRoute><RegisterPage /></PublicRoute>} />
           <Route path="/signup" element={<PublicRoute><RegisterPage /></PublicRoute>} />
+          <Route path="/forgot-password" element={<PublicRoute><ForgotPasswordPage /></PublicRoute>} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />
           <Route
             path="/set-password"

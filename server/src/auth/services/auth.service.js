@@ -2,7 +2,7 @@ const crypto = require('crypto');
 const User = require('../../models/User');
 const College = require('../../models/College');
 const AuthorizedEmail = require('../../models/AuthorizedEmail');
-const { sendVerificationEmail, sendVerificationOtpEmail } = require('../../shared/services/emailService');
+const { sendVerificationEmail, sendVerificationOtpEmail, sendPasswordResetOtpEmail, sendNotificationEmail } = require('../../shared/services/emailService');
 const ApiError = require('../../shared/utils/ApiError');
 const cacheService = require('../../shared/services/cacheService');
 const { generateRandomToken, signAuthToken } = require('../utils/token.util');
@@ -727,7 +727,168 @@ const completeStudentProfile = async ({ userId, rollNumber, passingYear, section
   });
 };
 
+// ─── Forgot password: request OTP → verify OTP (get reset token) → set new password ───
+
+const RESET_OTP_MAX_ATTEMPTS = 5;
+const RESET_GENERIC_ERROR = 'Invalid or expired code. Please request a new one.';
+const resetHmac = (value) =>
+  crypto.createHmac('sha256', process.env.OTP_SECRET || process.env.JWT_SECRET).update(value).digest('hex');
+const normEmail = (email) => (email || '').toString().toLowerCase().trim();
+
+/**
+ * Request password reset:
+ * If user hasn't registered with this email, throws a 404 error prompting them to register.
+ * If user exists, enforces 60s cooldown and generates a 6-digit OTP.
+ */
+const requestPasswordReset = async ({ email }) => {
+  const normalizedEmail = normEmail(email);
+  return runAsPlatform(async () => {
+    const user = await User.findOne({ email: normalizedEmail, role: { $ne: 'super_admin' } });
+    if (!user) {
+      throw new ApiError(404, "You haven't registered with this email yet. Please register first.");
+    }
+
+    if (!user.isEmailVerified) {
+      throw new ApiError(403, "Your account email has not been verified yet. Please check your inbox or complete registration.");
+    }
+
+    if (!user.isActive) {
+      throw new ApiError(403, "Your account has been deactivated. Please contact your college administrator.");
+    }
+
+    // Cooldown check: 60s
+    const now = Date.now();
+    if (user.passwordResetOtpLastSentAt && user.passwordResetOtpLastSentAt > new Date(now - 60 * 1000)) {
+      const waitSeconds = Math.ceil(
+        (user.passwordResetOtpLastSentAt.getTime() + 60 * 1000 - now) / 1000
+      );
+      throw new ApiError(429, `Please wait ${waitSeconds} seconds before requesting a new verification code.`);
+    }
+
+    const rawOtp = crypto.randomInt(100000, 1000000).toString();
+    user.passwordResetOtpHash = resetHmac(rawOtp);
+    user.passwordResetOtpExpires = new Date(now + 10 * 60 * 1000);
+    user.passwordResetOtpAttempts = 0;
+    user.passwordResetOtpLastSentAt = new Date(now);
+    user.passwordResetTokenHash = undefined;
+    user.passwordResetExpires = undefined;
+    await user.save();
+
+    if (process.env.NODE_ENV !== 'production') {
+      console.log(`\n🔐 [DEV] Password Reset OTP for ${user.email}: ${rawOtp}\n`);
+    }
+
+    await sendPasswordResetOtpEmail({
+      email: user.email,
+      fullName: user.fullName,
+      otpCode: rawOtp,
+    }).catch((err) => console.warn('Password reset OTP email failed:', err.message));
+
+    return { email: user.email, message: 'A 6-digit verification code has been sent to your email.' };
+  });
+};
+
+const verifyPasswordResetOtp = async ({ email, otp }) => {
+  const normalizedEmail = normEmail(email);
+  return runAsPlatform(async () => {
+    const user = await User.findOne({ email: normalizedEmail, role: { $ne: 'super_admin' } }).select(
+      '+passwordResetOtpHash +passwordResetOtpExpires'
+    );
+    if (!user || !user.passwordResetOtpHash || !user.passwordResetOtpExpires || user.passwordResetOtpExpires < new Date()) {
+      throw new ApiError(400, RESET_GENERIC_ERROR);
+    }
+
+    // Atomically burn one attempt first so parallel guesses cannot exceed the cap
+    const claimed = await User.findOneAndUpdate(
+      { _id: user._id, passwordResetOtpAttempts: { $lt: RESET_OTP_MAX_ATTEMPTS } },
+      { $inc: { passwordResetOtpAttempts: 1 } }
+    );
+    if (!claimed) {
+      await User.updateOne({ _id: user._id }, { $unset: { passwordResetOtpHash: 1, passwordResetOtpExpires: 1 } });
+      throw new ApiError(400, RESET_GENERIC_ERROR);
+    }
+
+    const candidate = Buffer.from(resetHmac(String(otp)), 'hex');
+    const stored = Buffer.from(user.passwordResetOtpHash, 'hex');
+    if (candidate.length !== stored.length || !crypto.timingSafeEqual(candidate, stored)) {
+      throw new ApiError(400, RESET_GENERIC_ERROR);
+    }
+
+    // Atomic single-use consume of the OTP, then issue the short-lived reset token
+    const { rawToken, tokenHash } = generateToken();
+    const consumed = await User.findOneAndUpdate(
+      { _id: user._id, passwordResetOtpHash: user.passwordResetOtpHash },
+      {
+        $set: { passwordResetTokenHash: tokenHash, passwordResetExpires: new Date(Date.now() + 10 * 60 * 1000) },
+        $unset: { passwordResetOtpHash: 1, passwordResetOtpExpires: 1, passwordResetOtpAttempts: 1 },
+      }
+    );
+    if (!consumed) throw new ApiError(400, RESET_GENERIC_ERROR);
+    return { resetToken: rawToken };
+  });
+};
+
+const resetPassword = async ({ resetToken, newPassword }) => {
+  const tokenHash = crypto.createHash('sha256').update(String(resetToken)).digest('hex');
+  return runAsPlatform(async () => {
+    const user = await User.findOne({
+      passwordResetTokenHash: tokenHash,
+      passwordResetExpires: { $gt: new Date() },
+    }).select('+passwordHash');
+    if (!user) throw new ApiError(400, 'Reset session is invalid or has expired. Please start again.');
+
+    if (await user.comparePassword(newPassword)) {
+      throw new ApiError(400, 'New password cannot be the same as your current password.');
+    }
+    const lowerPass = newPassword.toLowerCase().trim();
+    if (lowerPass === normEmail(user.email) || lowerPass === (user.fullName || '').toLowerCase().trim()) {
+      throw new ApiError(400, 'Password cannot be your email address or full name.');
+    }
+
+    // Atomic single-use: new password + revoke every session (tokenVersion) + clear reset state
+    const updated = await User.findOneAndUpdate(
+      { _id: user._id, passwordResetTokenHash: tokenHash, passwordResetExpires: { $gt: new Date() } },
+      {
+        $set: {
+          passwordHash: await User.hashPassword(newPassword),
+          mustChangePassword: false,
+          tempPasswordExpiresAt: null,
+          failedLoginAttempts: 0,
+          lockUntil: null,
+        },
+        $inc: { tokenVersion: 1 },
+        $unset: { passwordResetTokenHash: 1, passwordResetExpires: 1 },
+      }
+    );
+    if (!updated) throw new ApiError(400, 'Reset session is invalid or has expired. Please start again.');
+
+    await cacheService.del(`cache:user:${user._id}`);
+
+    const AuditLog = require('../../models/AuditLog');
+    await AuditLog.create({
+      collegeId: user.collegeId || null,
+      actorId: user._id,
+      actorRole: user.role,
+      action: 'PASSWORD_RESET_COMPLETED',
+      targetType: 'User',
+      targetId: user._id,
+      meta: {},
+    });
+
+    sendNotificationEmail({
+      toEmail: user.email,
+      toName: user.fullName,
+      title: 'Your BinariKode password was changed',
+      body: 'Your password was just reset and you were signed out of all devices. If this was not you, contact your administrator immediately.',
+      link: '/login',
+    }).catch((err) => console.warn('Password changed notice failed:', err.message));
+  });
+};
+
 module.exports = {
+  requestPasswordReset,
+  verifyPasswordResetOtp,
+  resetPassword,
   signJWT,
   registerUser,
   registerTeacher,

@@ -132,7 +132,11 @@ const userSchema = new mongoose.Schema(
       default: null,
       select: false,
     },
-    // Password reset (for future use)
+    // Password reset: 6-digit OTP (step 1) then short-lived reset token (step 2)
+    passwordResetOtpHash: { type: String, select: false },
+    passwordResetOtpExpires: { type: Date, select: false },
+    passwordResetOtpAttempts: { type: Number, select: false },
+    passwordResetOtpLastSentAt: { type: Date, select: false },
     passwordResetTokenHash: {
       type: String,
       select: false,

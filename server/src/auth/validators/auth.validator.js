@@ -45,7 +45,24 @@ const firstTimePasswordValidators = [
     }),
 ];
 
+const forgotPasswordValidators = [
+  body('email').isEmail().withMessage('Please enter a valid email address.'),
+];
+
+const verifyResetOtpValidators = [
+  body('email').isEmail().withMessage('Please enter a valid email address.'),
+  body('otp').isString().matches(/^\d{6}$/).withMessage('Please enter a valid 6-digit code.'),
+];
+
+const resetPasswordValidators = [
+  body('resetToken').isString().notEmpty().withMessage('Reset session is missing. Please start again.'),
+  ...firstTimePasswordValidators,
+];
+
 module.exports = {
+  forgotPasswordValidators,
+  verifyResetOtpValidators,
+  resetPasswordValidators,
   registerValidators,
   loginValidators,
   verifyEmailValidators,

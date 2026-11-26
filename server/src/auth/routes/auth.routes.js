@@ -2,6 +2,9 @@ const express = require('express');
 const router = express.Router();
 
 const {
+  forgotPassword,
+  verifyForgotPasswordOtp,
+  resetPassword,
   register,
   registerTeacher,
   verifyOtp,
@@ -22,6 +25,9 @@ const {
   registerLimiter,
   otpResendLimiter,
   otpVerifyLimiter,
+  forgotPasswordLimiter,
+  forgotPasswordIpLimiter,
+  resetPasswordLimiter,
 } = require('../../shared/middleware/rateLimiter');
 
 const {
@@ -30,6 +36,9 @@ const {
   verifyEmailValidators,
   resendVerificationValidators,
   firstTimePasswordValidators,
+  forgotPasswordValidators,
+  verifyResetOtpValidators,
+  resetPasswordValidators,
 } = require('../validators/auth.validator');
 
 // POST /api/v1/auth/register
@@ -65,6 +74,11 @@ router.post('/resend-verification', otpResendLimiter, resendVerificationValidato
 // POST /api/v1/auth/first-time-password (and /change-password)
 router.post('/first-time-password', authenticate, firstTimePasswordValidators, validate, setFirstTimePassword);
 router.post('/change-password', authenticate, firstTimePasswordValidators, validate, setFirstTimePassword);
+
+// Forgot password (public): request OTP → verify OTP → reset
+router.post('/forgot-password', forgotPasswordIpLimiter, forgotPasswordLimiter, forgotPasswordValidators, validate, forgotPassword);
+router.post('/forgot-password/verify', otpVerifyLimiter, verifyResetOtpValidators, validate, verifyForgotPasswordOtp);
+router.post('/reset-password', resetPasswordLimiter, resetPasswordValidators, validate, resetPassword);
 
 module.exports = router;
 

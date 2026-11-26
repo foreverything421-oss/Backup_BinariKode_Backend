@@ -813,7 +813,39 @@ const sendNotificationEmail = async ({ toEmail, toName, title, body, link }) => 
   });
 };
 
+/**
+ * Send 6-digit password reset OTP email (always sent, ignores DEV_SKIP_EMAIL_VERIFY).
+ */
+const sendPasswordResetOtpEmail = async ({ email, fullName, otpCode }) => {
+  const subject = `${otpCode} is your BinariKode password reset code`;
+  const htmlContent = `
+    <div style="font-family: Inter, sans-serif; max-width: 560px; margin: auto; background: #141210; color: #fafafa; border-radius: 12px; padding: 40px; border: 1px solid #292524;">
+      ${getEmailHeaderHtml('Security &amp; Password Recovery')}
+      <h3 style="color: #ffffff; margin-bottom: 12px;">Reset your password</h3>
+      <p style="color: #d6d3d1; font-size: 14px; line-height: 1.6;">Hi ${escapeHtml(fullName || 'User')}, use this code to reset your password:</p>
+      <p style="font-family: 'Courier New', monospace; font-size: 32px; font-weight: 700; letter-spacing: 8px; color: #fbbf24; text-align: center; background: #1c1917; border: 1px solid #44403c; border-radius: 12px; padding: 20px; margin: 24px 0;">${escapeHtml(otpCode)}</p>
+      <p style="color: #a8a29e; font-size: 12px;">Valid for 10 minutes and single-use. If you did not request this, ignore this email and your password will stay unchanged.</p>
+    </div>
+  `;
+  if (process.env.BREVO_API_KEY) {
+    try {
+      await sendViaBrevoApi({ toEmail: email, toName: fullName, subject, htmlContent });
+      return;
+    } catch (err) {
+      console.warn('Brevo reset OTP email failed, falling back to SMTP:', err.message);
+    }
+  }
+  await getTransporter().sendMail({
+    from: EMAIL_FROM,
+    to: email,
+    subject,
+    html: htmlContent,
+    attachments: fs.existsSync(LOGO_PATH) ? [{ filename: 'logo.png', path: LOGO_PATH, cid: 'logo.png' }] : [],
+  });
+};
+
 module.exports = {
+  sendPasswordResetOtpEmail,
   sendNotificationEmail,
   sendVerificationEmail,
   sendPasswordResetEmail,

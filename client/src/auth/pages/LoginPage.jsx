@@ -107,7 +107,15 @@ const LoginPage = () => {
 
             {/* Password */}
             <div className="form-group">
-              <label htmlFor="login-password" className="label">Password</label>
+              <div className="flex items-center justify-between mb-1">
+                <label htmlFor="login-password" className="label mb-0">Password</label>
+                <Link
+                  to="/forgot-password"
+                  className="text-xs text-amber-700 dark:text-amber-400 hover:text-amber-800 dark:hover:text-amber-300 font-medium hover:underline transition-colors"
+                >
+                  Forgot password?
+                </Link>
+              </div>
               <div className="relative">
                 <input
                   id="login-password"

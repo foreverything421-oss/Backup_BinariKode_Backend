@@ -13,6 +13,9 @@ export const authService = {
   completeStudentProfile: (data) => api.post('/auth/complete-student-profile', data),
   setFirstTimePassword: (data) => api.post('/auth/first-time-password', data),
   changePassword: (data) => api.post('/auth/change-password', data),
+  forgotPassword: (email) => api.post('/auth/forgot-password', { email }),
+  verifyForgotPasswordOtp: (data) => api.post('/auth/forgot-password/verify', data),
+  resetPassword: (data) => api.post('/auth/reset-password', data),
 };
 
 export default authService;
