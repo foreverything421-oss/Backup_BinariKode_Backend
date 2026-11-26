@@ -60,7 +60,7 @@ export default function Footer() {
             Privacy
           </a>
           <a
-            href="mailto:contact@binarikode.com"
+            href="mailto:binarikode@gmail.com"
             className="font-ibm-sans text-[0.85rem] text-[#8c857b] hover:text-[#5f5b55] no-underline transition-colors"
           >
             Contact

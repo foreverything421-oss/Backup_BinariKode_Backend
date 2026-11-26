@@ -150,8 +150,7 @@ export default function PrivacyPolicyPage() {
               If you have any questions regarding this Privacy Policy or institutional data handling, please contact:
             </p>
             <div className="p-4 rounded-lg bg-stone-100 dark:bg-[#141210] border border-stone-200 dark:border-stone-800 font-ibm-mono text-xs">
-              <p>Email: <a href="mailto:privacy@binarikode.com" className="text-amber-700 dark:text-amber-400 underline">privacy@binarikode.com</a></p>
-              <p className="mt-1">Security: <a href="mailto:security@binarikode.com" className="text-amber-700 dark:text-amber-400 underline">security@binarikode.com</a></p>
+              <p>Official Contact: <a href="mailto:binarikode@gmail.com" className="text-amber-700 dark:text-amber-400 underline">binarikode@gmail.com</a></p>
             </div>
           </section>
         </article>

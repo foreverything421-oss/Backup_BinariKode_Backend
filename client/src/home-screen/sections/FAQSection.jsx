@@ -48,8 +48,8 @@ export default function FAQSection() {
               <p className="font-ibm-sans text-[0.88rem] text-[#5f5b55] m-0 mb-4 leading-normal max-w-[65ch]">
                 Reach out directly to the platform administrator or your department coordinator.
               </p>
-              <a href="mailto:contact@binarikode.com" className="font-ibm-mono text-[0.85rem] text-[#b45309] font-medium hover:underline">
-                contact@binarikode.com &rarr;
+              <a href="mailto:binarikode@gmail.com" className="font-ibm-mono text-[0.85rem] text-[#b45309] font-medium hover:underline">
+                binarikode@gmail.com &rarr;
               </a>
             </div>
           </ScrollReveal>

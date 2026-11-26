@@ -151,8 +151,7 @@ export default function TermsOfServicePage() {
               For inquiries regarding these Terms or academic dispute resolution, contact:
             </p>
             <div className="p-4 rounded-lg bg-stone-100 dark:bg-[#141210] border border-stone-200 dark:border-stone-800 font-ibm-mono text-xs">
-              <p>Legal: <a href="mailto:legal@binarikode.com" className="text-amber-700 dark:text-amber-400 underline">legal@binarikode.com</a></p>
-              <p className="mt-1">Support: <a href="mailto:support@binarikode.com" className="text-amber-700 dark:text-amber-400 underline">support@binarikode.com</a></p>
+              <p>Official Contact: <a href="mailto:binarikode@gmail.com" className="text-amber-700 dark:text-amber-400 underline">binarikode@gmail.com</a></p>
             </div>
           </section>
         </article>
