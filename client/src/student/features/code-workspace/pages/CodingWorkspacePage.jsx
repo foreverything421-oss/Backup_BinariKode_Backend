@@ -486,18 +486,77 @@ const CodingWorkspacePage = () => {
                       <div className="space-y-3">
                         <div className="flex items-center justify-between text-stone-500 dark:text-stone-400 border-b border-[#e0dbce] dark:border-[#292524] pb-2">
                           <span className="font-semibold text-stone-800 dark:text-stone-200">
-                            Status: <strong className="uppercase text-emerald-700 dark:text-emerald-400">{runResult.status}</strong>
+                            Status: <strong className={`uppercase ${runResult.status === 'accepted' ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>{runResult.status?.replace(/_/g, ' ')}</strong>
                           </span>
+                          {runResult.totalTests !== undefined && (
+                            <span className="text-stone-700 dark:text-stone-300 font-semibold font-ibm-mono">
+                              Passed: {runResult.passedTests} / {runResult.totalTests} Tests
+                            </span>
+                          )}
                           {runResult.executionTimeMs && (
                             <span className="font-ibm-mono text-stone-500 dark:text-stone-400">Time: {runResult.executionTimeMs}ms</span>
                           )}
                         </div>
 
-                        {runResult.stdout && (
+                        {runResult.firstFailedTest && (
+                          <div className="bg-rose-50 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900/40 rounded-lg p-3 space-y-2">
+                            <div className="flex items-center justify-between font-semibold text-rose-800 dark:text-rose-300">
+                              <span>Failed on Test Case #{runResult.firstFailedTest.testCaseIndex} {runResult.firstFailedTest.isHidden ? '(Hidden Test)' : '(Visible Test)'}</span>
+                              <span className="text-[11px] uppercase font-mono">{runResult.firstFailedTest.error || 'Wrong Answer'}</span>
+                            </div>
+                            {runResult.firstFailedTest.input !== undefined && (
+                              <div>
+                                <span className="text-stone-500 dark:text-stone-400 font-medium block mb-1">Input:</span>
+                                <pre className="bg-white dark:bg-[#141210] p-2 rounded border border-rose-200 dark:border-rose-900/40 text-stone-800 dark:text-stone-200 whitespace-pre-wrap font-mono">
+                                  {runResult.firstFailedTest.input || '(empty)'}
+                                </pre>
+                              </div>
+                            )}
+                            {runResult.firstFailedTest.expectedOutput !== undefined && (
+                              <div>
+                                <span className="text-stone-500 dark:text-stone-400 font-medium block mb-1">Expected Output:</span>
+                                <pre className="bg-white dark:bg-[#141210] p-2 rounded border border-emerald-200 dark:border-emerald-900/40 text-emerald-800 dark:text-emerald-300 whitespace-pre-wrap font-mono">
+                                  {runResult.firstFailedTest.expectedOutput}
+                                </pre>
+                              </div>
+                            )}
+                            {runResult.firstFailedTest.actualOutput !== undefined && (
+                              <div>
+                                <span className="text-stone-500 dark:text-stone-400 font-medium block mb-1">Your Output:</span>
+                                <pre className="bg-white dark:bg-[#141210] p-2 rounded border border-rose-200 dark:border-rose-900/40 text-rose-800 dark:text-rose-300 whitespace-pre-wrap font-mono">
+                                  {runResult.firstFailedTest.actualOutput || '(no output)'}
+                                </pre>
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        {runResult.testResults && runResult.testResults.length > 0 && (
+                          <div className="space-y-1.5 mt-2">
+                            {runResult.testResults.map((t) => (
+                              <div
+                                key={t.testCaseIndex}
+                                className={`p-2 rounded border flex items-center justify-between text-xs ${
+                                  t.passed
+                                    ? 'bg-emerald-50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-900/30 text-emerald-800 dark:text-emerald-400'
+                                    : 'bg-rose-50 dark:bg-rose-950/20 border-rose-200 dark:border-rose-900/30 text-rose-800 dark:text-rose-400'
+                                }`}
+                              >
+                                <div className="flex items-center gap-1.5">
+                                  {t.passed ? <CheckCircle2 size={13} /> : <XCircle size={13} />}
+                                  <span>Test Case #{t.testCaseIndex} {t.isHidden ? '(Hidden)' : '(Visible)'}</span>
+                                </div>
+                                <span className="font-mono font-bold uppercase">{t.passed ? 'Passed' : t.error || 'Failed'}</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        {runResult.compile_output && (
                           <div>
-                            <span className="text-stone-500 dark:text-stone-400 font-ibm-sans font-medium block mb-1">Standard Output:</span>
-                            <pre className="bg-white dark:bg-[#141210] p-2.5 rounded border border-[#e0dbce] dark:border-[#292524] text-stone-800 dark:text-stone-200 whitespace-pre-wrap font-ibm-mono shadow-sm">
-                              {runResult.stdout}
+                            <span className="text-amber-800 dark:text-amber-400 font-ibm-sans font-medium block mb-1">Compilation Output:</span>
+                            <pre className="bg-amber-50 dark:bg-amber-950/30 p-2.5 rounded border border-amber-200 dark:border-amber-900/40 text-amber-800 dark:text-amber-400 whitespace-pre-wrap font-ibm-mono">
+                              {runResult.compile_output}
                             </pre>
                           </div>
                         )}
@@ -511,17 +570,17 @@ const CodingWorkspacePage = () => {
                           </div>
                         )}
 
-                        {runResult.compile_output && (
+                        {!runResult.firstFailedTest && runResult.stdout && (
                           <div>
-                            <span className="text-amber-800 dark:text-amber-400 font-ibm-sans font-medium block mb-1">Compilation Output:</span>
-                            <pre className="bg-amber-50 dark:bg-amber-950/30 p-2.5 rounded border border-amber-200 dark:border-amber-900/40 text-amber-800 dark:text-amber-400 whitespace-pre-wrap font-ibm-mono">
-                              {runResult.compile_output}
+                            <span className="text-stone-500 dark:text-stone-400 font-ibm-sans font-medium block mb-1">Standard Output:</span>
+                            <pre className="bg-white dark:bg-[#141210] p-2.5 rounded border border-[#e0dbce] dark:border-[#292524] text-stone-800 dark:text-stone-200 whitespace-pre-wrap font-ibm-mono shadow-sm">
+                              {runResult.stdout}
                             </pre>
                           </div>
                         )}
                       </div>
                     ) : (
-                      <p className="text-stone-500 dark:text-stone-400 font-ibm-sans">Click &quot;Run Code&quot; to test execution with your custom input.</p>
+                      <p className="text-stone-500 dark:text-stone-400 font-ibm-sans">Click &quot;Run Code&quot; to test execution against test cases or custom input.</p>
                     )}
                   </div>
                 )}
@@ -556,21 +615,59 @@ const CodingWorkspacePage = () => {
                           {submissionResult.testResults?.map((t) => (
                             <div
                               key={t.testCaseIndex}
-                              className={`p-2.5 rounded-lg border flex items-center justify-between shadow-sm ${
+                              className={`p-2.5 rounded-lg border shadow-sm ${
                                 t.passed
                                   ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/40 text-emerald-800 dark:text-emerald-400'
                                   : 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900/40 text-rose-800 dark:text-rose-400'
                               }`}
                             >
-                              <div className="flex items-center gap-2">
-                                {t.passed ? <CheckCircle2 size={14} /> : <XCircle size={14} />}
-                                <span className="font-ibm-sans">
-                                  Test Case #{t.testCaseIndex} {t.isHidden ? '(Hidden Test)' : '(Visible Test)'}
+                              <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-2">
+                                  {t.passed ? <CheckCircle2 size={14} /> : <XCircle size={14} />}
+                                  <span className="font-ibm-sans">
+                                    Test Case #{t.testCaseIndex} {t.isHidden ? '(Hidden Test)' : '(Visible Test)'}
+                                  </span>
+                                </div>
+                                <span className="font-bold text-[11px] uppercase font-ibm-mono">
+                                  {t.passed ? 'Passed' : t.error || 'Failed'}
                                 </span>
                               </div>
-                              <span className="font-bold text-[11px] uppercase font-ibm-mono">
-                                {t.passed ? 'Passed' : t.error || 'Failed'}
-                              </span>
+                              {!t.passed && (t.input !== undefined || t.expectedOutput !== undefined || t.actualOutput !== undefined || t.error) && (
+                                <div className="mt-2 pt-2 border-t border-rose-200/60 dark:border-rose-900/40 space-y-1.5 text-xs">
+                                  {t.input !== undefined && (
+                                    <div>
+                                      <span className="text-stone-500 dark:text-stone-400 font-medium block">Input:</span>
+                                      <pre className="bg-white dark:bg-[#141210] p-1.5 rounded border border-rose-200 dark:border-rose-900/40 text-stone-800 dark:text-stone-200 whitespace-pre-wrap font-ibm-mono">
+                                        {t.input || '(empty)'}
+                                      </pre>
+                                    </div>
+                                  )}
+                                  {t.expectedOutput !== undefined && (
+                                    <div>
+                                      <span className="text-stone-500 dark:text-stone-400 font-medium block">Expected Output:</span>
+                                      <pre className="bg-white dark:bg-[#141210] p-1.5 rounded border border-emerald-200 dark:border-emerald-900/40 text-emerald-800 dark:text-emerald-300 whitespace-pre-wrap font-ibm-mono">
+                                        {t.expectedOutput}
+                                      </pre>
+                                    </div>
+                                  )}
+                                  {t.actualOutput !== undefined && (
+                                    <div>
+                                      <span className="text-stone-500 dark:text-stone-400 font-medium block">Your Output:</span>
+                                      <pre className="bg-white dark:bg-[#141210] p-1.5 rounded border border-rose-200 dark:border-rose-900/40 text-rose-800 dark:text-rose-300 whitespace-pre-wrap font-ibm-mono">
+                                        {t.actualOutput || '(no output)'}
+                                      </pre>
+                                    </div>
+                                  )}
+                                  {t.error && t.error !== 'Wrong Answer' && (
+                                    <div>
+                                      <span className="text-rose-600 dark:text-rose-400 font-medium block">Error:</span>
+                                      <pre className="bg-rose-100/50 dark:bg-rose-950/50 p-1.5 rounded text-rose-700 dark:text-rose-300 whitespace-pre-wrap font-ibm-mono">
+                                        {t.error}
+                                      </pre>
+                                    </div>
+                                  )}
+                                </div>
+                              )}
                             </div>
                           ))}
                         </div>
