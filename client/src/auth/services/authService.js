@@ -10,6 +10,7 @@ export const authService = {
   verifyEmail: (token) => api.post('/auth/verify-email', { token }),
   resendVerification: (email) => api.post('/auth/resend-verification', { email }),
   me: () => api.get('/auth/me'),
+  updateProfile: (data) => api.patch('/auth/profile', data),
   completeStudentProfile: (data) => api.post('/auth/complete-student-profile', data),
   setFirstTimePassword: (data) => api.post('/auth/first-time-password', data),
   changePassword: (data) => api.post('/auth/change-password', data),

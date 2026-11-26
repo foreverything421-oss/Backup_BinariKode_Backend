@@ -21,9 +21,11 @@ import {
   Cpu,
   User,
   Zap,
+  Edit3,
 } from 'lucide-react';
 import { studentService } from '@/student/services/studentService';
 import { useAuth } from '@/auth/context/AuthContext';
+import EditProfileModal from '@/student/components/EditProfileModal';
 import toast from 'react-hot-toast';
 
 const StudentDashboardPage = () => {
@@ -33,6 +35,7 @@ const StudentDashboardPage = () => {
   const [metrics, setMetrics] = useState(null);
   const [recommendedQuestions, setRecommendedQuestions] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
 
   // Skill expand states
   const [showAllAdvanced, setShowAllAdvanced] = useState(false);
@@ -135,8 +138,18 @@ const StudentDashboardPage = () => {
   const studentRoll = metrics?.student?.rollNumber || user?.rollNumber || '';
   const collegeName = metrics?.student?.collegeName || user?.collegeName || 'Campus Coding Platform';
   const departmentName = metrics?.student?.departmentName || user?.departmentName || 'Computer Science';
+  const studentAvatar = metrics?.student?.avatar || user?.avatar || '';
 
   const initialLetter = studentName.charAt(0).toUpperCase() || 'S';
+
+  const activeLanguages = useMemo(() => {
+    const list = [
+      { key: 'java', label: 'Java', color: 'bg-amber-500', count: languages.java || 0 },
+      { key: 'cpp', label: 'C++', color: 'bg-blue-500', count: languages.cpp || 0 },
+      { key: 'python', label: 'Python', color: 'bg-emerald-500', count: languages.python || 0 },
+    ];
+    return list.filter((item) => item.count > 0);
+  }, [languages]);
 
   return (
     <div className="space-y-6 animate-fade-in font-ibm-sans pb-10">
@@ -155,7 +168,7 @@ const StudentDashboardPage = () => {
           <Link to="/student/questions" className="btn-primary btn-sm inline-flex items-center gap-1.5">
             <Code2 size={14} /> Explore Problems
           </Link>
-          <Link to="/student/assessments" className="btn-secondary btn-sm inline-flex items-center gap-1.5">
+          <Link to="/student/tests" className="btn-secondary btn-sm inline-flex items-center gap-1.5">
             <GraduationCap size={14} /> Assessments
           </Link>
           <button
@@ -179,10 +192,21 @@ const StudentDashboardPage = () => {
           <div className="card p-5 space-y-5 border border-[#e0dbce] dark:border-[#292524]">
             <div className="flex items-start gap-4">
               {/* LeetCode styled Avatar */}
-              <div className="relative">
-                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-600 to-amber-800 text-white font-extrabold text-2xl flex items-center justify-center shadow-md border-2 border-amber-500/40 font-ibm-mono">
-                  {initialLetter}
-                </div>
+              <div className="relative shrink-0">
+                {studentAvatar ? (
+                  <img
+                    src={studentAvatar}
+                    alt={studentName}
+                    className="w-16 h-16 rounded-2xl object-cover shadow-md border-2 border-amber-500/40 bg-stone-900"
+                    onError={(e) => {
+                      e.target.style.display = 'none';
+                    }}
+                  />
+                ) : (
+                  <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-600 to-amber-800 text-white font-extrabold text-2xl flex items-center justify-center shadow-md border-2 border-amber-500/40 font-ibm-mono">
+                    {initialLetter}
+                  </div>
+                )}
                 <div
                   className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-emerald-500 border-2 border-white dark:border-[#1c1917] flex items-center justify-center"
                   title="Active Coder"
@@ -206,6 +230,16 @@ const StudentDashboardPage = () => {
                 </div>
               </div>
             </div>
+
+            {/* Edit Profile Action Button */}
+            <button
+              type="button"
+              onClick={() => setIsEditProfileOpen(true)}
+              className="w-full py-1.5 px-3 rounded-lg bg-stone-100 dark:bg-stone-800/80 hover:bg-amber-100 dark:hover:bg-amber-950/40 text-stone-700 dark:text-stone-300 hover:text-amber-800 dark:hover:text-amber-300 border border-stone-200 dark:border-stone-700/80 hover:border-amber-300 dark:hover:border-amber-700 text-xs font-semibold font-ibm-mono transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Edit3 size={13} />
+              <span>Edit Profile</span>
+            </button>
 
             {/* Department Badge */}
             {departmentName && (
@@ -259,39 +293,34 @@ const StudentDashboardPage = () => {
               <h4 className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 font-ibm-mono flex items-center gap-1.5">
                 <Cpu size={14} className="text-amber-700 dark:text-amber-400" /> Languages Used
               </h4>
-              <span className="text-[11px] text-stone-400 font-ibm-mono">Solved count</span>
+              {activeLanguages.length > 0 && (
+                <span className="text-[11px] text-stone-400 font-ibm-mono">
+                  {activeLanguages.length} active
+                </span>
+              )}
             </div>
 
             <div className="space-y-2 font-ibm-sans">
-              <div className="flex items-center justify-between p-2 rounded-lg bg-stone-50 dark:bg-[#141210] border border-stone-200/80 dark:border-stone-800 text-xs">
-                <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-amber-500" />
-                  <span className="font-semibold text-stone-800 dark:text-stone-200">Java</span>
+              {activeLanguages.length === 0 ? (
+                <div className="py-3 text-center text-stone-400 text-xs italic font-ibm-sans">
+                  No language activity yet. Solve questions in Java, Python, or C++ to view your breakdown.
                 </div>
-                <span className="font-ibm-mono text-stone-600 dark:text-stone-400">
-                  <strong className="text-stone-900 dark:text-stone-100 font-bold">{languages.java || 0}</strong> solved
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between p-2 rounded-lg bg-stone-50 dark:bg-[#141210] border border-stone-200/80 dark:border-stone-800 text-xs">
-                <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-blue-500" />
-                  <span className="font-semibold text-stone-800 dark:text-stone-200">C++</span>
-                </div>
-                <span className="font-ibm-mono text-stone-600 dark:text-stone-400">
-                  <strong className="text-stone-900 dark:text-stone-100 font-bold">{languages.cpp || 0}</strong> solved
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between p-2 rounded-lg bg-stone-50 dark:bg-[#141210] border border-stone-200/80 dark:border-stone-800 text-xs">
-                <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                  <span className="font-semibold text-stone-800 dark:text-stone-200">Python</span>
-                </div>
-                <span className="font-ibm-mono text-stone-600 dark:text-stone-400">
-                  <strong className="text-stone-900 dark:text-stone-100 font-bold">{languages.python || 0}</strong> solved
-                </span>
-              </div>
+              ) : (
+                activeLanguages.map((lang) => (
+                  <div
+                    key={lang.key}
+                    className="flex items-center justify-between p-2 rounded-lg bg-stone-50 dark:bg-[#141210] border border-stone-200/80 dark:border-stone-800 text-xs"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className={`w-2 h-2 rounded-full ${lang.color}`} />
+                      <span className="font-semibold text-stone-800 dark:text-stone-200">{lang.label}</span>
+                    </div>
+                    <span className="font-ibm-mono text-stone-600 dark:text-stone-400">
+                      <strong className="text-stone-900 dark:text-stone-100 font-bold">{lang.count}</strong> solved
+                    </span>
+                  </div>
+                ))
+              )}
             </div>
           </div>
 
@@ -742,6 +771,26 @@ const StudentDashboardPage = () => {
           </div>
         </div>
       </div>
+
+      {/* Edit Profile Modal */}
+      <EditProfileModal
+        isOpen={isEditProfileOpen}
+        onClose={() => setIsEditProfileOpen(false)}
+        currentData={{
+          ...metrics?.student,
+          avatar: studentAvatar,
+        }}
+        onProfileUpdated={(updated) => {
+          setMetrics((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  student: { ...prev.student, ...updated },
+                }
+              : prev
+          );
+        }}
+      />
     </div>
   );
 };

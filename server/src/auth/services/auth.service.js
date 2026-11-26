@@ -885,7 +885,49 @@ const resetPassword = async ({ resetToken, newPassword }) => {
   });
 };
 
+const updateUserProfile = async ({ userId, fullName, avatar }) => {
+  return runAsPlatform(async () => {
+    const user = await User.findById(userId);
+    if (!user) {
+      throw new ApiError(404, 'User account not found.');
+    }
+
+    if (fullName !== undefined) {
+      const trimmedName = String(fullName || '').trim();
+      if (!trimmedName || trimmedName.length < 2) {
+        throw new ApiError(400, 'Full name must be at least 2 characters.');
+      }
+      if (trimmedName.length > 100) {
+        throw new ApiError(400, 'Full name cannot exceed 100 characters.');
+      }
+      user.fullName = trimmedName;
+    }
+
+    if (avatar !== undefined) {
+      if (avatar === null || avatar === '') {
+        user.avatar = null;
+      } else {
+        const strAvatar = String(avatar).trim();
+        if (strAvatar.length > 2.5 * 1024 * 1024) {
+          throw new ApiError(400, 'Avatar image is too large. Maximum size is 2MB.');
+        }
+        user.avatar = strAvatar;
+      }
+    }
+
+    await user.save();
+
+    await cacheService.del(`cache:user:${userId}`);
+    await cacheService.delPattern(`cache:student:dash:*:${userId}*`);
+
+    const userObj = user.toJSON();
+    delete userObj.passwordHash;
+    return userObj;
+  });
+};
+
 module.exports = {
+  updateUserProfile,
   requestPasswordReset,
   verifyPasswordResetOtp,
   resetPassword,

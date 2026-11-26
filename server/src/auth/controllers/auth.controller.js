@@ -181,7 +181,21 @@ const resetPassword = asyncHandler(async (req, res) => {
   return res.status(200).json(new ApiResponse(200, null, 'Password reset successfully. Please sign in with your new password.'));
 });
 
+/**
+ * PATCH /auth/profile
+ */
+const updateProfile = asyncHandler(async (req, res) => {
+  const { fullName, avatar } = req.body;
+  const user = await authService.updateUserProfile({
+    userId: req.user._id,
+    fullName,
+    avatar,
+  });
+  return res.status(200).json(new ApiResponse(200, user, 'Profile updated successfully.'));
+});
+
 module.exports = {
+  updateProfile,
   forgotPassword,
   verifyForgotPasswordOtp,
   resetPassword,

@@ -49,6 +49,11 @@ const userSchema = new mongoose.Schema(
       required: [true, 'Full name is required'],
       trim: true,
     },
+    avatar: {
+      type: String,
+      default: null,
+      trim: true,
+    },
     rollNumber: {
       type: String,
       trim: true,
