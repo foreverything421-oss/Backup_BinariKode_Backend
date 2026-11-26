@@ -78,7 +78,10 @@ const createAssessment = async (userOrId, data) => {
       if (userOrId.collegeId && exists.collegeId && exists.collegeId.toString() !== userOrId.collegeId.toString()) {
         throw new ApiError(403, 'Unauthorized question selection: Question belongs to another college.');
       }
-      const points = DIFFICULTY_POINTS[exists.difficulty] || parseInt(q.points, 10) || 50;
+      const points =
+        q.points !== undefined && !isNaN(parseInt(q.points, 10))
+          ? parseInt(q.points, 10)
+          : DIFFICULTY_POINTS[exists.difficulty] || 50;
       formattedQuestions.push({
         questionId: qId,
         points,
@@ -378,9 +381,10 @@ const updateTeacherAssessment = async (userOrId, assessmentId, updateData) => {
           if (user.collegeId && exists.collegeId && exists.collegeId.toString() !== user.collegeId.toString()) {
             throw new ApiError(403, 'Unauthorized question selection: Question belongs to another college.');
           }
-          const points = exists
-            ? DIFFICULTY_POINTS[exists.difficulty] || 50
-            : parseInt(q.points, 10) || 50;
+          const points =
+            q.points !== undefined && !isNaN(parseInt(q.points, 10))
+              ? parseInt(q.points, 10)
+              : DIFFICULTY_POINTS[exists.difficulty] || 50;
           qList.push({
             questionId: qId,
             points,

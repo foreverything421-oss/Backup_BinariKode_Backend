@@ -12,7 +12,9 @@ const submitAndEvaluateCode = async (questionId, user, { sourceCode, language = 
     throw new ApiError(400, 'Source code is required.');
   }
 
-  const question = questionOverride || (await Question.findById(questionId));
+  const question = questionOverride
+    ? (questionOverride.frozenContent ? { ...questionOverride.frozenContent, ...questionOverride } : questionOverride)
+    : (await Question.findById(questionId));
   if (!question) {
     throw new ApiError(404, 'Question not found.');
   }
@@ -149,11 +151,13 @@ const submitAndEvaluateCode = async (questionId, user, { sourceCode, language = 
 
   return {
     submissionId: submission._id,
+    _id: submission._id,
     status: submission.status,
     passedTests,
     totalTests: testCases.length,
     executionTimeMs: maxTimeMs,
     testResults,
+    evaluation: submission.evaluation,
     errorMessage: compileErrorOutput || runtimeErrorOutput || null,
     createdAt: submission.createdAt,
   };

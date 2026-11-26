@@ -287,7 +287,7 @@ const startAssessment = async (studentId, assessmentId, user) => {
           constraints: q.constraints,
           examples: q.examples,
           starterCode: q.starterCode,
-          points: DIFFICULTY_POINTS[q?.difficulty] || item.points || 50,
+          points: item.points || DIFFICULTY_POINTS[q?.difficulty] || 50,
         };
       });
 
@@ -560,16 +560,29 @@ const submitAssessment = async (studentId, assessmentId, user, { finalCodes, rea
 
   const hasSnapshots = assessment.questionSnapshots && assessment.questionSnapshots.length > 0;
   const questionsToEvaluate = hasSnapshots
-    ? assessment.questionSnapshots
+    ? assessment.questionSnapshots.map((s) => ({
+        ...(s.frozenContent || {}),
+        questionId: s.questionId,
+        points: s.points,
+        difficulty: s.frozenContent?.difficulty || s.difficulty,
+        testCases: s.frozenContent?.testCases || s.testCases,
+      }))
     : (assessment.questions || []).map((item) => ({
         ...(item.questionId?.toObject ? item.questionId.toObject() : item.questionId),
-        questionId: item.questionId?._id,
+        questionId: item.questionId?._id || item.questionId,
         points: item.points,
       }));
 
   for (const q of questionsToEvaluate) {
     const qId = q.questionId || q._id;
-    const maxQuestionPoints = q.points || DIFFICULTY_POINTS[q.difficulty] || 50;
+    let targetQuestion = q;
+    if (!targetQuestion.testCases || targetQuestion.testCases.length === 0) {
+      const dbQ = await Question.findById(qId).lean();
+      if (dbQ) {
+        targetQuestion = { ...dbQ, ...q, testCases: dbQ.testCases };
+      }
+    }
+    const maxQuestionPoints = targetQuestion.points || DIFFICULTY_POINTS[targetQuestion.difficulty] || 50;
     const draft = session.drafts.find((d) => d.questionId.toString() === qId.toString());
     const sourceCode = draft?.code || '';
     const language = draft?.language || 'java';
@@ -579,17 +592,17 @@ const submitAssessment = async (studentId, assessmentId, user, { finalCodes, rea
         const evalRes = await submitAndEvaluateCode(qId, user, {
           sourceCode,
           language,
-          questionOverride: hasSnapshots ? q : null,
+          questionOverride: targetQuestion,
         });
 
-        const passed = evalRes.evaluation?.passedTests || 0;
-        const total = evalRes.evaluation?.totalTests || (q.testCases ? q.testCases.length : 1);
-        const questionScore = Math.round((passed / total) * maxQuestionPoints);
+        const passed = evalRes.passedTests ?? evalRes.evaluation?.passedTests ?? 0;
+        const total = evalRes.totalTests ?? evalRes.evaluation?.totalTests ?? (targetQuestion.testCases ? targetQuestion.testCases.length : 0);
+        const questionScore = total > 0 ? Math.round((passed / total) * maxQuestionPoints) : 0;
         totalScore += questionScore;
 
         submissionsList.push({
           questionId: qId,
-          submissionId: evalRes._id,
+          submissionId: evalRes.submissionId || evalRes._id || null,
           sourceCode,
           language,
           passedTests: passed,
@@ -602,7 +615,7 @@ const submitAssessment = async (studentId, assessmentId, user, { finalCodes, rea
           sourceCode,
           language,
           passedTests: 0,
-          totalTests: q.testCases?.length || 0,
+          totalTests: targetQuestion.testCases?.length || 0,
           score: 0,
         });
       }
@@ -612,7 +625,7 @@ const submitAssessment = async (studentId, assessmentId, user, { finalCodes, rea
         sourceCode: '',
         language: 'java',
         passedTests: 0,
-        totalTests: q.testCases?.length || 0,
+        totalTests: targetQuestion.testCases?.length || 0,
         score: 0,
       });
     }
