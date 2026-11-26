@@ -1,20 +1,65 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   BookOpen, Search, CheckCircle2, AlertCircle,
   Terminal, ArrowRight, RefreshCw, ChevronLeft, ChevronRight,
-  GraduationCap, Code2
+  GraduationCap, Code2, Tag, X
 } from 'lucide-react';
 import { studentService } from '@/student/services/studentService';
 import toast from 'react-hot-toast';
 
+const POPULAR_TOPICS = [
+  { value: 'array', label: 'Array' },
+  { value: 'string', label: 'String' },
+  { value: 'hash table', label: 'Hash Table' },
+  { value: 'dynamic programming', label: 'Dynamic Programming' },
+  { value: 'math', label: 'Math' },
+  { value: 'two pointers', label: 'Two Pointers' },
+  { value: 'sorting', label: 'Sorting' },
+  { value: 'stack', label: 'Stack' },
+  { value: 'binary search', label: 'Binary Search' },
+  { value: 'greedy', label: 'Greedy' },
+  { value: 'recursion', label: 'Recursion' },
+  { value: 'bit manipulation', label: 'Bit Manipulation' },
+  { value: 'prefix sum', label: 'Prefix Sum' },
+  { value: 'searching', label: 'Searching' },
+  { value: 'matrix', label: 'Matrix' },
+  { value: 'counting', label: 'Counting' },
+  { value: 'fundamentals', label: 'Fundamentals' },
+];
+
 const StudentQuestionListPage = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTag = searchParams.get('tag') || '';
+
   const [questions, setQuestions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [pagination, setPagination] = useState({ page: 1, limit: 100, total: 0, totalPages: 1 });
   const [search, setSearch] = useState('');
   const [difficulty, setDifficulty] = useState('');
+  const [selectedTag, setSelectedTag] = useState(initialTag);
   const [source, setSource] = useState('');
+
+  // Sync state if URL searchParams change externally (e.g. back/forward navigation)
+  useEffect(() => {
+    const urlTag = searchParams.get('tag') || '';
+    if (urlTag !== selectedTag) {
+      setSelectedTag(urlTag);
+    }
+  }, [searchParams]);
+
+  const handleTagChange = (newTag) => {
+    setSelectedTag(newTag);
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (newTag) {
+        next.set('tag', newTag);
+      } else {
+        next.delete('tag');
+      }
+      return next;
+    });
+  };
 
   const fetchQuestions = useCallback(async (page = 1) => {
     setLoading(true);
@@ -24,6 +69,7 @@ const StudentQuestionListPage = () => {
         limit: pagination.limit,
         search: search || undefined,
         difficulty: difficulty || undefined,
+        tag: selectedTag || undefined,
         source: source || undefined,
       };
       const res = await studentService.getQuestions(params);
@@ -34,7 +80,7 @@ const StudentQuestionListPage = () => {
     } finally {
       setLoading(false);
     }
-  }, [difficulty, pagination.limit, search, source]);
+  }, [difficulty, pagination.limit, search, selectedTag, source]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -107,12 +153,22 @@ const StudentQuestionListPage = () => {
                   {q.tags && q.tags.length > 0 && (
                     <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                       {q.tags.slice(0, 3).map((t) => (
-                        <span
+                        <button
                           key={t}
-                          className="text-[10px] font-ibm-mono bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-400 px-1.5 py-0.5 rounded border border-stone-200 dark:border-stone-700/60"
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleTagChange(t.toLowerCase().trim());
+                          }}
+                          className={`text-[10px] font-ibm-mono px-1.5 py-0.5 rounded border transition-colors cursor-pointer ${
+                            selectedTag === t.toLowerCase().trim()
+                              ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700/60 font-semibold'
+                              : 'bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200 border-stone-200 dark:border-stone-700/60'
+                          }`}
+                          title={`Filter by ${t}`}
                         >
                           #{t}
-                        </span>
+                        </button>
                       ))}
                     </div>
                   )}
@@ -208,35 +264,111 @@ const StudentQuestionListPage = () => {
           />
         </div>
 
-        {/* Difficulty Filter Tabs */}
-        <div className="flex items-center gap-1 bg-[#f6f4ee] dark:bg-[#1c1917] p-1 rounded-lg border border-[#e0dbce] dark:border-[#292524]">
-          {[
-            { label: 'All', value: '' },
-            { label: 'Easy', value: 'Easy' },
-            { label: 'Medium', value: 'Medium' },
-            { label: 'Hard', value: 'Hard' },
-          ].map((tab) => (
-            <button
-              key={tab.label}
-              onClick={() => setDifficulty(tab.value)}
-              className={`px-3 py-1.5 rounded-md text-xs font-ibm-mono font-medium transition-colors cursor-pointer ${
-                difficulty === tab.value
-                  ? 'bg-amber-700 dark:bg-amber-600 text-white shadow-2xs font-bold'
-                  : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100'
-              }`}
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Topic Dropdown Filter */}
+          <div className="relative flex items-center">
+            <Tag size={13} className="absolute left-2.5 text-stone-400 dark:text-stone-500 pointer-events-none" />
+            <select
+              value={selectedTag}
+              onChange={(e) => handleTagChange(e.target.value)}
+              className="pl-7 pr-8 py-1.5 rounded-md text-xs font-ibm-mono bg-[#f6f4ee] dark:bg-[#1c1917] border border-[#e0dbce] dark:border-[#292524] text-stone-700 dark:text-stone-200 focus:border-amber-600 focus:outline-none cursor-pointer transition-colors"
             >
-              {tab.label}
+              <option value="">All Topics</option>
+              {POPULAR_TOPICS.map((topic) => (
+                <option key={topic.value} value={topic.value}>
+                  {topic.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Difficulty Filter Tabs */}
+          <div className="flex items-center gap-1 bg-[#f6f4ee] dark:bg-[#1c1917] p-1 rounded-lg border border-[#e0dbce] dark:border-[#292524]">
+            {[
+              { label: 'All', value: '' },
+              { label: 'Easy', value: 'Easy' },
+              { label: 'Medium', value: 'Medium' },
+              { label: 'Hard', value: 'Hard' },
+            ].map((tab) => (
+              <button
+                key={tab.label}
+                onClick={() => setDifficulty(tab.value)}
+                className={`px-3 py-1.5 rounded-md text-xs font-ibm-mono font-medium transition-colors cursor-pointer ${
+                  difficulty === tab.value
+                    ? 'bg-amber-700 dark:bg-amber-600 text-white shadow-2xs font-bold'
+                    : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+            <button
+              onClick={() => fetchQuestions(1)}
+              className="p-1.5 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200 ml-1 cursor-pointer"
+              title="Refresh"
+            >
+              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
             </button>
-          ))}
-          <button
-            onClick={() => fetchQuestions(1)}
-            className="p-1.5 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200 ml-1 cursor-pointer"
-            title="Refresh"
-          >
-            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-          </button>
+          </div>
         </div>
       </div>
+
+      {/* Active Filter Chips (if any filter is selected) */}
+      {(selectedTag || difficulty || search) && (
+        <div className="flex items-center gap-2 flex-wrap text-xs font-ibm-mono">
+          <span className="text-stone-500 dark:text-stone-400 text-[11px]">Active Filters:</span>
+          {selectedTag && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800/60 text-xs">
+              Topic: {POPULAR_TOPICS.find((t) => t.value === selectedTag)?.label || selectedTag}
+              <button
+                type="button"
+                onClick={() => handleTagChange('')}
+                className="hover:text-amber-950 dark:hover:text-white cursor-pointer ml-0.5"
+                title="Clear topic"
+              >
+                <X size={12} />
+              </button>
+            </span>
+          )}
+          {difficulty && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 border border-stone-300 dark:border-stone-700 text-xs">
+              Difficulty: {difficulty}
+              <button
+                type="button"
+                onClick={() => setDifficulty('')}
+                className="hover:text-stone-900 dark:hover:text-white cursor-pointer ml-0.5"
+                title="Clear difficulty"
+              >
+                <X size={12} />
+              </button>
+            </span>
+          )}
+          {search && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 border border-stone-300 dark:border-stone-700 text-xs">
+              Query: &quot;{search}&quot;
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                className="hover:text-stone-900 dark:hover:text-white cursor-pointer ml-0.5"
+                title="Clear search"
+              >
+                <X size={12} />
+              </button>
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              handleTagChange('');
+              setDifficulty('');
+              setSearch('');
+            }}
+            className="text-[11px] text-stone-500 hover:text-stone-800 dark:hover:text-stone-200 underline ml-1 cursor-pointer"
+          >
+            Reset all
+          </button>
+        </div>
+      )}
 
       {/* Main Content Area: Grouped or Filtered Sections */}
       {loading ? (

@@ -6,7 +6,7 @@ const asyncHandler = require('../../../../shared/utils/asyncHandler');
  * GET /api/v1/student/dashboard/metrics
  */
 const getDashboardMetrics = asyncHandler(async (req, res) => {
-  const metrics = await dashboardService.getStudentDashboardMetrics(req.user._id);
+  const metrics = await dashboardService.getStudentDashboardMetrics(req.user);
   return res.status(200).json(
     new ApiResponse(200, metrics, 'Student dashboard metrics retrieved.')
   );

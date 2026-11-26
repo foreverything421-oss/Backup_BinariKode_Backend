@@ -1,6 +1,7 @@
 import api from '@/shared/services/api';
 
 export const studentService = {
+  getDashboardMetrics: () => api.get('/student/dashboard/metrics'),
   getQuestions: (params) => api.get('/questions', { params }),
   getQuestion: (id) => api.get(`/questions/${id}`),
   runCode: (id, data) => api.post(`/questions/${id}/run`, data),

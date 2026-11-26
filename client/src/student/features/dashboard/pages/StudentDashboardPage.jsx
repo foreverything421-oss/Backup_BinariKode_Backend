@@ -1,33 +1,56 @@
-import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { useState, useEffect, useMemo } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import {
-  Code2, CheckCircle2, Clock, Terminal, BookOpen,
-  ArrowRight, RefreshCw, ArrowUpRight
+  Code2,
+  CheckCircle2,
+  Clock,
+  Terminal,
+  BookOpen,
+  ArrowRight,
+  RefreshCw,
+  ArrowUpRight,
+  Flame,
+  Trophy,
+  Award,
+  Layers,
+  GraduationCap,
+  Building2,
+  Tag,
+  ChevronDown,
+  ChevronUp,
+  Cpu,
+  User,
+  Zap,
 } from 'lucide-react';
 import { studentService } from '@/student/services/studentService';
+import { useAuth } from '@/auth/context/AuthContext';
 import toast from 'react-hot-toast';
 
 const StudentDashboardPage = () => {
-  const [questions, setQuestions] = useState([]);
-  const [totalQuestions, setTotalQuestions] = useState(0);
-  const [solvedCount, setSolvedCount] = useState(0);
-  const [attemptedCount, setAttemptedCount] = useState(0);
+  const navigate = useNavigate();
+  const { user } = useAuth();
+
+  const [metrics, setMetrics] = useState(null);
+  const [recommendedQuestions, setRecommendedQuestions] = useState([]);
   const [loading, setLoading] = useState(true);
+
+  // Skill expand states
+  const [showAllAdvanced, setShowAllAdvanced] = useState(false);
+  const [showAllIntermediate, setShowAllIntermediate] = useState(false);
+  const [showAllFundamental, setShowAllFundamental] = useState(false);
 
   const loadData = async () => {
     setLoading(true);
     try {
-      const res = await studentService.getQuestions({ limit: 6 });
-      const qList = res.data.data.questions || [];
-      setQuestions(qList);
-      setTotalQuestions(res.data.data.pagination?.total || 0);
+      const [metricsRes, questionsRes] = await Promise.all([
+        studentService.getDashboardMetrics(),
+        studentService.getQuestions({ limit: 6 }),
+      ]);
 
-      const solved = qList.filter((q) => q.userStatus === 'accepted').length;
-      const attempted = qList.filter((q) => q.userStatus === 'attempted').length;
-      setSolvedCount(solved);
-      setAttemptedCount(attempted);
+      setMetrics(metricsRes.data?.data || null);
+      setRecommendedQuestions(questionsRes.data?.data?.questions || []);
     } catch (err) {
-      toast.error('Failed to load student dashboard.');
+      toast.error('Failed to load profile & dashboard metrics.');
     } finally {
       setLoading(false);
     }
@@ -48,26 +71,96 @@ const StudentDashboardPage = () => {
     }
   };
 
+  const formatRelativeTime = (dateInput) => {
+    if (!dateInput) return 'Recently';
+    const now = new Date();
+    const past = new Date(dateInput);
+    const diffMs = now - past;
+    const diffSec = Math.floor(diffMs / 1000);
+    const diffMin = Math.floor(diffSec / 60);
+    const diffHours = Math.floor(diffMin / 60);
+    const diffDays = Math.floor(diffHours / 24);
+
+    if (diffSec < 60) return 'Just now';
+    if (diffMin < 60) return `${diffMin}m ago`;
+    if (diffHours < 24) return `${diffHours}h ago`;
+    if (diffDays === 1) return 'Yesterday';
+    if (diffDays < 30) return `${diffDays}d ago`;
+    const months = Math.floor(diffDays / 30);
+    return `${months}mo ago`;
+  };
+
+  // Safe metric shortcuts
+  const solved = metrics?.solved || {
+    total: 0,
+    easy: 0,
+    medium: 0,
+    hard: 0,
+    attempted: 0,
+    catalog: { total: 0, easy: 0, medium: 0, hard: 0 },
+  };
+
+  const ranking = metrics?.ranking || {
+    collegeRank: 1,
+    totalCollegeStudents: 1,
+    departmentRank: 1,
+    totalDepartmentStudents: 1,
+    rankPercentile: 'Top 100%',
+  };
+
+  const streak = metrics?.streak || {
+    currentStreak: 0,
+    maxStreak: 0,
+    totalActiveDays: 0,
+  };
+
+  const languages = metrics?.languages || { java: 0, cpp: 0, python: 0 };
+  const skills = metrics?.skills || { advanced: [], intermediate: [], fundamental: [] };
+  const recentAccepted = metrics?.recentAccepted || [];
+
+  // Donut SVG circumference math
+  const radius = 42;
+  const circumference = 2 * Math.PI * radius;
+  const catalogTotal = Math.max(solved.catalog.total, 1);
+  const solvedPercent = Math.min(100, Math.round((solved.total / catalogTotal) * 100));
+  const strokeDashoffset = circumference - (solvedPercent / 100) * circumference;
+
+  // Easy / Medium / Hard progress percentages
+  const easyRatio = solved.catalog.easy > 0 ? Math.min(100, (solved.easy / solved.catalog.easy) * 100) : 0;
+  const mediumRatio = solved.catalog.medium > 0 ? Math.min(100, (solved.medium / solved.catalog.medium) * 100) : 0;
+  const hardRatio = solved.catalog.hard > 0 ? Math.min(100, (solved.hard / solved.catalog.hard) * 100) : 0;
+
+  const studentName = metrics?.student?.fullName || user?.fullName || 'Student';
+  const studentEmail = metrics?.student?.email || user?.email || '';
+  const studentRoll = metrics?.student?.rollNumber || user?.rollNumber || '';
+  const collegeName = metrics?.student?.collegeName || user?.collegeName || 'Campus Coding Platform';
+  const departmentName = metrics?.student?.departmentName || user?.departmentName || 'Computer Science';
+
+  const initialLetter = studentName.charAt(0).toUpperCase() || 'S';
+
   return (
-    <div className="space-y-6 animate-fade-in font-ibm-sans">
+    <div className="space-y-6 animate-fade-in font-ibm-sans pb-10">
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-2xl font-extrabold text-stone-900 dark:text-stone-100 flex items-center gap-2.5 tracking-tight">
             <Terminal className="text-amber-700 dark:text-amber-400" size={24} />
-            Student Overview
+            Student Profile &amp; Dashboard
           </h2>
           <p className="text-stone-600 dark:text-stone-400 text-sm mt-0.5">
-            Track your coding progress, solved challenges, and recent practice problems.
+            Your personal coding progress, campus leaderboard standing, problem-solving analytics, and skills.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
-          <Link to="/student/questions" className="btn-primary btn-sm">
+          <Link to="/student/questions" className="btn-primary btn-sm inline-flex items-center gap-1.5">
             <Code2 size={14} /> Explore Problems
+          </Link>
+          <Link to="/student/assessments" className="btn-secondary btn-sm inline-flex items-center gap-1.5">
+            <GraduationCap size={14} /> Assessments
           </Link>
           <button
             onClick={loadData}
-            className="btn-secondary btn-sm cursor-pointer"
+            className="btn-secondary btn-sm cursor-pointer inline-flex items-center gap-1.5"
             title="Refresh Metrics"
           >
             <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
@@ -76,98 +169,578 @@ const StudentDashboardPage = () => {
         </div>
       </div>
 
-      {/* Metrics */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="stat-card">
-          <div className="flex items-center justify-between">
-            <span className="stat-label">Available Challenges</span>
-            <div className="w-8 h-8 rounded-lg bg-stone-100 dark:bg-stone-800 border border-stone-300 dark:border-stone-700 flex items-center justify-center text-stone-700 dark:text-stone-300">
-              <BookOpen size={16} />
-            </div>
-          </div>
-          <div className="stat-value">{loading ? '...' : totalQuestions}</div>
-          <p className="text-xs text-stone-500 dark:text-stone-400 font-ibm-mono">Published in catalog</p>
-        </div>
-
-        <div className="stat-card">
-          <div className="flex items-center justify-between">
-            <span className="stat-label">Problems Solved</span>
-            <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800/50 flex items-center justify-center text-emerald-700 dark:text-emerald-400">
-              <CheckCircle2 size={16} />
-            </div>
-          </div>
-          <div className="stat-value text-emerald-700 dark:text-emerald-400">{loading ? '...' : solvedCount}</div>
-          <p className="text-xs text-stone-500 dark:text-stone-400 font-ibm-mono">All test cases passed</p>
-        </div>
-
-        <div className="stat-card">
-          <div className="flex items-center justify-between">
-            <span className="stat-label">Attempted</span>
-            <div className="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800/50 flex items-center justify-center text-amber-800 dark:text-amber-400">
-              <Clock size={16} />
-            </div>
-          </div>
-          <div className="stat-value text-amber-800 dark:text-amber-400">{loading ? '...' : attemptedCount}</div>
-          <p className="text-xs text-stone-500 dark:text-stone-400 font-ibm-mono">Evaluations in progress</p>
-        </div>
-      </div>
-
-      {/* Featured Questions Section */}
-      <div className="card p-6 space-y-4">
-        <div className="flex items-center justify-between border-b border-[#e0dbce] dark:border-[#292524] pb-4">
-          <div>
-            <h3 className="text-base font-bold text-stone-900 dark:text-stone-100 tracking-tight">Recommended Challenges</h3>
-            <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">Start practicing with current assignments</p>
-          </div>
-          <Link
-            to="/student/questions"
-            className="text-xs text-amber-700 dark:text-amber-400 hover:text-amber-800 dark:hover:text-amber-300 font-semibold font-ibm-mono inline-flex items-center gap-1 group"
-          >
-            Browse all catalog <ArrowUpRight size={14} className="group-hover:translate-x-0.5 transition-transform" />
-          </Link>
-        </div>
-
-        {loading ? (
-          <div className="py-12 text-center text-stone-500 dark:text-stone-400 text-xs">
-            <div className="spinner w-6 h-6 mx-auto mb-2" />
-            Loading challenges...
-          </div>
-        ) : questions.length === 0 ? (
-          <div className="py-10 text-center text-stone-500 dark:text-stone-400 text-xs font-ibm-mono">
-            No published problems available right now. Check back soon!
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            {questions.map((q) => (
-              <Link
-                key={q._id}
-                to={`/student/questions/${q._id}`}
-                className="p-4 bg-[#f6f4ee]/60 dark:bg-[#1c1917]/50 hover:bg-white dark:hover:bg-[#1c1917] border border-[#e0dbce] dark:border-[#292524] hover:border-[#cac4b5] dark:hover:border-stone-700 hover:shadow-sm rounded-lg transition-all group flex flex-col justify-between"
-              >
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    {getDifficultyBadge(q.difficulty)}
-                    <span className="text-[11px] font-ibm-mono text-stone-500 dark:text-stone-400 uppercase">
-                      {q.tags?.[0] || 'core'}
-                    </span>
-                  </div>
-                  <h4 className="text-sm font-bold text-stone-900 dark:text-stone-100 group-hover:text-amber-700 dark:group-hover:text-amber-400 transition-colors line-clamp-1 font-ibm-sans">
-                    {q.title}
-                  </h4>
-                  <p className="text-xs text-stone-600 dark:text-stone-400 line-clamp-2 mt-1.5 leading-relaxed">
-                    {q.description}
-                  </p>
+      {/* Main 2-Column LeetCode Profile Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* ========================================================================= */}
+        {/* LEFT COLUMN: Identity, Ranks, Languages & Skill Topic Breakdown */}
+        {/* ========================================================================= */}
+        <div className="lg:col-span-4 space-y-6">
+          {/* Profile Identity Card */}
+          <div className="card p-5 space-y-5 border border-[#e0dbce] dark:border-[#292524]">
+            <div className="flex items-start gap-4">
+              {/* LeetCode styled Avatar */}
+              <div className="relative">
+                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-600 to-amber-800 text-white font-extrabold text-2xl flex items-center justify-center shadow-md border-2 border-amber-500/40 font-ibm-mono">
+                  {initialLetter}
                 </div>
-                <div className="pt-3 border-t border-[#e0dbce] dark:border-[#292524] mt-3.5 flex items-center justify-between text-xs font-ibm-mono">
-                  <span className="text-stone-500 dark:text-stone-400">5.0s CPU limit</span>
-                  <span className="text-amber-700 dark:text-amber-400 group-hover:text-amber-800 dark:group-hover:text-amber-300 font-semibold inline-flex items-center gap-1">
-                    Open <ArrowRight size={12} />
+                <div
+                  className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-emerald-500 border-2 border-white dark:border-[#1c1917] flex items-center justify-center"
+                  title="Active Coder"
+                >
+                  <Zap size={10} className="text-white fill-white" />
+                </div>
+              </div>
+
+              <div className="flex-1 min-w-0">
+                <h3 className="text-lg font-bold text-stone-900 dark:text-stone-100 truncate tracking-tight">
+                  {studentName}
+                </h3>
+                <p className="text-xs text-stone-500 dark:text-stone-400 font-ibm-mono truncate mt-0.5">
+                  {studentRoll ? `Roll: ${studentRoll}` : studentEmail}
+                </p>
+                <div className="flex items-center gap-1.5 mt-2 flex-wrap text-[11px] font-ibm-sans">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 border border-stone-200 dark:border-stone-700">
+                    <Building2 size={11} className="text-amber-700 dark:text-amber-400" />
+                    <span className="truncate max-w-[140px]">{collegeName}</span>
                   </span>
                 </div>
-              </Link>
-            ))}
+              </div>
+            </div>
+
+            {/* Department Badge */}
+            {departmentName && (
+              <div className="text-xs font-ibm-mono py-1.5 px-3 rounded-lg bg-stone-50 dark:bg-[#141210] border border-[#e0dbce] dark:border-[#292524] flex items-center justify-between text-stone-600 dark:text-stone-400">
+                <span className="flex items-center gap-1.5">
+                  <GraduationCap size={13} className="text-stone-400" /> Dept:
+                </span>
+                <span className="font-semibold text-stone-800 dark:text-stone-200 truncate max-w-[160px]">
+                  {departmentName}
+                </span>
+              </div>
+            )}
+
+            {/* LeetCode Style Campus Rank Badges */}
+            <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-[#e0dbce] dark:border-[#292524]">
+              <div className="p-3 rounded-xl bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/40 flex flex-col justify-between">
+                <div className="flex items-center justify-between text-amber-800 dark:text-amber-300 text-xs font-medium">
+                  <span>College Rank</span>
+                  <Trophy size={14} className="text-amber-600 dark:text-amber-400" />
+                </div>
+                <div className="mt-2">
+                  <div className="text-xl font-extrabold text-stone-900 dark:text-stone-100 font-ibm-mono">
+                    #{ranking.collegeRank}
+                  </div>
+                  <div className="text-[10px] text-amber-700 dark:text-amber-400 font-ibm-mono mt-0.5">
+                    of {ranking.totalCollegeStudents} students ({ranking.rankPercentile})
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-blue-50/60 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-900/40 flex flex-col justify-between">
+                <div className="flex items-center justify-between text-blue-800 dark:text-blue-300 text-xs font-medium">
+                  <span>Dept Rank</span>
+                  <Award size={14} className="text-blue-600 dark:text-blue-400" />
+                </div>
+                <div className="mt-2">
+                  <div className="text-xl font-extrabold text-stone-900 dark:text-stone-100 font-ibm-mono">
+                    #{ranking.departmentRank}
+                  </div>
+                  <div className="text-[10px] text-blue-700 dark:text-blue-400 font-ibm-mono mt-0.5">
+                    of {ranking.totalDepartmentStudents} in Dept
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
-        )}
+
+          {/* Languages Breakdown Card */}
+          <div className="card p-5 space-y-3.5 border border-[#e0dbce] dark:border-[#292524]">
+            <div className="flex items-center justify-between">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 font-ibm-mono flex items-center gap-1.5">
+                <Cpu size={14} className="text-amber-700 dark:text-amber-400" /> Languages Used
+              </h4>
+              <span className="text-[11px] text-stone-400 font-ibm-mono">Solved count</span>
+            </div>
+
+            <div className="space-y-2 font-ibm-sans">
+              <div className="flex items-center justify-between p-2 rounded-lg bg-stone-50 dark:bg-[#141210] border border-stone-200/80 dark:border-stone-800 text-xs">
+                <div className="flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-amber-500" />
+                  <span className="font-semibold text-stone-800 dark:text-stone-200">Java</span>
+                </div>
+                <span className="font-ibm-mono text-stone-600 dark:text-stone-400">
+                  <strong className="text-stone-900 dark:text-stone-100 font-bold">{languages.java || 0}</strong> solved
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between p-2 rounded-lg bg-stone-50 dark:bg-[#141210] border border-stone-200/80 dark:border-stone-800 text-xs">
+                <div className="flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-blue-500" />
+                  <span className="font-semibold text-stone-800 dark:text-stone-200">C++</span>
+                </div>
+                <span className="font-ibm-mono text-stone-600 dark:text-stone-400">
+                  <strong className="text-stone-900 dark:text-stone-100 font-bold">{languages.cpp || 0}</strong> solved
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between p-2 rounded-lg bg-stone-50 dark:bg-[#141210] border border-stone-200/80 dark:border-stone-800 text-xs">
+                <div className="flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                  <span className="font-semibold text-stone-800 dark:text-stone-200">Python</span>
+                </div>
+                <span className="font-ibm-mono text-stone-600 dark:text-stone-400">
+                  <strong className="text-stone-900 dark:text-stone-100 font-bold">{languages.python || 0}</strong> solved
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Skills / Topics Solved Card (Matching LeetCode in Images 3 & 4) */}
+          <div className="card p-5 space-y-4 border border-[#e0dbce] dark:border-[#292524]">
+            <div className="flex items-center justify-between border-b border-[#e0dbce] dark:border-[#292524] pb-3">
+              <div>
+                <h4 className="text-sm font-bold text-stone-900 dark:text-stone-100 flex items-center gap-1.5 tracking-tight">
+                  <Layers size={15} className="text-amber-700 dark:text-amber-400" /> Solved Skills &amp; Topics
+                </h4>
+                <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
+                  Click any topic to practice challenges
+                </p>
+              </div>
+            </div>
+
+            {/* Advanced Skills */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-xs font-semibold">
+                <span className="flex items-center gap-1.5 text-rose-700 dark:text-rose-400">
+                  <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                  Advanced
+                </span>
+                <span className="text-[11px] text-stone-400 font-ibm-mono">
+                  {skills.advanced.reduce((sum, s) => sum + s.count, 0)} solves
+                </span>
+              </div>
+
+              {skills.advanced.length === 0 ? (
+                <p className="text-[11px] text-stone-400 italic">No advanced problems solved yet.</p>
+              ) : (
+                <div className="flex flex-wrap gap-1.5">
+                  {(showAllAdvanced ? skills.advanced : skills.advanced.slice(0, 4)).map((s) => (
+                    <button
+                      key={s.tag}
+                      type="button"
+                      onClick={() => navigate(`/student/questions?tag=${encodeURIComponent(s.tag)}`)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-ibm-sans bg-stone-100 dark:bg-stone-800/80 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-stone-700 dark:text-stone-300 hover:text-rose-700 dark:hover:text-rose-300 border border-stone-200 dark:border-stone-700/60 hover:border-rose-300 dark:hover:border-rose-800 transition-colors cursor-pointer"
+                    >
+                      <span>{s.title}</span>
+                      <span className="font-ibm-mono text-[10px] text-stone-400 dark:text-stone-500">
+                        ×{s.count}
+                      </span>
+                    </button>
+                  ))}
+                  {skills.advanced.length > 4 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowAllAdvanced((prev) => !prev)}
+                      className="text-[11px] text-amber-700 dark:text-amber-400 hover:underline inline-flex items-center gap-0.5 ml-1 font-ibm-mono cursor-pointer"
+                    >
+                      {showAllAdvanced ? (
+                        <>Show less <ChevronUp size={12} /></>
+                      ) : (
+                        <>+{skills.advanced.length - 4} more <ChevronDown size={12} /></>
+                      )}
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Intermediate Skills */}
+            <div className="space-y-2 pt-2 border-t border-stone-100 dark:border-stone-800/50">
+              <div className="flex items-center justify-between text-xs font-semibold">
+                <span className="flex items-center gap-1.5 text-amber-700 dark:text-amber-400">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                  Intermediate
+                </span>
+                <span className="text-[11px] text-stone-400 font-ibm-mono">
+                  {skills.intermediate.reduce((sum, s) => sum + s.count, 0)} solves
+                </span>
+              </div>
+
+              {skills.intermediate.length === 0 ? (
+                <p className="text-[11px] text-stone-400 italic">No intermediate problems solved yet.</p>
+              ) : (
+                <div className="flex flex-wrap gap-1.5">
+                  {(showAllIntermediate ? skills.intermediate : skills.intermediate.slice(0, 4)).map((s) => (
+                    <button
+                      key={s.tag}
+                      type="button"
+                      onClick={() => navigate(`/student/questions?tag=${encodeURIComponent(s.tag)}`)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-ibm-sans bg-stone-100 dark:bg-stone-800/80 hover:bg-amber-50 dark:hover:bg-amber-950/40 text-stone-700 dark:text-stone-300 hover:text-amber-800 dark:hover:text-amber-300 border border-stone-200 dark:border-stone-700/60 hover:border-amber-300 dark:hover:border-amber-800 transition-colors cursor-pointer"
+                    >
+                      <span>{s.title}</span>
+                      <span className="font-ibm-mono text-[10px] text-stone-400 dark:text-stone-500">
+                        ×{s.count}
+                      </span>
+                    </button>
+                  ))}
+                  {skills.intermediate.length > 4 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowAllIntermediate((prev) => !prev)}
+                      className="text-[11px] text-amber-700 dark:text-amber-400 hover:underline inline-flex items-center gap-0.5 ml-1 font-ibm-mono cursor-pointer"
+                    >
+                      {showAllIntermediate ? (
+                        <>Show less <ChevronUp size={12} /></>
+                      ) : (
+                        <>+{skills.intermediate.length - 4} more <ChevronDown size={12} /></>
+                      )}
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Fundamental Skills */}
+            <div className="space-y-2 pt-2 border-t border-stone-100 dark:border-stone-800/50">
+              <div className="flex items-center justify-between text-xs font-semibold">
+                <span className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                  Fundamental
+                </span>
+                <span className="text-[11px] text-stone-400 font-ibm-mono">
+                  {skills.fundamental.reduce((sum, s) => sum + s.count, 0)} solves
+                </span>
+              </div>
+
+              {skills.fundamental.length === 0 ? (
+                <p className="text-[11px] text-stone-400 italic">No fundamental problems solved yet.</p>
+              ) : (
+                <div className="flex flex-wrap gap-1.5">
+                  {(showAllFundamental ? skills.fundamental : skills.fundamental.slice(0, 5)).map((s) => (
+                    <button
+                      key={s.tag}
+                      type="button"
+                      onClick={() => navigate(`/student/questions?tag=${encodeURIComponent(s.tag)}`)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-ibm-sans bg-stone-100 dark:bg-stone-800/80 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-stone-700 dark:text-stone-300 hover:text-emerald-800 dark:hover:text-emerald-300 border border-stone-200 dark:border-stone-700/60 hover:border-emerald-300 dark:hover:border-emerald-800 transition-colors cursor-pointer"
+                    >
+                      <span>{s.title}</span>
+                      <span className="font-ibm-mono text-[10px] text-stone-400 dark:text-stone-500">
+                        ×{s.count}
+                      </span>
+                    </button>
+                  ))}
+                  {skills.fundamental.length > 5 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowAllFundamental((prev) => !prev)}
+                      className="text-[11px] text-amber-700 dark:text-amber-400 hover:underline inline-flex items-center gap-0.5 ml-1 font-ibm-mono cursor-pointer"
+                    >
+                      {showAllFundamental ? (
+                        <>Show less <ChevronUp size={12} /></>
+                      ) : (
+                        <>+{skills.fundamental.length - 5} more <ChevronDown size={12} /></>
+                      )}
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* ========================================================================= */}
+        {/* RIGHT COLUMN: LeetCode Donut Progress, Streak & Recent AC List */}
+        {/* ========================================================================= */}
+        <div className="lg:col-span-8 space-y-6">
+          {/* Top Row: Problems Solved Donut & Coding Streak */}
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
+            {/* LeetCode Donut Breakdown Card (Span 7) */}
+            <div className="md:col-span-7 card p-5 border border-[#e0dbce] dark:border-[#292524] flex flex-col justify-between">
+              <div className="flex items-center justify-between pb-3 border-b border-[#e0dbce] dark:border-[#292524]">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 font-ibm-mono flex items-center gap-1.5">
+                  <CheckCircle2 size={14} className="text-emerald-600 dark:text-emerald-400" /> Solved Problems
+                </h4>
+                <span className="text-xs font-ibm-mono text-stone-500 dark:text-stone-400">
+                  {solved.attempted} Attempting
+                </span>
+              </div>
+
+              <div className="flex flex-col sm:flex-row items-center gap-6 py-4">
+                {/* SVG Donut Ring */}
+                <div className="relative flex items-center justify-center shrink-0">
+                  <svg className="w-32 h-32 -rotate-90 transform" viewBox="0 0 100 100">
+                    {/* Background Ring */}
+                    <circle
+                      cx="50"
+                      cy="50"
+                      r={radius}
+                      className="stroke-stone-200 dark:stroke-stone-800"
+                      strokeWidth="8"
+                      fill="transparent"
+                    />
+                    {/* Progress Ring */}
+                    <circle
+                      cx="50"
+                      cy="50"
+                      r={radius}
+                      className="stroke-amber-600 dark:stroke-amber-500 transition-all duration-1000 ease-out"
+                      strokeWidth="8"
+                      strokeDasharray={circumference}
+                      strokeDashoffset={strokeDashoffset}
+                      strokeLinecap="round"
+                      fill="transparent"
+                    />
+                  </svg>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                    <span className="text-2xl font-black text-stone-900 dark:text-stone-100 font-ibm-mono tracking-tight leading-none">
+                      {solved.total}
+                    </span>
+                    <span className="text-[10px] text-stone-500 dark:text-stone-400 font-ibm-mono mt-1">
+                      /{solved.catalog.total} Solved
+                    </span>
+                  </div>
+                </div>
+
+                {/* Difficulty Bars */}
+                <div className="flex-1 w-full space-y-3 font-ibm-sans">
+                  {/* Easy */}
+                  <div>
+                    <div className="flex justify-between items-center text-xs mb-1">
+                      <span className="font-semibold text-emerald-700 dark:text-emerald-400">Easy</span>
+                      <span className="font-ibm-mono text-stone-600 dark:text-stone-400 text-xs">
+                        <strong className="text-stone-900 dark:text-stone-100">{solved.easy}</strong>/{solved.catalog.easy}
+                      </span>
+                    </div>
+                    <div className="w-full bg-stone-200 dark:bg-stone-800 h-2 rounded-full overflow-hidden">
+                      <div
+                        className="bg-emerald-500 h-full rounded-full transition-all duration-700"
+                        style={{ width: `${easyRatio}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Medium */}
+                  <div>
+                    <div className="flex justify-between items-center text-xs mb-1">
+                      <span className="font-semibold text-amber-700 dark:text-amber-400">Medium</span>
+                      <span className="font-ibm-mono text-stone-600 dark:text-stone-400 text-xs">
+                        <strong className="text-stone-900 dark:text-stone-100">{solved.medium}</strong>/{solved.catalog.medium}
+                      </span>
+                    </div>
+                    <div className="w-full bg-stone-200 dark:bg-stone-800 h-2 rounded-full overflow-hidden">
+                      <div
+                        className="bg-amber-500 h-full rounded-full transition-all duration-700"
+                        style={{ width: `${mediumRatio}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Hard */}
+                  <div>
+                    <div className="flex justify-between items-center text-xs mb-1">
+                      <span className="font-semibold text-rose-700 dark:text-rose-400">Hard</span>
+                      <span className="font-ibm-mono text-stone-600 dark:text-stone-400 text-xs">
+                        <strong className="text-stone-900 dark:text-stone-100">{solved.hard}</strong>/{solved.catalog.hard}
+                      </span>
+                    </div>
+                    <div className="w-full bg-stone-200 dark:bg-stone-800 h-2 rounded-full overflow-hidden">
+                      <div
+                        className="bg-rose-500 h-full rounded-full transition-all duration-700"
+                        style={{ width: `${hardRatio}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Streak & Active Days Card (Span 5) */}
+            <div className="md:col-span-5 card p-5 border border-[#e0dbce] dark:border-[#292524] flex flex-col justify-between">
+              <div className="flex items-center justify-between pb-3 border-b border-[#e0dbce] dark:border-[#292524]">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 font-ibm-mono flex items-center gap-1.5">
+                  <Flame size={15} className="text-amber-600 fill-amber-500/30" /> Daily Streak
+                </h4>
+                <span className="text-[10px] text-stone-400 font-ibm-mono">Consistency</span>
+              </div>
+
+              <div className="py-4 space-y-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-12 h-12 rounded-2xl bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
+                    <Flame size={26} className="fill-amber-500/20 animate-pulse" />
+                  </div>
+                  <div>
+                    <div className="text-2xl font-black text-stone-900 dark:text-stone-100 font-ibm-mono leading-tight flex items-center gap-2">
+                      {streak.currentStreak} <span className="text-sm font-semibold text-stone-500">Days</span>
+                    </div>
+                    <p className="text-xs text-amber-700 dark:text-amber-400 font-medium">
+                      {streak.currentStreak > 0 ? 'Coding streak active! Keep going.' : 'Solve a problem today to ignite streak!'}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 pt-3 border-t border-[#e0dbce]/80 dark:border-[#292524]/80 text-xs font-ibm-mono">
+                  <div className="p-2.5 rounded-lg bg-stone-50 dark:bg-[#141210] border border-stone-200/80 dark:border-stone-800">
+                    <span className="text-stone-500 text-[10px] block">Max Streak</span>
+                    <span className="font-bold text-stone-800 dark:text-stone-200 text-sm">
+                      {streak.maxStreak} Days
+                    </span>
+                  </div>
+                  <div className="p-2.5 rounded-lg bg-stone-50 dark:bg-[#141210] border border-stone-200/80 dark:border-stone-800">
+                    <span className="text-stone-500 text-[10px] block">Total Active</span>
+                    <span className="font-bold text-stone-800 dark:text-stone-200 text-sm">
+                      {streak.totalActiveDays} Days
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Recent Accepted Submissions ("Recent AC" Table / List) */}
+          <div className="card p-5 space-y-4 border border-[#e0dbce] dark:border-[#292524]">
+            <div className="flex items-center justify-between border-b border-[#e0dbce] dark:border-[#292524] pb-3.5">
+              <div>
+                <h3 className="text-base font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2 tracking-tight">
+                  <CheckCircle2 size={18} className="text-emerald-600 dark:text-emerald-400" /> Recent Accepted Solves
+                </h3>
+                <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
+                  Latest problems successfully verified across Practice and Exam Assessments
+                </p>
+              </div>
+              <Link
+                to="/student/my-submissions"
+                className="text-xs text-amber-700 dark:text-amber-400 hover:text-amber-800 dark:hover:text-amber-300 font-semibold font-ibm-mono inline-flex items-center gap-1 group"
+              >
+                All submissions <ArrowUpRight size={13} className="group-hover:translate-x-0.5 transition-transform" />
+              </Link>
+            </div>
+
+            {loading ? (
+              <div className="py-12 text-center text-stone-500 dark:text-stone-400 text-xs">
+                <div className="spinner w-6 h-6 mx-auto mb-2" />
+                Loading recent accepted submissions...
+              </div>
+            ) : recentAccepted.length === 0 ? (
+              <div className="py-10 text-center text-stone-500 dark:text-stone-400 text-xs font-ibm-mono">
+                No accepted solutions yet. Solve a problem from the catalog or participate in an assessment!
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm font-ibm-sans">
+                  <thead className="text-[11px] uppercase text-stone-500 dark:text-stone-400 font-semibold font-ibm-mono border-b border-[#e0dbce]/70 dark:border-[#292524]/70">
+                    <tr>
+                      <th className="py-2.5 px-3">Problem</th>
+                      <th className="py-2.5 px-3 w-24">Difficulty</th>
+                      <th className="py-2.5 px-3 w-36">Source</th>
+                      <th className="py-2.5 px-3 w-24 text-right">Time</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#e0dbce]/60 dark:divide-[#292524]/60 font-ibm-sans">
+                    {recentAccepted.map((item) => (
+                      <tr
+                        key={`${item.id}-${item.solvedAt}`}
+                        className="hover:bg-amber-50/40 dark:hover:bg-[#1c1917]/60 transition-colors group"
+                      >
+                        <td className="py-3 px-3">
+                          <Link
+                            to={`/student/questions/${item.id}`}
+                            className="font-semibold text-stone-900 dark:text-stone-100 group-hover:text-amber-700 dark:group-hover:text-amber-400 transition-colors flex items-center gap-1.5"
+                          >
+                            <span>{item.title}</span>
+                            <ArrowRight size={12} className="opacity-0 group-hover:opacity-100 transition-opacity text-amber-600" />
+                          </Link>
+                          {item.language && (
+                            <span className="text-[10px] font-ibm-mono text-stone-400 uppercase mt-0.5 block">
+                              Lang: {item.language}
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3 px-3">
+                          {getDifficultyBadge(item.difficulty)}
+                        </td>
+                        <td className="py-3 px-3 text-xs font-ibm-mono">
+                          {item.source === 'assessment' ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900/40 text-[11px] font-medium truncate max-w-[130px]" title={item.assessmentTitle || 'Assessment'}>
+                              Exam: {item.assessmentTitle || 'Assessment'}
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-400 border border-stone-200 dark:border-stone-700 text-[11px] font-medium">
+                              Practice
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3 px-3 text-right text-xs font-ibm-mono text-stone-500 dark:text-stone-400 whitespace-nowrap">
+                          {formatRelativeTime(item.solvedAt)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          {/* Recommended Challenges Row */}
+          <div className="card p-5 space-y-4 border border-[#e0dbce] dark:border-[#292524]">
+            <div className="flex items-center justify-between border-b border-[#e0dbce] dark:border-[#292524] pb-3">
+              <div>
+                <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100 flex items-center gap-1.5 tracking-tight">
+                  <BookOpen size={16} className="text-amber-700 dark:text-amber-400" /> Recommended Challenges
+                </h3>
+                <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
+                  Pick a problem and sharpen your algorithms
+                </p>
+              </div>
+              <Link
+                to="/student/questions"
+                className="text-xs text-amber-700 dark:text-amber-400 hover:text-amber-800 dark:hover:text-amber-300 font-semibold font-ibm-mono inline-flex items-center gap-1 group"
+              >
+                Browse catalog <ArrowUpRight size={13} className="group-hover:translate-x-0.5 transition-transform" />
+              </Link>
+            </div>
+
+            {loading ? (
+              <div className="py-8 text-center text-stone-500 dark:text-stone-400 text-xs">
+                Loading recommendations...
+              </div>
+            ) : recommendedQuestions.length === 0 ? (
+              <div className="py-6 text-center text-stone-500 dark:text-stone-400 text-xs font-ibm-mono">
+                No new challenges found.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                {recommendedQuestions.slice(0, 3).map((q) => (
+                  <Link
+                    key={q._id}
+                    to={`/student/questions/${q._id}`}
+                    className="p-3.5 rounded-xl bg-stone-50/70 dark:bg-[#141210] hover:bg-amber-50/40 dark:hover:bg-[#1c1917] border border-stone-200 dark:border-stone-800 hover:border-amber-400/50 dark:hover:border-amber-600/50 transition-all flex flex-col justify-between group"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between mb-1.5">
+                        {getDifficultyBadge(q.difficulty)}
+                        <span className="text-[10px] font-ibm-mono text-stone-400 uppercase">
+                          {q.tags?.[0] || 'core'}
+                        </span>
+                      </div>
+                      <h4 className="text-sm font-bold text-stone-900 dark:text-stone-100 group-hover:text-amber-700 dark:group-hover:text-amber-400 transition-colors line-clamp-1 font-ibm-sans">
+                        {q.title}
+                      </h4>
+                      <p className="text-xs text-stone-500 dark:text-stone-400 line-clamp-2 mt-1 leading-relaxed">
+                        {q.description}
+                      </p>
+                    </div>
+                    <div className="pt-2.5 border-t border-stone-200/80 dark:border-stone-800/80 mt-3 flex items-center justify-between text-xs font-ibm-mono">
+                      <span className="text-stone-400 text-[11px]">5.0s CPU</span>
+                      <span className="text-amber-700 dark:text-amber-400 group-hover:text-amber-800 dark:group-hover:text-amber-300 font-semibold inline-flex items-center gap-1 text-[11px]">
+                        Solve <ArrowRight size={11} className="group-hover:translate-x-0.5 transition-transform" />
+                      </span>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );
