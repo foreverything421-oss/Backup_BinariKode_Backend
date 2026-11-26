@@ -16,10 +16,11 @@ const listQuestionSubmissions = async (questionId, user, queryParams) => {
     throw new ApiError(404, 'Question not found.');
   }
 
-  if (
-    question.createdBy.toString() !== user._id.toString() &&
-    user.role !== 'admin'
-  ) {
+  const isOwner = question.createdBy && question.createdBy.toString() === user._id.toString();
+  const isElevatedStaff = ['hod', 'college_admin', 'admin'].includes(user.role);
+  const isSharedQuestion = !question.createdBy;
+
+  if (!isOwner && !isElevatedStaff && !isSharedQuestion) {
     throw new ApiError(403, 'You do not have permission to view submissions for this question.');
   }
 
@@ -71,10 +72,11 @@ const getSubmissionDetailsForReview = async (id, user) => {
     throw new ApiError(404, 'Submission not found.');
   }
 
-  if (
-    submission.questionId.createdBy.toString() !== user._id.toString() &&
-    user.role !== 'admin'
-  ) {
+  const qOwner = submission.questionId?.createdBy && submission.questionId.createdBy.toString() === user._id.toString();
+  const isElevatedStaff = ['hod', 'college_admin', 'admin'].includes(user.role);
+  const isSharedQuestion = !submission.questionId?.createdBy;
+
+  if (!qOwner && !isElevatedStaff && !isSharedQuestion) {
     throw new ApiError(403, 'You do not have permission to review this submission.');
   }
 
@@ -87,10 +89,11 @@ const submitReview = async (id, user, { feedback, status = 'reviewed' }) => {
     throw new ApiError(404, 'Submission not found.');
   }
 
-  if (
-    submission.questionId.createdBy.toString() !== user._id.toString() &&
-    user.role !== 'admin'
-  ) {
+  const qOwner = submission.questionId?.createdBy && submission.questionId.createdBy.toString() === user._id.toString();
+  const isElevatedStaff = ['hod', 'college_admin', 'admin'].includes(user.role);
+  const isSharedQuestion = !submission.questionId?.createdBy;
+
+  if (!qOwner && !isElevatedStaff && !isSharedQuestion) {
     throw new ApiError(403, 'You do not have permission to review this submission.');
   }
 

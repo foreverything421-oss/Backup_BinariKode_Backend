@@ -11,14 +11,26 @@ const getQuestionDashboardData = async (questionId, user) => {
     throw new ApiError(404, 'Question not found.');
   }
 
+  // Multi-tenant check: question must belong to user's college (or platform)
   if (
-    question.createdBy.toString() !== user._id.toString() &&
+    question.collegeId &&
+    user.collegeId &&
+    question.collegeId.toString() !== user.collegeId.toString() &&
     user.role !== 'admin'
   ) {
+    throw new ApiError(403, 'You do not have permission to view questions from another college.');
+  }
+
+  // Permission logic: Question author, elevated leadership (HOD, College Admin, Admin), or shared college practice questions
+  const isOwner = question.createdBy && question.createdBy.toString() === user._id.toString();
+  const isElevatedStaff = ['hod', 'college_admin', 'admin'].includes(user.role);
+  const isSharedQuestion = !question.createdBy;
+
+  if (!isOwner && !isElevatedStaff && !isSharedQuestion) {
     throw new ApiError(403, 'You do not have permission to view this question dashboard.');
   }
 
-  const cacheKey = `cache:question:${questionId}:dashboard`;
+  const cacheKey = `cache:question:${questionId}:${user.collegeId || 'plat'}:dashboard`;
   return cacheService.remember(cacheKey, 30, async () => {
     const allStudents = await User.find({ role: 'student', isActive: true })
       .select('fullName email rollNumber createdAt')
@@ -87,7 +99,7 @@ const getQuestionDashboardData = async (questionId, user) => {
         slug: question.slug,
         difficulty: question.difficulty,
         status: question.status,
-        totalTestCases: question.testCases.length,
+        totalTestCases: Array.isArray(question.testCases) ? question.testCases.length : 0,
         createdAt: question.createdAt,
       },
       metrics: {
