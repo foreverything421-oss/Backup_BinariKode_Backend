@@ -637,7 +637,7 @@ const StudentDashboardPage = () => {
                 </p>
               </div>
               <Link
-                to="/student/my-submissions"
+                to="/student/submissions"
                 className="text-xs text-amber-700 dark:text-amber-400 hover:text-amber-800 dark:hover:text-amber-300 font-semibold font-ibm-mono inline-flex items-center gap-1 group"
               >
                 All submissions <ArrowUpRight size={13} className="group-hover:translate-x-0.5 transition-transform" />

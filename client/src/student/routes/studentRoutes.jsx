@@ -19,6 +19,7 @@ export const StudentRoutes = () => (
       <Route path="/questions" element={<StudentQuestionListPage />} />
       <Route path="/questions/:id" element={<QuestionDetailPage />} />
       <Route path="/submissions" element={<MySubmissionsPage />} />
+      <Route path="/my-submissions" element={<MySubmissionsPage />} />
       <Route path="/notifications" element={<NotificationsPage />} />
       <Route path="/*" element={<StudentDashboardPage />} />
     </Routes>
