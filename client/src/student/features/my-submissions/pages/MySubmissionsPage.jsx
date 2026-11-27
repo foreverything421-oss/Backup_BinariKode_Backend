@@ -1,34 +1,61 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ClipboardList, CheckCircle2, XCircle, AlertCircle, Clock,
-  Eye, X, ChevronLeft, ChevronRight, RefreshCw, MessageSquare, Terminal
+  Eye, X, RefreshCw, MessageSquare, Terminal
 } from 'lucide-react';
 import { studentService } from '@/student/services/studentService';
+import { TableRowsSkeleton } from '@/shared/components/DashboardSkeletons';
+import { useInfiniteScroll } from '@/shared/hooks/useInfiniteScroll';
 import toast from 'react-hot-toast';
+
+const PAGE_SIZE = 25;
 
 const MySubmissionsPage = () => {
   const [submissions, setSubmissions] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [pagination, setPagination] = useState({ page: 1, limit: 15, total: 0, totalPages: 1 });
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [pagination, setPagination] = useState({ page: 1, limit: PAGE_SIZE, total: 0, totalPages: 1 });
   const [selectedSubmission, setSelectedSubmission] = useState(null);
+  const isFetchingRef = useRef(false);
 
-  const fetchSubmissions = useCallback(async (page = 1) => {
-    setLoading(true);
+  const fetchSubmissions = useCallback(async (page = 1, append = false) => {
+    if (append && isFetchingRef.current) return;
+    isFetchingRef.current = true;
+    if (append) setLoadingMore(true);
+    else setLoading(true);
+
     try {
-      const res = await studentService.getMySubmissions({ page, limit: pagination.limit });
-      setSubmissions(res.data.data.submissions || []);
-      setPagination(res.data.data.pagination);
-    } catch (err) {
+      const res = await studentService.getMySubmissions({ page, limit: PAGE_SIZE });
+      const incoming = res.data.data.submissions || [];
+      const nextPagination = res.data.data.pagination || { page, limit: PAGE_SIZE, total: incoming.length, totalPages: 1 };
+
+      setSubmissions((prev) => {
+        if (!append) return incoming;
+        const seen = new Set(prev.map((s) => s._id));
+        return [...prev, ...incoming.filter((s) => !seen.has(s._id))];
+      });
+      setPagination(nextPagination);
+    } catch {
       toast.error('Failed to load submissions history.');
     } finally {
+      isFetchingRef.current = false;
       setLoading(false);
+      setLoadingMore(false);
     }
-  }, [pagination.limit]);
+  }, []);
 
   useEffect(() => {
-    fetchSubmissions(1);
+    fetchSubmissions(1, false);
   }, [fetchSubmissions]);
+
+  const hasMore = pagination.page < pagination.totalPages;
+  const loadMoreRef = useInfiniteScroll({
+    hasMore,
+    loading,
+    loadingMore,
+    onLoadMore: () => fetchSubmissions(pagination.page + 1, true),
+  });
 
   const getStatusBadge = (status) => {
     switch (status) {
@@ -79,7 +106,7 @@ const MySubmissionsPage = () => {
           </p>
         </div>
         <button
-          onClick={() => fetchSubmissions(pagination.page)}
+          onClick={() => fetchSubmissions(1, false)}
           className="btn-secondary btn-sm"
         >
           <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
@@ -104,9 +131,8 @@ const MySubmissionsPage = () => {
             <tbody className="divide-y divide-[#e0dbce]/60 dark:divide-[#292524]/60 font-ibm-sans">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-stone-500 dark:text-stone-400">
-                    <div className="spinner w-8 h-8 mx-auto mb-2" />
-                    Loading submission records...
+                  <td colSpan={7} className="p-0">
+                    <TableRowsSkeleton rows={8} cols={7} />
                   </td>
                 </tr>
               ) : submissions.length === 0 ? (
@@ -171,31 +197,22 @@ const MySubmissionsPage = () => {
           </table>
         </div>
 
-        {/* Pagination Bar */}
+        {loadingMore && (
+          <div className="border-t border-[#e0dbce]/60 dark:border-[#292524]/60">
+            <TableRowsSkeleton rows={4} cols={7} />
+          </div>
+        )}
+
+        <div ref={loadMoreRef} className="h-1" />
+
+        {/* Status Footer */}
         {!loading && pagination.total > 0 && (
           <div className="flex items-center justify-between px-5 py-3.5 border-t border-[#e0dbce] dark:border-[#292524] bg-[#f6f4ee]/70 dark:bg-[#1c1917]/70 text-xs text-stone-600 dark:text-stone-300 font-ibm-mono">
             <div>
-              Showing {((pagination.page - 1) * pagination.limit) + 1} to{' '}
-              {Math.min(pagination.page * pagination.limit, pagination.total)} of {pagination.total} submissions
+              Loaded {submissions.length} of {pagination.total} submissions
             </div>
-            <div className="flex items-center gap-2">
-              <button
-                disabled={pagination.page <= 1}
-                onClick={() => fetchSubmissions(pagination.page - 1)}
-                className="btn-secondary btn-sm disabled:opacity-40"
-              >
-                <ChevronLeft size={14} /> Previous
-              </button>
-              <span className="px-2 font-medium text-stone-800 dark:text-stone-200">
-                Page {pagination.page} of {pagination.totalPages}
-              </span>
-              <button
-                disabled={pagination.page >= pagination.totalPages}
-                onClick={() => fetchSubmissions(pagination.page + 1)}
-                className="btn-secondary btn-sm disabled:opacity-40"
-              >
-                Next <ChevronRight size={14} />
-              </button>
+            <div className="text-stone-500 dark:text-stone-400">
+              {loadingMore ? 'Loading more submissions...' : hasMore ? 'Scroll down to load more' : 'All submissions loaded'}
             </div>
           </div>
         )}

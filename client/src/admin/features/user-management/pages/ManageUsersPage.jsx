@@ -1,13 +1,17 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Users, Search, Filter, RefreshCw, CheckCircle, Clock,
-  ChevronLeft, ChevronRight, Terminal, Building2
+  Terminal, Building2
 } from 'lucide-react';
 import { adminService } from '@/admin/services/adminService';
 import { platformService } from '@/admin/services/platformService';
 import { useAuth } from '@/auth/hooks/useAuth';
 import RoleBadge from '@/shared/components/RoleBadge';
+import { TableRowsSkeleton } from '@/shared/components/DashboardSkeletons';
+import { useInfiniteScroll } from '@/shared/hooks/useInfiniteScroll';
 import toast from 'react-hot-toast';
+
+const PAGE_SIZE = 25;
 
 const ManageUsersPage = () => {
   const { user } = useAuth();
@@ -16,8 +20,10 @@ const ManageUsersPage = () => {
   const [users, setUsers] = useState([]);
   const [organizations, setOrganizations] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [pagination, setPagination] = useState({ page: 1, limit: 15, total: 0, totalPages: 1 });
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [pagination, setPagination] = useState({ page: 1, limit: PAGE_SIZE, total: 0, totalPages: 1 });
   const [filters, setFilters] = useState({ search: '', role: '', isActive: '', collegeId: '' });
+  const isFetchingRef = useRef(false);
 
   useEffect(() => {
     if (isSuperAdmin) {
@@ -33,33 +39,54 @@ const ManageUsersPage = () => {
     }
   }, [isSuperAdmin]);
 
-  const fetchUsers = useCallback(async (page = 1) => {
-    setLoading(true);
+  const fetchUsers = useCallback(async (page = 1, append = false) => {
+    if (append && isFetchingRef.current) return;
+    isFetchingRef.current = true;
+    if (append) setLoadingMore(true);
+    else setLoading(true);
+
     try {
       const params = {
         page,
-        limit: pagination.limit,
+        limit: PAGE_SIZE,
         search: filters.search || undefined,
         role: filters.role || undefined,
         isActive: filters.isActive !== '' ? filters.isActive : undefined,
         collegeId: filters.collegeId || undefined,
       };
       const res = await adminService.getUsers(params);
-      setUsers(res.data.data.users || []);
-      setPagination(res.data.data.pagination);
+      const incoming = res.data.data.users || [];
+      const nextPagination = res.data.data.pagination || { page, limit: PAGE_SIZE, total: incoming.length, totalPages: 1 };
+
+      setUsers((prev) => {
+        if (!append) return incoming;
+        const seen = new Set(prev.map((u) => u._id));
+        return [...prev, ...incoming.filter((u) => !seen.has(u._id))];
+      });
+      setPagination(nextPagination);
     } catch (err) {
       toast.error(err.response?.data?.message || err.message || 'Failed to load users.');
     } finally {
+      isFetchingRef.current = false;
       setLoading(false);
+      setLoadingMore(false);
     }
-  }, [filters, pagination.limit]);
+  }, [filters]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      fetchUsers(1);
+      fetchUsers(1, false);
     }, 300);
     return () => clearTimeout(timer);
   }, [fetchUsers]);
+
+  const hasMore = pagination.page < pagination.totalPages;
+  const loadMoreRef = useInfiniteScroll({
+    hasMore,
+    loading,
+    loadingMore,
+    onLoadMore: () => fetchUsers(pagination.page + 1, true),
+  });
 
   // Roll numbers only exist for students; hide the column when viewing staff only
   const showRoll = !filters.role || filters.role === 'student';
@@ -136,7 +163,7 @@ const ManageUsersPage = () => {
           </select>
 
           <button
-            onClick={() => fetchUsers(pagination.page)}
+            onClick={() => fetchUsers(1, false)}
             className="btn-ghost p-2 text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 cursor-pointer"
             title="Refresh"
           >
@@ -164,9 +191,8 @@ const ManageUsersPage = () => {
             <tbody className="divide-y divide-[#e0dbce]/60 dark:divide-[#292524]/60 font-ibm-sans">
               {loading ? (
                 <tr>
-                  <td colSpan={(showRoll ? 7 : 6) + (isSuperAdmin ? 1 : 0)} className="py-12 text-center text-stone-500 dark:text-stone-400">
-                    <div className="spinner w-8 h-8 mx-auto mb-2" />
-                    Loading users...
+                  <td colSpan={(showRoll ? 7 : 6) + (isSuperAdmin ? 1 : 0)} className="p-0">
+                    <TableRowsSkeleton rows={8} cols={(showRoll ? 7 : 6) + (isSuperAdmin ? 1 : 0)} />
                   </td>
                 </tr>
               ) : users.length === 0 ? (
@@ -257,31 +283,22 @@ const ManageUsersPage = () => {
           </table>
         </div>
 
-        {/* Pagination */}
+        {loadingMore && (
+          <div className="border-t border-[#e0dbce]/60 dark:border-[#292524]/60">
+            <TableRowsSkeleton rows={4} cols={(showRoll ? 7 : 6) + (isSuperAdmin ? 1 : 0)} />
+          </div>
+        )}
+
+        <div ref={loadMoreRef} className="h-1" />
+
+        {/* Status Footer */}
         {!loading && pagination.total > 0 && (
           <div className="flex items-center justify-between px-5 py-3.5 border-t border-[#e0dbce] dark:border-[#292524] bg-[#f6f4ee]/70 dark:bg-[#1c1917]/70 text-xs text-stone-600 dark:text-stone-300 font-ibm-mono">
             <div>
-              Showing {((pagination.page - 1) * pagination.limit) + 1} to{' '}
-              {Math.min(pagination.page * pagination.limit, pagination.total)} of {pagination.total} registered users
+              Loaded {users.length} of {pagination.total} registered users
             </div>
-            <div className="flex items-center gap-2">
-              <button
-                disabled={pagination.page <= 1}
-                onClick={() => fetchUsers(pagination.page - 1)}
-                className="btn-secondary btn-sm disabled:opacity-40"
-              >
-                <ChevronLeft size={14} /> Previous
-              </button>
-              <span className="px-2 font-medium text-stone-800 dark:text-stone-200">
-                Page {pagination.page} of {pagination.totalPages}
-              </span>
-              <button
-                disabled={pagination.page >= pagination.totalPages}
-                onClick={() => fetchUsers(pagination.page + 1)}
-                className="btn-secondary btn-sm disabled:opacity-40"
-              >
-                Next <ChevronRight size={14} />
-              </button>
+            <div className="text-stone-500 dark:text-stone-400">
+              {loadingMore ? 'Loading more users...' : hasMore ? 'Scroll down to load more' : 'All users loaded'}
             </div>
           </div>
         )}

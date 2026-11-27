@@ -1,13 +1,17 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
-  Users, Search, RefreshCw, ChevronLeft, ChevronRight, Terminal,
+  Users, Search, RefreshCw, Terminal,
   UserPlus, Upload, Mail, Clock, CheckCircle2, AlertCircle, X,
   Trash2, Shield, Send, Loader2, BookOpen
 } from 'lucide-react';
 import { teacherService } from '@/teacher/services/teacherService';
 import { useAuth } from '@/auth/hooks/useAuth';
 import BulkImportModal from '@/shared/components/BulkImportModal';
+import { TableRowsSkeleton } from '@/shared/components/DashboardSkeletons';
+import { useInfiniteScroll } from '@/shared/hooks/useInfiniteScroll';
 import toast from 'react-hot-toast';
+
+const PAGE_SIZE = 25;
 
 export default function TeacherStudentsPage() {
   const { user } = useAuth();
@@ -18,9 +22,11 @@ export default function TeacherStudentsPage() {
   const [invitations, setInvitations] = useState([]);
   const [departmentData, setDepartmentData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [invitesLoading, setInvitesLoading] = useState(false);
-  const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, totalPages: 1 });
+  const [pagination, setPagination] = useState({ page: 1, limit: PAGE_SIZE, total: 0, totalPages: 1 });
   const [search, setSearch] = useState('');
+  const isFetchingRef = useRef(false);
 
   // Modals
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
@@ -32,22 +38,35 @@ export default function TeacherStudentsPage() {
   // Resend / Revoke loading state
   const [actionLoading, setActionLoading] = useState({});
 
-  const fetchEnrolledStudents = useCallback(async (page = 1) => {
-    setLoading(true);
+  const fetchEnrolledStudents = useCallback(async (page = 1, append = false) => {
+    if (append && isFetchingRef.current) return;
+    isFetchingRef.current = true;
+    if (append) setLoadingMore(true);
+    else setLoading(true);
+
     try {
       const res = await teacherService.getStudents({
         page,
-        limit: pagination.limit,
+        limit: PAGE_SIZE,
         search: search || undefined,
       });
-      setStudents(res.data.data.students || []);
-      setPagination(res.data.data.pagination || { page: 1, limit: 20, total: 0, totalPages: 1 });
-    } catch (err) {
+      const incoming = res.data.data.students || [];
+      const nextPagination = res.data.data.pagination || { page, limit: PAGE_SIZE, total: incoming.length, totalPages: 1 };
+
+      setStudents((prev) => {
+        if (!append) return incoming;
+        const seen = new Set(prev.map((s) => s._id));
+        return [...prev, ...incoming.filter((s) => !seen.has(s._id))];
+      });
+      setPagination(nextPagination);
+    } catch {
       toast.error('Failed to load student roster.');
     } finally {
+      isFetchingRef.current = false;
       setLoading(false);
+      setLoadingMore(false);
     }
-  }, [pagination.limit, search]);
+  }, [search]);
 
   const fetchInvitations = useCallback(async () => {
     if (!isHod) return;
@@ -68,10 +87,18 @@ export default function TeacherStudentsPage() {
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      fetchEnrolledStudents(1);
+      fetchEnrolledStudents(1, false);
     }, 300);
     return () => clearTimeout(timer);
   }, [fetchEnrolledStudents]);
+
+  const hasMore = pagination.page < pagination.totalPages;
+  const loadMoreRef = useInfiniteScroll({
+    hasMore: activeTab === 'enrolled' && hasMore,
+    loading,
+    loadingMore,
+    onLoadMore: () => fetchEnrolledStudents(pagination.page + 1, true),
+  });
 
   useEffect(() => {
     if (isHod) {
@@ -302,7 +329,7 @@ export default function TeacherStudentsPage() {
             </div>
             <button
               onClick={() => {
-                fetchEnrolledStudents(pagination.page);
+                fetchEnrolledStudents(1, false);
                 if (isHod) fetchInvitations();
               }}
               className="p-1.5 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 rounded border border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800 transition"
@@ -329,9 +356,8 @@ export default function TeacherStudentsPage() {
               <tbody className="divide-y divide-stone-100 dark:divide-stone-800/60 font-ibm-sans">
                 {loading ? (
                   <tr>
-                    <td colSpan={5} className="py-12 text-center text-stone-400">
-                      <Loader2 size={24} className="animate-spin mx-auto mb-2" />
-                      Loading enrolled students...
+                    <td colSpan={5} className="p-0">
+                      <TableRowsSkeleton rows={8} cols={5} />
                     </td>
                   </tr>
                 ) : students.length === 0 ? (
@@ -390,28 +416,23 @@ export default function TeacherStudentsPage() {
               </tbody>
             </table>
 
-            {/* Pagination Controls */}
-            {pagination.totalPages > 1 && (
-              <div className="flex items-center justify-between px-5 py-3 border-t border-stone-200 dark:border-stone-800 text-xs text-stone-500">
+            {loadingMore && (
+              <div className="border-t border-stone-100 dark:border-stone-800/60">
+                <TableRowsSkeleton rows={4} cols={5} />
+              </div>
+            )}
+
+            <div ref={loadMoreRef} className="h-1" />
+
+            {/* Status Footer */}
+            {!loading && pagination.total > 0 && (
+              <div className="flex items-center justify-between px-5 py-3 border-t border-stone-200 dark:border-stone-800 text-xs text-stone-500 font-ibm-mono">
                 <span>
-                  Showing Page {pagination.page} of {pagination.totalPages} ({pagination.total} total)
+                  Loaded {students.length} of {pagination.total} students
                 </span>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => fetchEnrolledStudents(pagination.page - 1)}
-                    disabled={pagination.page <= 1}
-                    className="p-1 rounded border border-stone-200 dark:border-stone-700 disabled:opacity-40"
-                  >
-                    <ChevronLeft size={16} />
-                  </button>
-                  <button
-                    onClick={() => fetchEnrolledStudents(pagination.page + 1)}
-                    disabled={pagination.page >= pagination.totalPages}
-                    className="p-1 rounded border border-stone-200 dark:border-stone-700 disabled:opacity-40"
-                  >
-                    <ChevronRight size={16} />
-                  </button>
-                </div>
+                <span>
+                  {loadingMore ? 'Loading more students...' : hasMore ? 'Scroll down to load more' : 'All students loaded'}
+                </span>
               </div>
             )}
           </div>

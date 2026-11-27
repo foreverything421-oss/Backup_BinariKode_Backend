@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
   FileCheck, Plus, Search, Calendar, Clock, Users,
@@ -7,47 +7,75 @@ import {
 } from 'lucide-react';
 import teacherService from '@/teacher/services/teacherService';
 import { useAuth } from '@/auth/hooks/useAuth';
+import { CardGridSkeleton } from '@/shared/components/DashboardSkeletons';
+import { useInfiniteScroll } from '@/shared/hooks/useInfiniteScroll';
 import toast from 'react-hot-toast';
+
+const PAGE_SIZE = 12;
 
 const TeacherAssessmentListPage = () => {
   const { user } = useAuth();
   const [assessments, setAssessments] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [search, setSearch] = useState('');
   const [filterTab, setFilterTab] = useState('all'); // all, live, upcoming, completed
-  const [pagination, setPagination] = useState({ page: 1, limit: 12, total: 0, totalPages: 1 });
+  const [pagination, setPagination] = useState({ page: 1, limit: PAGE_SIZE, total: 0, totalPages: 1 });
+  const isFetchingRef = useRef(false);
 
-  const fetchAssessments = useCallback(async (page = 1) => {
-    setLoading(true);
+  const fetchAssessments = useCallback(async (page = 1, append = false) => {
+    if (append && isFetchingRef.current) return;
+    isFetchingRef.current = true;
+    if (append) setLoadingMore(true);
+    else setLoading(true);
+
     try {
       const res = await teacherService.getMyAssessments({
         page,
-        limit: pagination.limit,
+        limit: PAGE_SIZE,
         search: search || undefined,
       });
-      setAssessments(res.data.data.assessments || []);
-      setPagination(res.data.data.pagination);
-    } catch (err) {
+      const incoming = res.data.data.assessments || [];
+      const nextPagination = res.data.data.pagination || { page, limit: PAGE_SIZE, total: incoming.length, totalPages: 1 };
+
+      setAssessments((prev) => {
+        if (!append) return incoming;
+        const seen = new Set(prev.map((a) => a._id));
+        return [...prev, ...incoming.filter((a) => !seen.has(a._id))];
+      });
+      setPagination(nextPagination);
+    } catch {
       toast.error('Failed to load assessments.');
     } finally {
+      isFetchingRef.current = false;
       setLoading(false);
+      setLoadingMore(false);
     }
-  }, [pagination.limit, search]);
+  }, [search]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      fetchAssessments(1);
+      fetchAssessments(1, false);
     }, 300);
     return () => clearTimeout(timer);
   }, [fetchAssessments]);
+
+  const hasMore = pagination.page < pagination.totalPages;
+  const loadMoreRef = useInfiniteScroll({
+    hasMore,
+    loading,
+    loadingMore,
+    onLoadMore: () => fetchAssessments(pagination.page + 1, true),
+  });
 
   const handleDelete = async (id, title) => {
     if (!window.confirm(`Are you sure you want to archive test "${title}"?`)) return;
     try {
       await teacherService.deleteAssessment(id);
       toast.success('Assessment archived.');
-      fetchAssessments(pagination.page);
-    } catch (err) {
+      setAssessments((prev) => prev.filter((a) => a._id !== id));
+      setPagination((prev) => ({ ...prev, total: Math.max(0, prev.total - 1) }));
+    } catch {
       toast.error('Failed to archive assessment.');
     }
   };
@@ -138,7 +166,7 @@ const TeacherAssessmentListPage = () => {
             </button>
           ))}
           <button
-            onClick={() => fetchAssessments(pagination.page)}
+            onClick={() => fetchAssessments(1, false)}
             className="p-1.5 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200 ml-1 cursor-pointer"
             title="Refresh"
           >
@@ -149,10 +177,7 @@ const TeacherAssessmentListPage = () => {
 
       {/* Assessments Grid */}
       {loading ? (
-        <div className="py-24 text-center text-stone-500 dark:text-stone-400">
-          <div className="spinner w-8 h-8 mx-auto mb-2" />
-          Loading assessments...
-        </div>
+        <CardGridSkeleton count={6} />
       ) : filteredList.length === 0 ? (
         <div className="card text-center py-16">
           <FileCheck size={40} className="mx-auto mb-3 text-stone-400 dark:text-stone-600" />
@@ -269,6 +294,9 @@ const TeacherAssessmentListPage = () => {
           ))}
         </div>
       )}
+
+      {loadingMore && <CardGridSkeleton count={3} />}
+      <div ref={loadMoreRef} className="h-1" />
     </div>
   );
 };

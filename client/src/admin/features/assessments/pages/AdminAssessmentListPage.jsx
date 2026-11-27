@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
   FileCheck,
@@ -16,7 +16,11 @@ import {
 import { adminService } from '@/admin/services/adminService';
 import { platformService } from '@/admin/services/platformService';
 import { useAuth } from '@/auth/hooks/useAuth';
+import { CardGridSkeleton } from '@/shared/components/DashboardSkeletons';
+import { useInfiniteScroll } from '@/shared/hooks/useInfiniteScroll';
 import toast from 'react-hot-toast';
+
+const PAGE_SIZE = 12;
 
 const AdminAssessmentListPage = () => {
   const { user } = useAuth();
@@ -27,10 +31,12 @@ const AdminAssessmentListPage = () => {
   const [organizations, setOrganizations] = useState([]);
   const [selectedOrg, setSelectedOrg] = useState('all');
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [search, setSearch] = useState('');
   const [filterTab, setFilterTab] = useState('all'); // all, live, upcoming, completed
   const [selectedDept, setSelectedDept] = useState('all');
-  const [pagination, setPagination] = useState({ page: 1, limit: 12, total: 0, totalPages: 1 });
+  const [pagination, setPagination] = useState({ page: 1, limit: PAGE_SIZE, total: 0, totalPages: 1 });
+  const isFetchingRef = useRef(false);
 
   // Fetch organizations if super admin
   useEffect(() => {
@@ -64,12 +70,16 @@ const AdminAssessmentListPage = () => {
     fetchDepts();
   }, [isSuperAdmin, selectedOrg]);
 
-  const fetchAssessments = useCallback(async (page = 1) => {
-    setLoading(true);
+  const fetchAssessments = useCallback(async (page = 1, append = false) => {
+    if (append && isFetchingRef.current) return;
+    isFetchingRef.current = true;
+    if (append) setLoadingMore(true);
+    else setLoading(true);
+
     try {
       const params = {
         page,
-        limit: pagination.limit,
+        limit: PAGE_SIZE,
         search: search || undefined,
         departmentId: selectedDept !== 'all' ? selectedDept : undefined,
       };
@@ -77,23 +87,38 @@ const AdminAssessmentListPage = () => {
         params.collegeId = selectedOrg;
       }
       const res = await adminService.getAssessments(params);
-      setAssessments(res.data?.data?.assessments || []);
-      if (res.data?.data?.pagination) {
-        setPagination(res.data.data.pagination);
-      }
-    } catch (err) {
+      const incoming = res.data?.data?.assessments || [];
+      const nextPagination = res.data?.data?.pagination || { page, limit: PAGE_SIZE, total: incoming.length, totalPages: 1 };
+
+      setAssessments((prev) => {
+        if (!append) return incoming;
+        const seen = new Set(prev.map((a) => a._id));
+        return [...prev, ...incoming.filter((a) => !seen.has(a._id))];
+      });
+      setPagination(nextPagination);
+    } catch {
       toast.error('Failed to load assessments.');
     } finally {
+      isFetchingRef.current = false;
       setLoading(false);
+      setLoadingMore(false);
     }
-  }, [pagination.limit, search, selectedDept, selectedOrg, isSuperAdmin]);
+  }, [search, selectedDept, selectedOrg, isSuperAdmin]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      fetchAssessments(1);
+      fetchAssessments(1, false);
     }, 300);
     return () => clearTimeout(timer);
   }, [fetchAssessments]);
+
+  const hasMore = pagination.page < pagination.totalPages;
+  const loadMoreRef = useInfiniteScroll({
+    hasMore,
+    loading,
+    loadingMore,
+    onLoadMore: () => fetchAssessments(pagination.page + 1, true),
+  });
 
   // Client-side status tab filter
   const filteredList = useMemo(() => {
@@ -284,7 +309,7 @@ const AdminAssessmentListPage = () => {
             </button>
           ))}
           <button
-            onClick={() => fetchAssessments(pagination.page)}
+            onClick={() => fetchAssessments(1, false)}
             className="p-1.5 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200 ml-1 cursor-pointer"
             title="Refresh"
           >
@@ -295,10 +320,7 @@ const AdminAssessmentListPage = () => {
 
       {/* Assessments Grid */}
       {loading ? (
-        <div className="py-24 text-center text-stone-500 dark:text-stone-400">
-          <div className="spinner w-8 h-8 mx-auto mb-2" />
-          Loading assessments across campus...
-        </div>
+        <CardGridSkeleton count={6} />
       ) : filteredList.length === 0 ? (
         <div className="card text-center py-16">
           <FileCheck size={40} className="mx-auto mb-3 text-stone-400 dark:text-stone-600" />
@@ -397,6 +419,9 @@ const AdminAssessmentListPage = () => {
           ))}
         </div>
       )}
+
+      {loadingMore && <CardGridSkeleton count={3} />}
+      <div ref={loadMoreRef} className="h-1" />
     </div>
   );
 };
