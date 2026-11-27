@@ -154,7 +154,6 @@ const run = async () => {
   // STEP 3: Insertion / Upsertion (Batched BulkWrite)
   console.log('\n📥 Phase 3: Inserting / Upserting Questions...');
   const templates = getStarterTemplates();
-  const fallbackAdmin = await User.findOne({ role: { $in: ['super_admin', 'admin', 'hod', 'teacher'] } }, { _id: 1 }).lean();
 
   // Track all global slugs to prevent E11000 on legacy global slug_1 index
   const allExistingSlugs = await Question.find({}, { slug: 1, collegeId: 1 }).lean();
@@ -194,7 +193,6 @@ const run = async () => {
     const bulkOps = [];
     let createdCount = 0;
     let updatedCount = 0;
-    const defaultCreatorId = facultyMember?._id || fallbackAdmin?._id || null;
     const collegeIdStr = college._id.toString();
 
     for (const q of verifiedQuestions) {
@@ -215,7 +213,7 @@ const run = async () => {
         globalSlugOwner.set(questionSlug, collegeIdStr);
       }
 
-      const createdBy = (q.isFacultyQuestion && facultyMember?._id) ? facultyMember._id : defaultCreatorId;
+      const createdBy = (q.isFacultyQuestion && facultyMember?._id) ? facultyMember._id : null;
       const departmentId = (q.isFacultyQuestion && facultyMember?.departmentId) ? facultyMember.departmentId : null;
 
       const questionPayload = {
