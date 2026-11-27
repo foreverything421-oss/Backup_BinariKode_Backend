@@ -20,12 +20,21 @@ const run = async () => {
   const args = process.argv.slice(2);
   const isVerifyOnly = args.includes('--verify-only');
   const allColleges = args.includes('--all-colleges');
+  const includeTestColleges = args.includes('--include-test-colleges');
   const isHuggingFace = args.includes('--huggingface');
+  const isAllQuestions = args.includes('--all');
   const collegeIndex = args.indexOf('--college');
   const targetCollegeSlug = collegeIndex !== -1 ? args[collegeIndex + 1] : 'default';
 
+  const splitIndex = args.indexOf('--split');
+  const targetSplit = splitIndex !== -1 ? args[splitIndex + 1] : isAllQuestions ? 'all' : 'test';
+
   const limitIndex = args.indexOf('--limit');
-  const limit = limitIndex !== -1 ? parseInt(args[limitIndex + 1], 10) : 10;
+  const limit = isAllQuestions
+    ? Infinity
+    : limitIndex !== -1
+      ? parseInt(args[limitIndex + 1], 10)
+      : 10;
 
   const diffIndex = args.indexOf('--difficulty');
   const targetDifficulty = diffIndex !== -1 ? args[diffIndex + 1] : null;
@@ -37,9 +46,10 @@ const run = async () => {
   let questionsToProcess = [];
 
   if (isHuggingFace) {
-    console.log(`\n🌐 Fetching up to ${limit} problems from Hugging Face dataset...`);
+    const limitLabel = limit === Infinity ? 'ALL' : limit;
+    console.log(`\n🌐 Fetching up to ${limitLabel} problems from Hugging Face dataset (split: ${targetSplit})...`);
     questionsToProcess = await fetchHuggingFaceProblems({
-      split: 'test',
+      split: targetSplit,
       limit,
       difficulty: targetDifficulty,
       category: 'Algorithms',
@@ -55,7 +65,10 @@ const run = async () => {
 
   for (let i = 0; i < questionsToProcess.length; i++) {
     const q = questionsToProcess[i];
-    process.stdout.write(`  [${i + 1}/${questionsToProcess.length}] Verifying "${q.title}"... `);
+    const verbose = questionsToProcess.length <= 150;
+    if (verbose) {
+      process.stdout.write(`  [${i + 1}/${questionsToProcess.length}] Verifying "${q.title}"... `);
+    }
 
     // If question has a standalone CP main driver, verify against sandbox
     const hasMainDriver =
@@ -67,12 +80,14 @@ const run = async () => {
     if (hasMainDriver) {
       const check = await verifyQuestionInSandbox(q);
       if (!check.passed) {
-        console.log('⚠️ SKIPPED (Sandbox mismatch or non-standard I/O)');
-        console.log(`     ${check.error.split('\n')[0]}`);
+        if (verbose) {
+          console.log('⚠️ SKIPPED (Sandbox mismatch or non-standard I/O)');
+          console.log(`     ${check.error.split('\n')[0]}`);
+        }
         continue;
       }
-      console.log(`✅ PASSED (${check.totalTests} test cases verified)`);
-    } else {
+      if (verbose) console.log(`✅ PASSED (${check.totalTests} test cases verified)`);
+    } else if (verbose) {
       console.log(`✅ READY (Standard CP templates & testcases attached)`);
     }
 
@@ -116,7 +131,10 @@ const run = async () => {
 
   let targetColleges = [];
   if (allColleges) {
-    targetColleges = await College.find();
+    const all = await College.find();
+    targetColleges = includeTestColleges
+      ? all
+      : all.filter((c) => !/^(Audience|Other|Scoring) Test College /i.test(c.name || ''));
   } else {
     let col = await College.findOne({ slug: targetCollegeSlug });
     if (!col) {
@@ -133,9 +151,19 @@ const run = async () => {
 
   console.log(`Target College(s): ${targetColleges.map((c) => c.name || c.slug).join(', ')}`);
 
-  // STEP 3: Insertion / Upsertion
+  // STEP 3: Insertion / Upsertion (Batched BulkWrite)
   console.log('\n📥 Phase 3: Inserting / Upserting Questions...');
   const templates = getStarterTemplates();
+  const fallbackAdmin = await User.findOne({ role: { $in: ['super_admin', 'admin', 'hod', 'teacher'] } }, { _id: 1 }).lean();
+
+  // Track all global slugs to prevent E11000 on legacy global slug_1 index
+  const allExistingSlugs = await Question.find({}, { slug: 1, collegeId: 1 }).lean();
+  const globalSlugOwner = new Map();
+  for (const doc of allExistingSlugs) {
+    if (doc.slug && doc.collegeId) {
+      globalSlugOwner.set(doc.slug, doc.collegeId.toString());
+    }
+  }
 
   for (const college of targetColleges) {
     console.log(`\nProcessing for College: "${college.name}" (${college._id})...`);
@@ -145,26 +173,50 @@ const run = async () => {
       facultyMember = await User.findOne({
         collegeId: college._id,
         role: { $in: ['teacher', 'hod'] },
-      });
+      }).lean();
       if (facultyMember) {
         console.log(`  👤 Found College Faculty: ${facultyMember.fullName || facultyMember.email} (${facultyMember.role})`);
       }
     } catch {}
 
+    // Pre-fetch existing questions for this college to avoid N+1 round-trips
+    const existingQuestions = await Question.find(
+      { collegeId: college._id },
+      { _id: 1, slug: 1, title: 1 }
+    ).lean();
+    const bySlug = new Map();
+    const byTitle = new Map();
+    for (const eq of existingQuestions) {
+      if (eq.slug) bySlug.set(eq.slug, eq._id);
+      if (eq.title) byTitle.set(eq.title, eq._id);
+    }
+
+    const bulkOps = [];
+    let createdCount = 0;
+    let updatedCount = 0;
+    const defaultCreatorId = facultyMember?._id || fallbackAdmin?._id || null;
+    const collegeIdStr = college._id.toString();
+
     for (const q of verifiedQuestions) {
-      // Ensure unique slug if legacy global slug_1 index is present
+      const namespacedSlug = `${q.slug}-${college.slug || collegeIdStr.slice(-4)}`;
+      const existingId = bySlug.get(q.slug) || bySlug.get(namespacedSlug) || byTitle.get(q.title);
+
+      // If slug is owned by another college (legacy global slug_1 index), namespace it
       let questionSlug = q.slug;
-      const existingWithSlug = await Question.findOne({ slug: questionSlug });
-      if (existingWithSlug && existingWithSlug.collegeId && existingWithSlug.collegeId.toString() !== college._id.toString()) {
-        questionSlug = `${q.slug}-${college.slug || college._id.toString().slice(-4)}`;
+      const owner = globalSlugOwner.get(questionSlug);
+      if (owner && owner !== collegeIdStr) {
+        questionSlug = namespacedSlug;
+        const nsOwner = globalSlugOwner.get(questionSlug);
+        if (nsOwner && nsOwner !== collegeIdStr) {
+          questionSlug = `${q.slug}-${collegeIdStr.slice(-6)}`;
+        }
+      }
+      if (!globalSlugOwner.has(questionSlug)) {
+        globalSlugOwner.set(questionSlug, collegeIdStr);
       }
 
-      let createdBy = null;
-      let departmentId = null;
-      if (q.isFacultyQuestion && facultyMember) {
-        createdBy = facultyMember._id;
-        departmentId = facultyMember.departmentId || null;
-      }
+      const createdBy = (q.isFacultyQuestion && facultyMember?._id) ? facultyMember._id : defaultCreatorId;
+      const departmentId = (q.isFacultyQuestion && facultyMember?.departmentId) ? facultyMember.departmentId : null;
 
       const questionPayload = {
         collegeId: college._id,
@@ -179,6 +231,7 @@ const run = async () => {
         examples: q.examples,
         starterCode: templates,
         testCases: q.testCases.map((tc) => ({
+          _id: new mongoose.Types.ObjectId(),
           input: tc.input,
           expectedOutput: tc.expectedOutput,
           isHidden: Boolean(tc.isHidden),
@@ -196,19 +249,34 @@ const run = async () => {
         version: 1,
       };
 
-      const existing = await Question.findOne({
-        collegeId: college._id,
-        $or: [{ slug: questionSlug }, { title: q.title }],
-      });
-
-      if (existing) {
-        await Question.updateOne({ _id: existing._id }, { $set: questionPayload });
-        console.log(`  🔄 Updated: "${q.title}" (ID: ${existing._id})`);
+      if (existingId) {
+        bulkOps.push({
+          updateOne: {
+            filter: { _id: existingId },
+            update: { $set: questionPayload },
+          },
+        });
+        updatedCount++;
       } else {
-        const created = await Question.create(questionPayload);
-        console.log(`  ✨ Created: "${q.title}" (ID: ${created._id})`);
+        bulkOps.push({
+          insertOne: {
+            document: {
+              ...questionPayload,
+              createdAt: new Date(),
+              updatedAt: new Date(),
+            },
+          },
+        });
+        createdCount++;
       }
     }
+
+    const BATCH_SIZE = 250;
+    for (let i = 0; i < bulkOps.length; i += BATCH_SIZE) {
+      const batch = bulkOps.slice(i, i + BATCH_SIZE);
+      await Question.bulkWrite(batch, { ordered: false });
+    }
+    console.log(`  ✅ Done: ${createdCount} created, ${updatedCount} updated (Total processed: ${verifiedQuestions.length})`);
   }
 
   console.log('\n====================================================');
