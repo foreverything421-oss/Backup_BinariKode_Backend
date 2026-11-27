@@ -101,7 +101,7 @@ const QuestionDetailPage = () => {
             <div className="flex items-center gap-1 text-stone-500 dark:text-stone-400 text-xs font-ibm-mono">
               <Cpu size={12} /> 256 MB RAM
             </div>
-            {question.isFaculty && (
+            {(question.isFaculty || (question.postedBy?.name && question.postedBy.name !== 'Campus Platform')) && (
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900/40 text-xs font-ibm-mono font-medium">
                 <User size={12} />
                 Authored by {question.postedBy?.name || 'Faculty Member'}
