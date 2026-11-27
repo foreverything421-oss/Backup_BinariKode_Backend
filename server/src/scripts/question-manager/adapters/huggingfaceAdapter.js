@@ -4,8 +4,10 @@
  * into standard College / Competitive Programming format (stdin/stdout).
  */
 
-const { Readable } = require('stream');
+const fs = require('fs');
+const path = require('path');
 const readline = require('readline');
+const { execSync } = require('child_process');
 const { getStarterTemplates } = require('../templates/starterTemplates');
 
 const cleanHtml = (html = '') => {
@@ -13,6 +15,9 @@ const cleanHtml = (html = '') => {
     .replace(/<pre>[\s\S]*?<\/pre>/gi, '') // remove example pre blocks from main description
     .replace(/<strong class="example">[\s\S]*?<\/strong>/gi, '')
     .replace(/<p><strong>Constraints:<\/strong><\/p>[\s\S]*$/gi, '')
+    .replace(/<sup>(.*?)<\/sup>/gi, '^$1')
+    .replace(/<sub>(.*?)<\/sub>/gi, '_$1')
+    .replace(/<code>(.*?)<\/code>/gi, '`$1`')
     .replace(/<[^>]+>/g, ' ')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
@@ -31,9 +36,13 @@ const extractConstraints = (html = '') => {
     let liMatch;
     while ((liMatch = liRegex.exec(match[1])) !== null) {
       const text = liMatch[1]
+        .replace(/<sup>(.*?)<\/sup>/gi, '^$1')
+        .replace(/<sub>(.*?)<\/sub>/gi, '_$1')
+        .replace(/<code>(.*?)<\/code>/gi, '`$1`')
         .replace(/<[^>]+>/g, '')
         .replace(/&lt;/g, '<')
         .replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"')
         .replace(/&amp;/g, '&')
         .replace(/&nbsp;/g, ' ')
         .trim();
@@ -43,9 +52,106 @@ const extractConstraints = (html = '') => {
   return constraints;
 };
 
+/**
+ * Parses raw LeetCode input (e.g. "nums = [1,2,2,1,1,0], k = 2") into standard CP stdin lines
+ */
+const parseLeetCodeInput = (inputStr) => {
+  const parts = [];
+  let depth = 0;
+  let inQuote = false;
+  let current = '';
+
+  for (let i = 0; i < inputStr.length; i++) {
+    const c = inputStr[i];
+    if (c === '"' && (i === 0 || inputStr[i - 1] !== '\\')) inQuote = !inQuote;
+    if (!inQuote) {
+      if (c === '[' || c === '{' || c === '(') depth++;
+      else if (c === ']' || c === '}' || c === ')') depth--;
+      else if (c === ',' && depth === 0) {
+        parts.push(current.trim());
+        current = '';
+        continue;
+      }
+    }
+    current += c;
+  }
+  if (current.trim()) parts.push(current.trim());
+
+  const stdinLines = [];
+  const formatLines = [];
+
+  for (const part of parts) {
+    const eqIdx = part.indexOf('=');
+    if (eqIdx === -1) continue;
+    const name = part.slice(0, eqIdx).trim();
+    let valStr = part.slice(eqIdx + 1).trim();
+
+    // Check type of valStr
+    if (valStr.startsWith('[') && valStr.endsWith(']')) {
+      try {
+        const arr = JSON.parse(valStr);
+        if (Array.isArray(arr)) {
+          if (arr.length > 0 && Array.isArray(arr[0])) {
+            // 2D Array / Matrix
+            stdinLines.push(`${arr.length} ${arr[0].length}`);
+            arr.forEach((row) => stdinLines.push(row.join(' ')));
+            formatLines.push(`Dimensions R C followed by matrix elements of \`${name}\`.`);
+          } else {
+            // 1D Array
+            stdinLines.push(String(arr.length));
+            stdinLines.push(arr.join(' '));
+            formatLines.push(`Array length n followed by space-separated elements of \`${name}\`.`);
+          }
+          continue;
+        }
+      } catch {}
+    }
+
+    if (valStr.startsWith('"') && valStr.endsWith('"')) {
+      const s = valStr.slice(1, -1);
+      stdinLines.push(s);
+      formatLines.push(`String \`${name}\`.`);
+      continue;
+    }
+
+    stdinLines.push(valStr);
+    formatLines.push(`Value for \`${name}\`.`);
+  }
+
+  return {
+    stdin: stdinLines.join('\n') + '\n',
+    format: formatLines.length > 0 ? formatLines.join('\n') : 'Read values from standard input (stdin).',
+  };
+};
+
+/**
+ * Normalizes LeetCode output string into standard CP expected output
+ */
+const parseLeetCodeOutput = (outStr) => {
+  let cleaned = outStr.split('\n')[0].trim();
+  if (cleaned.startsWith('[') && cleaned.endsWith(']')) {
+    try {
+      const arr = JSON.parse(cleaned);
+      if (Array.isArray(arr)) {
+        if (arr.length > 0 && Array.isArray(arr[0])) {
+          return cleaned; // 2D array representation
+        }
+        return arr.join(' ');
+      }
+    } catch {}
+  }
+  if (cleaned.startsWith('"') && cleaned.endsWith('"')) {
+    return cleaned.slice(1, -1);
+  }
+  return cleaned;
+};
+
+/**
+ * Extracts and parses all examples from problem content
+ */
 const extractExamples = (html = '') => {
   const examples = [];
-  const regex = /<strong>Input:<\/strong>\s*([\s\S]*?)\n<strong>Output:<\/strong>\s*([\s\S]*?)(?:\n<strong>Explanation:<\/strong>\s*([\s\S]*?))?<\/pre>/gi;
+  const regex = /<strong>Input:<\/strong>\s*([\s\S]*?)\n<strong>Output:<\/strong>\s*([\s\S]*?)(?:\n<strong>Explanation:<\/strong>([\s\S]*?))?<\/pre>/gi;
   let match;
   while ((match = regex.exec(html)) !== null) {
     const rawInput = match[1].replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim();
@@ -53,39 +159,58 @@ const extractExamples = (html = '') => {
     const rawExplanation = match[3] ? match[3].replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim() : '';
 
     if (rawInput && rawOutput) {
-      examples.push({
-        input: rawInput,
-        output: rawOutput,
-        explanation: rawExplanation,
-      });
+      const parsedIn = parseLeetCodeInput(rawInput);
+      const parsedOut = parseLeetCodeOutput(rawOutput);
+
+      if (parsedIn.stdin.trim() && parsedOut) {
+        examples.push({
+          rawInput,
+          rawOutput,
+          stdin: parsedIn.stdin,
+          stdout: parsedOut,
+          inputFormat: parsedIn.format,
+          explanation: rawExplanation,
+        });
+      }
     }
   }
   return examples;
 };
 
 /**
- * Stream & parse problems from Hugging Face
+ * Stream & parse problems from Hugging Face dataset
  */
 const fetchHuggingFaceProblems = async ({
   split = 'test',
-  limit = 10,
+  limit = 100,
   difficulty = null,
   category = 'Algorithms',
 } = {}) => {
-  const url = `https://huggingface.co/datasets/whiskwhite/leetcode-complete/resolve/main/${split}.jsonl`;
-  const res = await fetch(url);
+  const localDatasetPath = path.join('/tmp', `${split}.jsonl`);
 
-  if (!res.ok) {
-    throw new Error(`Failed to fetch dataset from Hugging Face: HTTP ${res.status}`);
+  // Download dataset locally if not already present
+  if (!fs.existsSync(localDatasetPath)) {
+    console.log(`🌐 Downloading Hugging Face dataset (${split}.jsonl) to ${localDatasetPath}...`);
+    const url = `https://huggingface.co/datasets/whiskwhite/leetcode-complete/resolve/main/${split}.jsonl`;
+    execSync(`curl -L --retry 3 -o "${localDatasetPath}" "${url}"`, { stdio: 'inherit' });
   }
 
   const rl = readline.createInterface({
-    input: Readable.fromWeb(res.body),
+    input: fs.createReadStream(localDatasetPath),
     crlfDelay: Infinity,
   });
 
   const problems = [];
   const templates = getStarterTemplates();
+  const excludedTags = new Set([
+    'tree',
+    'binary tree',
+    'binary search tree',
+    'linked list',
+    'doubly-linked list',
+    'database',
+    'concurrency',
+  ]);
 
   for await (const line of rl) {
     if (!line.trim()) continue;
@@ -96,6 +221,10 @@ const fetchHuggingFaceProblems = async ({
       // Filters
       if (category && raw.category !== category) continue;
       if (difficulty && raw.difficulty !== difficulty) continue;
+
+      const tags = Array.isArray(raw.topic_tags) ? raw.topic_tags.map((t) => t.toLowerCase()) : ['algorithms'];
+      const hasExcludedTag = tags.some((t) => excludedTags.has(t));
+      if (hasExcludedTag) continue;
 
       const examples = extractExamples(raw.content);
       const constraints = extractConstraints(raw.content);
@@ -119,21 +248,38 @@ const fetchHuggingFaceProblems = async ({
 
       // Convert examples to testCases format
       const testCases = examples.map((ex, idx) => ({
-        input: ex.input + '\n',
-        expectedOutput: ex.output,
+        input: ex.stdin,
+        expectedOutput: ex.stdout,
         isHidden: idx > 0, // First example is public, rest are hidden
       }));
+
+      // If only 1 testcase is present, duplicate as hidden test case to ensure multi-case evaluation
+      if (testCases.length === 1) {
+        testCases.push({
+          input: testCases[0].input,
+          expectedOutput: testCases[0].expectedOutput,
+          isHidden: true,
+        });
+      }
+
+      const formattedExamples = examples.map((ex) => ({
+        input: ex.stdin.trim(),
+        output: ex.stdout.trim(),
+        explanation: ex.explanation,
+      }));
+
+      const primaryInputFormat = examples[0]?.inputFormat || 'Read values from standard input (stdin).';
 
       problems.push({
         title: raw.title,
         slug: raw.title_slug || raw.title.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
         difficulty: raw.difficulty,
-        tags: Array.isArray(raw.topic_tags) ? raw.topic_tags.map((t) => t.toLowerCase()) : ['algorithms'],
+        tags: tags.length > 0 ? tags : ['algorithms'],
         description: cleanedDesc,
-        inputFormat: 'Read from standard input (stdin) matching the problem specifications.',
+        inputFormat: primaryInputFormat,
         outputFormat: 'Print the required result to standard output (stdout).',
-        constraints: constraints.length > 0 ? constraints : ['Standard time and memory constraints apply.'],
-        examples,
+        constraints: constraints.length > 0 ? constraints : ['Standard competitive programming time and memory constraints apply.'],
+        examples: formattedExamples,
         testCases,
         starterCode: templates,
         referenceSolution: refSolution,

@@ -57,8 +57,14 @@ const run = async () => {
     const q = questionsToProcess[i];
     process.stdout.write(`  [${i + 1}/${questionsToProcess.length}] Verifying "${q.title}"... `);
 
-    // If question has a reference solution, verify against sandbox
-    if (q.referenceSolution && q.referenceSolution.trim()) {
+    // If question has a standalone CP main driver, verify against sandbox
+    const hasMainDriver =
+      q.referenceSolution &&
+      (q.referenceSolution.includes('public static void main') ||
+        q.referenceSolution.includes('int main(') ||
+        q.referenceSolution.includes('__main__'));
+
+    if (hasMainDriver) {
       const check = await verifyQuestionInSandbox(q);
       if (!check.passed) {
         console.log('⚠️ SKIPPED (Sandbox mismatch or non-standard I/O)');
@@ -213,7 +219,8 @@ const run = async () => {
     const cacheService = require('../../shared/services/cacheService');
     await cacheService.delPattern('cache:questions:*');
     await cacheService.delPattern('cache:teacher:questions:*');
-    console.log('🧹 Purged catalog and teacher question Redis caches.');
+    await cacheService.delPattern('cache:student:dash:*');
+    console.log('🧹 Purged catalog, dashboard, and teacher question Redis caches.');
   } catch (err) {
     console.warn('⚠️ Cache purge skipped:', err.message);
   }
