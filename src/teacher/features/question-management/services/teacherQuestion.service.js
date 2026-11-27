@@ -82,7 +82,7 @@ const listTeacherQuestions = async (userOrId, queryParams = {}) => {
   const limit = Math.min(parseInt(queryParams.limit, 10) || 20, 200);
   const skip = (page - 1) * limit;
 
-  const { status, difficulty, search, scope, createdBy, forAssessment } = queryParams;
+  const { status, difficulty, search, scope, createdBy, forAssessment, source } = queryParams;
 
   const user = typeof userOrId === 'object' && userOrId !== null ? userOrId : { _id: userOrId };
   const userId = user._id || userOrId;
@@ -100,7 +100,11 @@ const listTeacherQuestions = async (userOrId, queryParams = {}) => {
     // Scoping: If forAssessment or scope is 'all'/'college', allow teacher to view all college questions
     const isAllScope = scope === 'all' || scope === 'college' || forAssessment === 'true';
 
-    if (!isAllScope || createdBy === 'me') {
+    if (source === 'practice') {
+      query.createdBy = { $in: [null, undefined] };
+    } else if (source === 'faculty') {
+      query.createdBy = { $exists: true, $ne: null };
+    } else if (source === 'me' || !isAllScope || createdBy === 'me') {
       query.createdBy = userId;
     }
 
@@ -151,6 +155,13 @@ const listTeacherQuestions = async (userOrId, queryParams = {}) => {
       const obj = q.toObject();
       obj.submissionCount = countMap[q._id.toString()] || 0;
       obj.solvedCount = solvedMap[q._id.toString()] || 0;
+      const isFaculty = Boolean(q.createdBy && (q.createdBy.role === 'teacher' || q.createdBy.role === 'hod'));
+      obj.isFaculty = isFaculty;
+      obj.postedBy = {
+        teacherId: q.createdBy?._id || null,
+        name: q.createdBy?.fullName || (isFaculty ? 'Faculty Member' : 'Campus Platform'),
+        departmentCode: q.departmentId?.code || null,
+      };
       return obj;
     });
 

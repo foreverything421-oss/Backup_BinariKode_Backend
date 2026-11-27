@@ -145,9 +145,11 @@ const getPublishedQuestionDetail = async (id, user, collegeSettings = {}) => {
     if (!q) return null;
 
     const dto = q.toPublicDTO();
+    const isFaculty = Boolean(q.createdBy && (q.createdBy.role === 'teacher' || q.createdBy.role === 'hod'));
+    dto.isFaculty = isFaculty;
     dto.postedBy = {
-      teacherId: q.createdBy?._id,
-      name: q.createdBy?.fullName || 'Faculty Member',
+      teacherId: q.createdBy?._id || null,
+      name: q.createdBy?.fullName || (isFaculty ? 'Faculty Member' : 'Campus Platform'),
       departmentCode: q.departmentId?.code || null,
       departmentName: q.departmentId?.name || null,
     };
