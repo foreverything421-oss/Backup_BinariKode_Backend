@@ -335,7 +335,7 @@ const EditProfileModal = ({ isOpen, onClose, onProfileUpdated, currentData }) =>
             </div>
             <div className="grid grid-cols-2 gap-2 text-[11px]">
               <div>
-                <span className="text-stone-500 block">Roll Number:</span>
+                <span className="text-stone-500 block">Roll No:</span>
                 <span className="text-stone-300 font-medium truncate block">
                   {currentData?.rollNumber || user?.rollNumber || '—'}
                 </span>

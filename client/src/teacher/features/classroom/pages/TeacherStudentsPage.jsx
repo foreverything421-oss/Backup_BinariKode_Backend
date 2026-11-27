@@ -475,8 +475,8 @@ export default function TeacherStudentsPage() {
                             {inv.fullName || '—'}
                           </p>
                           {inv.rollNumber && (
-                            <p className="text-[11px] font-ibm-mono text-stone-400">
-                              Roll: {inv.rollNumber}
+                            <p className="text-[11px] font-ibm-mono text-stone-500 dark:text-stone-400">
+                              Roll No: {inv.rollNumber}
                             </p>
                           )}
                         </td>

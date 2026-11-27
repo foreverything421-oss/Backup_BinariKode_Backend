@@ -218,7 +218,7 @@ const TeacherAssessmentResultsPage = () => {
                       {top2.student?.fullName}
                     </p>
                     <span className="text-[10px] text-stone-500 font-ibm-mono">
-                      Roll: {top2.student?.rollNumber || '—'}
+                      Roll No: {top2.student?.rollNumber || '—'}
                     </span>
                   </div>
                   <div className="pt-1 border-t border-slate-200 dark:border-slate-800 flex justify-around text-xs font-ibm-mono">
@@ -245,7 +245,7 @@ const TeacherAssessmentResultsPage = () => {
                       {top1.student?.fullName}
                     </p>
                     <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 font-ibm-mono">
-                      Class Rank 1 • Roll: {top1.student?.rollNumber || '—'}
+                      Class Rank 1 • Roll No: {top1.student?.rollNumber || '—'}
                     </span>
                   </div>
                   <div className="pt-2 border-t border-amber-200 dark:border-amber-900/60 flex justify-around text-xs font-ibm-mono">
@@ -270,7 +270,7 @@ const TeacherAssessmentResultsPage = () => {
                       {top3.student?.fullName}
                     </p>
                     <span className="text-[10px] text-stone-500 font-ibm-mono">
-                      Roll: {top3.student?.rollNumber || '—'}
+                      Roll No: {top3.student?.rollNumber || '—'}
                     </span>
                   </div>
                   <div className="pt-1 border-t border-stone-200 dark:border-stone-800 flex justify-around text-xs font-ibm-mono">
@@ -331,7 +331,7 @@ const TeacherAssessmentResultsPage = () => {
                         <td className="px-5 py-3.5 font-semibold text-stone-900 dark:text-stone-100">
                           {r.student?.fullName || 'Unknown Student'}
                           <span className="block text-[11px] font-ibm-mono text-stone-400 font-normal">
-                            Roll: {r.student?.rollNumber || '—'} • {r.student?.email}
+                            Roll No: {r.student?.rollNumber || '—'} • {r.student?.email}
                           </span>
                         </td>
                         <td className="px-5 py-3.5 font-ibm-mono text-sm font-bold text-amber-700 dark:text-amber-400">
@@ -456,7 +456,7 @@ const TeacherAssessmentResultsPage = () => {
                   Proctoring Audit & Code Review: {selectedStudent.student?.fullName}
                 </h3>
                 <p className="text-xs text-stone-500 font-ibm-mono mt-0.5">
-                  Roll: {selectedStudent.student?.rollNumber || 'N/A'} • Score: {selectedStudent.totalScore}/{selectedStudent.maxScore} pts
+                  Roll No: {selectedStudent.student?.rollNumber || 'N/A'} • Score: {selectedStudent.totalScore}/{selectedStudent.maxScore} pts
                 </p>
               </div>
               <button

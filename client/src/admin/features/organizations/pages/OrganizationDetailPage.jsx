@@ -384,7 +384,7 @@ export const OrganizationDetailPage = () => {
                       <th className="py-3 px-4 font-semibold">User</th>
                       <th className="py-3 px-4 font-semibold">Role</th>
                       <th className="py-3 px-4 font-semibold">Department</th>
-                      <th className="py-3 px-4 font-semibold">Roll / Year</th>
+                      <th className="py-3 px-4 font-semibold">Roll No / Year</th>
                       <th className="py-3 px-4 font-semibold">Status</th>
                       <th className="py-3 px-4 font-semibold">Joined</th>
                     </tr>
