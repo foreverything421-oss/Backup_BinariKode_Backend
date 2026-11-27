@@ -35,8 +35,10 @@ const TeacherAssessmentFormPage = () => {
   // Audience Options & Selection
   const [audienceOptions, setAudienceOptions] = useState({
     departments: [],
-    passingYears: [2025, 2026, 2027, 2028, 2029],
+    passingYears: [],
     sections: [],
+    yearsByDepartment: {},
+    sectionsByDeptYear: {},
   });
   const [audienceMode, setAudienceMode] = useState('institute'); // 'institute' | 'department' | 'batch'
   const [selectedDeptId, setSelectedDeptId] = useState(user?.departmentId || '');
@@ -391,6 +393,30 @@ const TeacherAssessmentFormPage = () => {
     setSelectedSections((prev) => (prev.includes(sec) ? prev.filter((s) => s !== sec) : [...prev, sec]));
   };
 
+  // Compute enrolled passing years & sections dynamically for the selected department + batch year(s)
+  const availableYearsForDept =
+    (selectedDeptId && audienceOptions.yearsByDepartment?.[selectedDeptId]) ||
+    audienceOptions.passingYears ||
+    [];
+
+  const availableSectionsForSelection = (() => {
+    if (!selectedDeptId || selectedYears.length === 0) return [];
+    const set = new Set();
+    for (const yr of selectedYears) {
+      const list = audienceOptions.sectionsByDeptYear?.[`${selectedDeptId}:${yr}`] || [];
+      list.forEach((sec) => set.add(sec));
+    }
+    return Array.from(set).sort();
+  })();
+
+  // Prune any selectedSections that are no longer valid for the chosen department + years
+  useEffect(() => {
+    setSelectedSections((prev) => {
+      const filtered = prev.filter((sec) => availableSectionsForSelection.includes(sec));
+      return filtered.length === prev.length ? prev : filtered;
+    });
+  }, [selectedDeptId, selectedYears, audienceOptions]);
+
   return (
     <div className="space-y-6 max-w-4xl mx-auto animate-fade-in font-ibm-sans pb-12">
       {/* Header */}
@@ -587,49 +613,61 @@ const TeacherAssessmentFormPage = () => {
                 <div className="space-y-3">
                   <div>
                     <label className="label text-xs mb-1.5 block">Select Batch / Passing Year(s) *</label>
-                    <div className="flex flex-wrap gap-2">
-                      {audienceOptions.passingYears.map((yr) => {
-                        const checked = selectedYears.includes(yr);
-                        return (
-                          <button
-                            key={yr}
-                            type="button"
-                            onClick={() => toggleYear(yr)}
-                            className={`px-3 py-1 rounded-md text-xs font-ibm-mono border transition-colors cursor-pointer ${
-                              checked
-                                ? 'bg-amber-700 dark:bg-amber-600 text-white border-amber-700 dark:border-amber-600 font-bold'
-                                : 'bg-white dark:bg-[#141210] text-stone-700 dark:text-stone-300 border-[#e0dbce] dark:border-[#292524] hover:border-amber-500'
-                            }`}
-                          >
-                            Batch {yr}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {audienceOptions.sections?.length > 0 && (
-                    <div>
-                      <label className="label text-xs mb-1.5 block">Sections (Optional — leave empty for all sections)</label>
+                    {availableYearsForDept.length === 0 ? (
+                      <p className="text-[11px] font-ibm-mono text-stone-500">
+                        No verified students enrolled in this department yet.
+                      </p>
+                    ) : (
                       <div className="flex flex-wrap gap-2">
-                        {audienceOptions.sections.map((sec) => {
-                          const checked = selectedSections.includes(sec);
+                        {availableYearsForDept.map((yr) => {
+                          const checked = selectedYears.includes(yr);
                           return (
                             <button
-                              key={sec}
+                              key={yr}
                               type="button"
-                              onClick={() => toggleSection(sec)}
-                              className={`px-2.5 py-1 rounded-md text-xs font-ibm-mono border transition-colors cursor-pointer ${
+                              onClick={() => toggleYear(yr)}
+                              className={`px-3 py-1 rounded-md text-xs font-ibm-mono border transition-colors cursor-pointer ${
                                 checked
-                                  ? 'bg-blue-700 text-white border-blue-700 font-bold'
-                                  : 'bg-white dark:bg-[#141210] text-stone-700 dark:text-stone-300 border-[#e0dbce] dark:border-[#292524]'
+                                  ? 'bg-amber-700 dark:bg-amber-600 text-white border-amber-700 dark:border-amber-600 font-bold'
+                                  : 'bg-white dark:bg-[#141210] text-stone-700 dark:text-stone-300 border-[#e0dbce] dark:border-[#292524] hover:border-amber-500'
                               }`}
                             >
-                              Sec {sec}
+                              Batch {yr}
                             </button>
                           );
                         })}
                       </div>
+                    )}
+                  </div>
+
+                  {selectedYears.length > 0 && (
+                    <div>
+                      <label className="label text-xs mb-1.5 block">Sections (Optional — leave empty for all enrolled sections)</label>
+                      {availableSectionsForSelection.length === 0 ? (
+                        <p className="text-[11px] font-ibm-mono text-stone-500">
+                          No specific sections registered for the selected batch year(s) yet.
+                        </p>
+                      ) : (
+                        <div className="flex flex-wrap gap-2">
+                          {availableSectionsForSelection.map((sec) => {
+                            const checked = selectedSections.includes(sec);
+                            return (
+                              <button
+                                key={sec}
+                                type="button"
+                                onClick={() => toggleSection(sec)}
+                                className={`px-2.5 py-1 rounded-md text-xs font-ibm-mono border transition-colors cursor-pointer ${
+                                  checked
+                                    ? 'bg-blue-700 text-white border-blue-700 font-bold'
+                                    : 'bg-white dark:bg-[#141210] text-stone-700 dark:text-stone-300 border-[#e0dbce] dark:border-[#292524]'
+                                }`}
+                              >
+                                Sec {sec}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>

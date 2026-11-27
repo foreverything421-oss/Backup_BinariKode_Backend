@@ -551,28 +551,72 @@ const getAudienceOptions = async (userOrId) => {
     }
   }
 
-  const studentMatch = { role: 'student', isActive: { $ne: false } };
+  const studentMatch = {
+    role: 'student',
+    isActive: { $ne: false },
+    isEmailVerified: true,
+  };
   if (collegeId) studentMatch.collegeId = collegeId;
 
-  const [distinctYears, distinctSections] = await Promise.all([
-    User.distinct('passingYear', { ...studentMatch, passingYear: { $ne: null } }),
-    User.distinct('section', { ...studentMatch, section: { $nin: [null, ''] } }),
+  const groupedCohort = await User.aggregate([
+    { $match: studentMatch },
+    {
+      $group: {
+        _id: {
+          departmentId: '$departmentId',
+          passingYear: '$passingYear',
+        },
+        sections: { $addToSet: '$section' },
+      },
+    },
   ]);
 
-  const passingYears = distinctYears
-    .map(Number)
-    .filter((y) => !isNaN(y) && y > 2000)
-    .sort((a, b) => a - b);
+  const yearSet = new Set();
+  const sectionSet = new Set();
+  const yearsByDepartment = {};
+  const sectionsByDeptYear = {};
 
-  const sections = distinctSections
-    .map((s) => String(s).trim().toUpperCase())
-    .filter(Boolean)
-    .sort();
+  for (const row of groupedCohort) {
+    const deptKey = row._id.departmentId ? row._id.departmentId.toString() : 'none';
+    const yr = Number(row._id.passingYear);
+    const cleanSections = (row.sections || [])
+      .map((s) => (s ? String(s).trim().toUpperCase() : ''))
+      .filter(Boolean);
+
+    if (!isNaN(yr) && yr > 2000) {
+      yearSet.add(yr);
+      if (!yearsByDepartment[deptKey]) yearsByDepartment[deptKey] = new Set();
+      yearsByDepartment[deptKey].add(yr);
+
+      const dyKey = `${deptKey}:${yr}`;
+      if (!sectionsByDeptYear[dyKey]) sectionsByDeptYear[dyKey] = new Set();
+      cleanSections.forEach((sec) => sectionsByDeptYear[dyKey].add(sec));
+    }
+
+    const dAllKey = `${deptKey}:all`;
+    if (!sectionsByDeptYear[dAllKey]) sectionsByDeptYear[dAllKey] = new Set();
+    cleanSections.forEach((sec) => {
+      sectionSet.add(sec);
+      sectionsByDeptYear[dAllKey].add(sec);
+    });
+  }
+
+  const serializedYearsByDept = {};
+  for (const [k, s] of Object.entries(yearsByDepartment)) {
+    serializedYearsByDept[k] = Array.from(s).sort((a, b) => a - b);
+  }
+
+  const serializedSectionsByDeptYear = {};
+  for (const [k, s] of Object.entries(sectionsByDeptYear)) {
+    serializedSectionsByDeptYear[k] = Array.from(s).sort();
+  }
 
   return {
     departments,
-    passingYears: passingYears.length > 0 ? passingYears : [2025, 2026, 2027, 2028, 2029],
-    sections,
+    passingYears: Array.from(yearSet).sort((a, b) => a - b),
+    sections: Array.from(sectionSet).sort(),
+    yearsByDepartment: serializedYearsByDept,
+    sectionsByDeptYear: serializedSectionsByDeptYear,
   };
 };
 
