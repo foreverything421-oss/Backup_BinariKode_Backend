@@ -760,6 +760,92 @@ const resendDepartmentInvitation = async ({ departmentId, invitationId, invitedB
   };
 };
 
+/**
+ * Update an enrolled student's details (fullName, rollNumber, passingYear, section, isActive) by HOD.
+ */
+const updateDepartmentStudent = async ({
+  departmentId,
+  collegeId,
+  studentId,
+  fullName,
+  rollNumber,
+  passingYear,
+  section,
+  isActive,
+}) => {
+  const filter = {
+    _id: studentId,
+    role: 'student',
+    departmentId,
+    isDeleted: { $ne: true },
+  };
+  if (collegeId) filter.collegeId = collegeId;
+
+  const student = await User.findOne(filter);
+  if (!student) {
+    throw new ApiError(404, 'Student not found in your department.');
+  }
+
+  if (fullName !== undefined) {
+    const cleanName = String(fullName).trim();
+    if (!cleanName || cleanName.length < 2) {
+      throw new ApiError(400, 'Full name must be at least 2 characters.');
+    }
+    student.fullName = cleanName;
+  }
+
+  if (rollNumber !== undefined) {
+    const cleanRoll = rollNumber === null ? '' : String(rollNumber).trim();
+    student.rollNumber = cleanRoll || null;
+  }
+
+  if (passingYear !== undefined) {
+    if (passingYear === null || passingYear === '') {
+      student.passingYear = null;
+    } else {
+      const yr = Number(passingYear);
+      if (isNaN(yr) || yr < 2000 || yr > 2100) {
+        throw new ApiError(400, 'Invalid batch / passing year.');
+      }
+      student.passingYear = yr;
+    }
+  }
+
+  if (section !== undefined) {
+    const cleanSec = section === null ? '' : String(section).trim().toUpperCase();
+    student.section = cleanSec || null;
+  }
+
+  if (isActive !== undefined) {
+    student.isActive = Boolean(isActive);
+  }
+
+  student.isProfileComplete = Boolean(
+    student.fullName && student.rollNumber && student.passingYear && student.section
+  );
+
+  await student.save();
+
+  // Keep allowlist record in sync if present
+  await AuthorizedEmail.updateOne(
+    { collegeId: student.collegeId, email: student.email },
+    {
+      $set: {
+        fullName: student.fullName,
+        rollNumber: student.rollNumber,
+        passingYear: student.passingYear,
+        section: student.section,
+        ...(isActive !== undefined ? { isActive: student.isActive } : {}),
+      },
+    }
+  );
+
+  await invalidateDeptCaches(departmentId);
+  await cacheService.delPattern(`cache:student:dash:*:${student._id}*`);
+
+  return student.toSafeObject ? student.toSafeObject() : student;
+};
+
 module.exports = {
   getDepartmentOverview,
   listDepartmentTeachers,
@@ -775,4 +861,5 @@ module.exports = {
   listDepartmentStudentInvitations,
   revokeDepartmentStudentInvitation,
   resendDepartmentStudentInvitation,
+  updateDepartmentStudent,
 };
