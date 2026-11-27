@@ -13,6 +13,7 @@ export const teacherService = {
   getSubmission: (id) => api.get(`/teacher/submissions/${id}`),
   reviewSubmission: (id, data) => api.patch(`/teacher/submissions/${id}/review`, data),
   // Assessments
+  getAudienceOptions: () => api.get('/teacher/assessments/audience-options'),
   createAssessment: (data) => api.post('/teacher/assessments', data),
   getMyAssessments: (params) => api.get('/teacher/assessments', { params }),
   getAssessment: (id) => api.get(`/teacher/assessments/${id}`),

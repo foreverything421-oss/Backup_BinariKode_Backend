@@ -46,7 +46,15 @@ const getAssessmentResults = asyncHandler(async (req, res) => {
     .json(new ApiResponse(200, result, 'Assessment results retrieved.'));
 });
 
+const getAudienceOptions = asyncHandler(async (req, res) => {
+  const options = await assessmentService.getAudienceOptions(req.user);
+  return res
+    .status(200)
+    .json(new ApiResponse(200, options, 'Audience options retrieved successfully.'));
+});
+
 module.exports = {
+  getAudienceOptions,
   createAssessment,
   getMyAssessments,
   getAssessmentById,

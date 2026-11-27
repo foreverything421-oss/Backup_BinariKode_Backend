@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import {
   ArrowLeft, Clock, Cpu, Copy, Check, CheckCircle2,
-  AlertCircle, History, Terminal
+  AlertCircle, History, Terminal, User
 } from 'lucide-react';
 import { studentService } from '@/student/services/studentService';
 import toast from 'react-hot-toast';
@@ -101,6 +101,13 @@ const QuestionDetailPage = () => {
             <div className="flex items-center gap-1 text-stone-500 dark:text-stone-400 text-xs font-ibm-mono">
               <Cpu size={12} /> 256 MB RAM
             </div>
+            {question.isFaculty && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900/40 text-xs font-ibm-mono font-medium">
+                <User size={12} />
+                Authored by {question.postedBy?.name || 'Faculty Member'}
+                {question.postedBy?.departmentCode ? ` (${question.postedBy.departmentCode})` : ''}
+              </span>
+            )}
           </div>
 
           <h1 className="text-2xl sm:text-3xl font-extrabold text-stone-900 dark:text-stone-100 tracking-tight">

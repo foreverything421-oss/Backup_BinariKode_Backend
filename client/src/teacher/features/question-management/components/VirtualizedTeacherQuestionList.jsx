@@ -140,8 +140,21 @@ const VirtualizedTeacherQuestionList = ({
               className="h-[80px] px-5 flex items-center justify-between gap-4 hover:bg-stone-50/70 dark:hover:bg-[#1c1917]/50 transition-colors"
             >
               <div className="flex-1 min-w-0">
-                <div className="font-semibold text-sm text-stone-900 dark:text-stone-100 truncate" title={q.title}>
-                  {q.title}
+                <div className="flex items-center gap-2">
+                  <span className="font-semibold text-sm text-stone-900 dark:text-stone-100 truncate" title={q.title}>
+                    {q.title}
+                  </span>
+                  {scopeTab === 'all' && (
+                    q.isFaculty ? (
+                      <span className="text-[10px] font-ibm-mono px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900/40 shrink-0">
+                        By {q.postedBy?.name || q.createdBy?.fullName || 'Faculty'}
+                      </span>
+                    ) : (
+                      <span className="text-[10px] font-ibm-mono px-1.5 py-0.5 rounded bg-stone-100 dark:bg-stone-800 text-stone-500 dark:text-stone-400 border border-stone-200 dark:border-stone-700 shrink-0">
+                        Platform
+                      </span>
+                    )
+                  )}
                 </div>
                 <div className="flex items-center gap-1.5 mt-1 overflow-hidden">
                   {q.tags?.slice(0, 4).map((t) => (

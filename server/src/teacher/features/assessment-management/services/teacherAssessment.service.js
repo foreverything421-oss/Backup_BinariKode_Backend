@@ -120,6 +120,7 @@ const createAssessment = async (userOrId, data) => {
   });
 
   await cacheService.delPattern('cache:assessments:list:*');
+  await cacheService.delPattern('cache:student:assessments:*');
   notifyAssessmentAssigned(created);
   return created;
 };
@@ -531,7 +532,52 @@ const getAssessmentResults = async (userOrId, assessmentId) => {
   });
 };
 
+const getAudienceOptions = async (userOrId) => {
+  const user = typeof userOrId === 'object' && userOrId !== null ? userOrId : { _id: userOrId };
+  const collegeId = user.collegeId;
+  const userRole = user.role || 'teacher';
+
+  const deptFilter = { isActive: { $ne: false } };
+  if (collegeId) deptFilter.collegeId = collegeId;
+
+  let departments = await Department.find(deptFilter).select('name code').sort({ name: 1 }).lean();
+
+  if (userRole === 'teacher') {
+    const allowedIds = new Set(
+      [user.departmentId, ...(user.teachingDepartmentIds || [])].filter(Boolean).map((id) => id.toString())
+    );
+    if (allowedIds.size > 0) {
+      departments = departments.filter((d) => allowedIds.has(d._id.toString()));
+    }
+  }
+
+  const studentMatch = { role: 'student', isActive: { $ne: false } };
+  if (collegeId) studentMatch.collegeId = collegeId;
+
+  const [distinctYears, distinctSections] = await Promise.all([
+    User.distinct('passingYear', { ...studentMatch, passingYear: { $ne: null } }),
+    User.distinct('section', { ...studentMatch, section: { $nin: [null, ''] } }),
+  ]);
+
+  const passingYears = distinctYears
+    .map(Number)
+    .filter((y) => !isNaN(y) && y > 2000)
+    .sort((a, b) => a - b);
+
+  const sections = distinctSections
+    .map((s) => String(s).trim().toUpperCase())
+    .filter(Boolean)
+    .sort();
+
+  return {
+    departments,
+    passingYears: passingYears.length > 0 ? passingYears : [2025, 2026, 2027, 2028, 2029],
+    sections,
+  };
+};
+
 module.exports = {
+  getAudienceOptions,
   createAssessment,
   listTeacherAssessments,
   getTeacherAssessmentById,

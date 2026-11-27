@@ -127,7 +127,7 @@ const VirtualizedQuestionList = ({
         <div className="w-10 text-center shrink-0">Status</div>
         <div className="flex-1 min-w-0">Title</div>
         <div className="w-20 shrink-0 hidden sm:block">Difficulty</div>
-        <div className="w-24 shrink-0 hidden md:block">Category</div>
+        <div className="w-36 shrink-0 hidden md:block">Category</div>
         <div className="w-20 text-right shrink-0">Action</div>
       </div>
 
@@ -186,10 +186,13 @@ const VirtualizedQuestionList = ({
                   {getDifficultyBadge(q.difficulty)}
                 </div>
 
-                <div className="w-24 shrink-0 hidden md:block text-xs font-ibm-mono">
+                <div className="w-36 shrink-0 hidden md:block text-xs font-ibm-mono">
                   {q.isFaculty ? (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900/40 text-[11px] font-medium">
-                      Faculty
+                    <span
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900/40 text-[11px] font-medium max-w-full truncate"
+                      title={`Authored by ${q.postedBy?.name || 'Faculty Member'}`}
+                    >
+                      Faculty • {q.postedBy?.name || 'Instructor'}
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-400 border border-stone-200 dark:border-stone-700 text-[11px] font-medium">
