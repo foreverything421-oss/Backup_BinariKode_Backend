@@ -216,6 +216,30 @@ const resendInvitation = asyncHandler(async (req, res) => {
   res.status(200).json(result);
 });
 
+const updateStudent = asyncHandler(async (req, res) => {
+  const departmentId = req.departmentId || req.user.departmentId;
+  const collegeId = req.user.collegeId;
+  const { id } = req.params;
+  const { fullName, rollNumber, passingYear, section, isActive } = req.body;
+
+  const updated = await hodDepartmentService.updateDepartmentStudent({
+    departmentId,
+    collegeId,
+    studentId: id,
+    fullName,
+    rollNumber,
+    passingYear,
+    section,
+    isActive,
+  });
+
+  res.status(200).json({
+    success: true,
+    message: 'Student details updated successfully.',
+    data: updated,
+  });
+});
+
 module.exports = {
   getOverview,
   getTeachers,
@@ -231,5 +255,6 @@ module.exports = {
   getStudentInvitations,
   revokeStudentInvitation,
   resendStudentInvitation,
+  updateStudent,
   getTemplate,
 };

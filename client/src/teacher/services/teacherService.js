@@ -34,6 +34,7 @@ export const teacherService = {
 
   // Department Students Management (HOD)
   getDepartmentStudents: (params) => api.get('/department/students', { params }),
+  updateDepartmentStudent: (id, data) => api.patch(`/department/students/${id}`, data),
   inviteStudent: (data) => api.post('/department/students/invite', data),
   getDepartmentStudentInvitations: () => api.get('/department/students/invitations'),
   revokeStudentInvitation: (id) => api.delete(`/department/students/invitations/${id}`),

@@ -25,6 +25,7 @@ const {
   getStudentInvitations,
   revokeStudentInvitation,
   resendStudentInvitation,
+  updateStudent,
   getTemplate,
 } = require('../controllers/hodDepartment.controller');
 
@@ -68,6 +69,7 @@ router.post('/teachers/import', bulkImportLimiter, upload.single('file'), import
 
 // Student Cohort Management Routes
 router.get('/students', getStudents);
+router.patch('/students/:id', updateStudent);
 router.post('/students/invite', inviteEmailLimiter, inviteStudent);
 router.get('/students/invitations', getStudentInvitations);
 router.delete('/students/invitations/:id', revokeStudentInvitation);

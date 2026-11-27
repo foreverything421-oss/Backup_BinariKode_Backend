@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Users, Search, RefreshCw, Terminal,
   UserPlus, Upload, Mail, Clock, CheckCircle2, AlertCircle, X,
-  Trash2, Shield, Send, Loader2, BookOpen
+  Trash2, Shield, Send, Loader2, Edit2, Save
 } from 'lucide-react';
 import { teacherService } from '@/teacher/services/teacherService';
 import { useAuth } from '@/auth/hooks/useAuth';
@@ -37,6 +37,59 @@ export default function TeacherStudentsPage() {
 
   // Resend / Revoke loading state
   const [actionLoading, setActionLoading] = useState({});
+
+  // Edit Student Modal state (HOD)
+  const [editingStudent, setEditingStudent] = useState(null);
+  const [editForm, setEditForm] = useState({
+    fullName: '',
+    rollNumber: '',
+    passingYear: '',
+    section: '',
+    isActive: true,
+  });
+  const [savingStudent, setSavingStudent] = useState(false);
+
+  const openEditStudentModal = (student) => {
+    setEditingStudent(student);
+    setEditForm({
+      fullName: student.fullName || '',
+      rollNumber: student.rollNumber || '',
+      passingYear: student.passingYear || '',
+      section: student.section || '',
+      isActive: student.isActive !== false,
+    });
+  };
+
+  const handleSaveStudent = async (e) => {
+    e.preventDefault();
+    if (!editingStudent) return;
+    if (!editForm.fullName.trim() || editForm.fullName.trim().length < 2) {
+      toast.error('Full name must be at least 2 characters.');
+      return;
+    }
+
+    setSavingStudent(true);
+    try {
+      const payload = {
+        fullName: editForm.fullName.trim(),
+        rollNumber: editForm.rollNumber.trim() || null,
+        passingYear: editForm.passingYear ? Number(editForm.passingYear) : null,
+        section: editForm.section.trim().toUpperCase() || null,
+        isActive: editForm.isActive,
+      };
+      const res = await teacherService.updateDepartmentStudent(editingStudent._id, payload);
+      const updated = res.data?.data;
+      setStudents((prev) =>
+        prev.map((s) => (s._id === editingStudent._id ? { ...s, ...payload, ...updated } : s))
+      );
+      toast.success('Student details updated.');
+      setEditingStudent(null);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to update student details.');
+    } finally {
+      setSavingStudent(false);
+    }
+  };
 
   const fetchEnrolledStudents = useCallback(async (page = 1, append = false) => {
     if (append && isFetchingRef.current) return;
@@ -351,18 +404,19 @@ export default function TeacherStudentsPage() {
                   <th className="py-3 px-5">Email Address</th>
                   <th className="py-3 px-5">Cohort / Batch</th>
                   <th className="py-3 px-5 text-right">Status</th>
+                  {isHod && <th className="py-3 px-5 text-right">Actions</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100 dark:divide-stone-800/60 font-ibm-sans">
                 {loading ? (
                   <tr>
-                    <td colSpan={5} className="p-0">
-                      <TableRowsSkeleton rows={8} cols={5} />
+                    <td colSpan={isHod ? 6 : 5} className="p-0">
+                      <TableRowsSkeleton rows={8} cols={isHod ? 6 : 5} />
                     </td>
                   </tr>
                 ) : students.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="py-14 text-center text-stone-400">
+                    <td colSpan={isHod ? 6 : 5} className="py-14 text-center text-stone-400">
                       <Users size={32} className="mx-auto mb-2 opacity-40" />
                       No students found matching your criteria.
                     </td>
@@ -405,11 +459,28 @@ export default function TeacherStudentsPage() {
                         )}
                       </td>
                       <td className="py-3.5 px-5 text-right">
-                        <span className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 text-[11px] font-medium bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-500/20">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                          Enrolled
+                        <span className={`inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-0.5 rounded-full border ${
+                          s.isActive !== false
+                            ? 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/20'
+                            : 'text-stone-500 bg-stone-500/10 border-stone-500/20'
+                        }`}>
+                          <span className={`w-1.5 h-1.5 rounded-full ${s.isActive !== false ? 'bg-emerald-500' : 'bg-stone-400'}`}></span>
+                          {s.isActive !== false ? 'Enrolled' : 'Inactive'}
                         </span>
                       </td>
+                      {isHod && (
+                        <td className="py-3.5 px-5 text-right">
+                          <button
+                            type="button"
+                            onClick={() => openEditStudentModal(s)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-ibm-mono font-medium border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300 hover:border-amber-500 hover:text-amber-700 dark:hover:text-amber-400 transition-colors cursor-pointer"
+                            title="Edit Student Details"
+                          >
+                            <Edit2 size={12} />
+                            Edit
+                          </button>
+                        </td>
+                      )}
                     </tr>
                   ))
                 )}
@@ -660,10 +731,129 @@ export default function TeacherStudentsPage() {
           type="students"
           onUpload={(formData) => teacherService.importStudentsCsv(formData)}
           onSuccess={() => {
-            fetchEnrolledStudents(1);
+            fetchEnrolledStudents(1, false);
             fetchInvitations();
           }}
         />
+      )}
+
+      {/* Edit Student Details Modal (HOD Only) */}
+      {editingStudent && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
+          <div className="card w-full max-w-md bg-white dark:bg-[#141210] border border-stone-200 dark:border-stone-800 shadow-2xl p-6 relative animate-slide-up">
+            <button
+              onClick={() => setEditingStudent(null)}
+              className="absolute right-4 top-4 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 cursor-pointer"
+            >
+              <X size={18} />
+            </button>
+
+            <div className="mb-4">
+              <h2 className="text-base font-bold text-stone-900 dark:text-stone-100">
+                Edit Student Details
+              </h2>
+              <p className="text-xs text-stone-500 dark:text-stone-400 font-ibm-mono mt-0.5">
+                {editingStudent.email}
+              </p>
+            </div>
+
+            <form onSubmit={handleSaveStudent} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1">
+                  Full Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editForm.fullName}
+                  onChange={(e) => setEditForm((p) => ({ ...p, fullName: e.target.value }))}
+                  className="input-field w-full text-xs"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1">
+                  Roll No
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. 0105CS241432"
+                  value={editForm.rollNumber}
+                  onChange={(e) => setEditForm((p) => ({ ...p, rollNumber: e.target.value }))}
+                  className="input-field w-full text-xs font-ibm-mono"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1">
+                    Batch / Passing Year
+                  </label>
+                  <input
+                    type="number"
+                    min={2020}
+                    max={2040}
+                    placeholder="e.g. 2028"
+                    value={editForm.passingYear}
+                    onChange={(e) => setEditForm((p) => ({ ...p, passingYear: e.target.value }))}
+                    className="input-field w-full text-xs font-ibm-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1">
+                    Section
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={10}
+                    placeholder="e.g. F"
+                    value={editForm.section}
+                    onChange={(e) => setEditForm((p) => ({ ...p, section: e.target.value.toUpperCase() }))}
+                    className="input-field w-full text-xs font-ibm-mono uppercase"
+                  />
+                </div>
+              </div>
+
+              <label className="flex items-center gap-2.5 text-xs text-stone-700 dark:text-stone-300 cursor-pointer select-none pt-1">
+                <input
+                  type="checkbox"
+                  checked={editForm.isActive}
+                  onChange={(e) => setEditForm((p) => ({ ...p, isActive: e.target.checked }))}
+                  className="h-4 w-4 accent-amber-600 rounded cursor-pointer"
+                />
+                <span>Account Active (can log in &amp; take assessments)</span>
+              </label>
+
+              <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-stone-200 dark:border-stone-800">
+                <button
+                  type="button"
+                  onClick={() => setEditingStudent(null)}
+                  disabled={savingStudent}
+                  className="btn-secondary text-xs cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingStudent}
+                  className="btn-primary text-xs flex items-center gap-1.5 cursor-pointer"
+                >
+                  {savingStudent ? (
+                    <>
+                      <Loader2 size={14} className="animate-spin" />
+                      <span>Saving...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Save size={14} />
+                      <span>Save Changes</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   );
