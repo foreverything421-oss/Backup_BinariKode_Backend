@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import platformService from '@/admin/services/platformService';
 import CreateOrganizationModal from '../components/CreateOrganizationModal';
+import { TableRowsSkeleton } from '@/shared/components/DashboardSkeletons';
 import toast from 'react-hot-toast';
 
 export const SuperAdminDashboardHub = ({ onSwitchToCampusView }) => {
@@ -385,8 +386,8 @@ export const SuperAdminDashboardHub = ({ onSwitchToCampusView }) => {
       {activeTab === 'organizations' && (
         <div className="bg-white dark:bg-[#141210] border border-[#e0dbce] dark:border-[#292524] rounded-xl overflow-hidden shadow-2xs">
           {loading ? (
-            <div className="p-12 text-center text-xs text-stone-400 font-ibm-mono">
-              Loading enrolled organizations...
+            <div className="p-2">
+              <TableRowsSkeleton rows={5} cols={5} />
             </div>
           ) : colleges.length === 0 ? (
             <div className="p-12 text-center space-y-3">

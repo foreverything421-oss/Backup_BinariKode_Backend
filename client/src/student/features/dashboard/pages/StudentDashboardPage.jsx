@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { TableRowsSkeleton, CardGridSkeleton } from '@/shared/components/DashboardSkeletons';
 import {
   Code2,
   CheckCircle2,
@@ -645,10 +646,7 @@ const StudentDashboardPage = () => {
             </div>
 
             {loading ? (
-              <div className="py-12 text-center text-stone-500 dark:text-stone-400 text-xs">
-                <div className="spinner w-6 h-6 mx-auto mb-2" />
-                Loading recent accepted submissions...
-              </div>
+              <TableRowsSkeleton rows={4} cols={4} />
             ) : recentAccepted.length === 0 ? (
               <div className="py-10 text-center text-stone-500 dark:text-stone-400 text-xs font-ibm-mono">
                 No accepted solutions yet. Solve a problem from the catalog or participate in an assessment!
@@ -729,9 +727,7 @@ const StudentDashboardPage = () => {
             </div>
 
             {loading ? (
-              <div className="py-8 text-center text-stone-500 dark:text-stone-400 text-xs">
-                Loading recommendations...
-              </div>
+              <CardGridSkeleton count={3} />
             ) : recommendedQuestions.length === 0 ? (
               <div className="py-6 text-center text-stone-500 dark:text-stone-400 text-xs font-ibm-mono">
                 No new challenges found.

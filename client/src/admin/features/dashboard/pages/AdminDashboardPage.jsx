@@ -7,6 +7,7 @@ import {
 import { adminService } from '@/admin/services/adminService';
 import { useAuth } from '@/auth/hooks/useAuth';
 import SuperAdminDashboardHub from '../../organizations/pages/SuperAdminDashboardHub';
+import { StatValueSkeleton, TableRowsSkeleton } from '@/shared/components/DashboardSkeletons';
 import toast from 'react-hot-toast';
 
 const AdminDashboardPage = () => {
@@ -192,7 +193,7 @@ const AdminDashboardPage = () => {
                 <Icon size={16} className={color} />
               </div>
             </div>
-            <div className="stat-value">{loading ? '...' : value}</div>
+            <div className="stat-value">{loading ? <StatValueSkeleton /> : value}</div>
             <p className="text-xs text-stone-500 dark:text-stone-400 font-ibm-mono">{subtitle}</p>
           </div>
         ))}
@@ -285,7 +286,13 @@ const AdminDashboardPage = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#e0dbce]/60 dark:divide-[#292524]/60 font-ibm-sans">
-                {recentEmails.length === 0 ? (
+                {loading ? (
+                  <tr>
+                    <td colSpan={4} className="p-0">
+                      <TableRowsSkeleton rows={5} cols={4} />
+                    </td>
+                  </tr>
+                ) : recentEmails.length === 0 ? (
                   <tr>
                     <td colSpan={4} className="py-6 text-center text-stone-500 dark:text-stone-400 text-xs font-ibm-mono">
                       No emails authorized yet.

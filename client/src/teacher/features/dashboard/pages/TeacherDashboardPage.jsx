@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/auth/hooks/useAuth';
 import { teacherService } from '@/teacher/services/teacherService';
+import { StatValueSkeleton, TableRowsSkeleton } from '@/shared/components/DashboardSkeletons';
 import toast from 'react-hot-toast';
 
 const TeacherDashboardPage = () => {
@@ -147,7 +148,9 @@ const TeacherDashboardPage = () => {
               <BookOpen size={16} />
             </div>
           </div>
-          <div className="stat-value text-stone-900 dark:text-stone-100">{loading ? '...' : totalQuestions}</div>
+          <div className="stat-value text-stone-900 dark:text-stone-100">
+            {loading ? <StatValueSkeleton /> : totalQuestions}
+          </div>
           <p className="text-xs text-stone-500 dark:text-stone-400 font-ibm-mono">{publishedCount} published live</p>
         </Link>
 
@@ -160,7 +163,9 @@ const TeacherDashboardPage = () => {
               <Users size={16} />
             </div>
           </div>
-          <div className="stat-value text-emerald-800 dark:text-emerald-400">{loading ? '...' : studentCount}</div>
+          <div className="stat-value text-emerald-800 dark:text-emerald-400">
+            {loading ? <StatValueSkeleton /> : studentCount}
+          </div>
           <p className="text-xs text-stone-500 dark:text-stone-400 font-ibm-mono">Enrolled student cohort</p>
         </Link>
 
@@ -174,7 +179,7 @@ const TeacherDashboardPage = () => {
             </div>
           </div>
           <div className="stat-value text-sky-700 dark:text-sky-400">
-            {loading ? '...' : totalAssessments}
+            {loading ? <StatValueSkeleton /> : totalAssessments}
           </div>
           <p className="text-xs text-stone-500 dark:text-stone-400 font-ibm-mono">
             {liveAssessments.length > 0
@@ -277,7 +282,13 @@ const TeacherDashboardPage = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#e0dbce]/60 dark:divide-[#292524]/60 font-ibm-sans">
-                {questions.length === 0 ? (
+                {loading ? (
+                  <tr>
+                    <td colSpan={4} className="p-0">
+                      <TableRowsSkeleton rows={4} cols={4} />
+                    </td>
+                  </tr>
+                ) : questions.length === 0 ? (
                   <tr>
                     <td colSpan={4} className="py-8 text-center text-stone-500 dark:text-stone-400 text-xs font-ibm-mono">
                       No questions created yet. Click &quot;Create New Question&quot; to begin.
