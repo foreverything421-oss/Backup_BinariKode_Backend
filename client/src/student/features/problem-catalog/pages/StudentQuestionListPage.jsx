@@ -1,12 +1,14 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
-  BookOpen, Search, CheckCircle2, AlertCircle,
-  Terminal, ArrowRight, RefreshCw, ChevronLeft, ChevronRight,
+  BookOpen, Search, Terminal, RefreshCw,
   GraduationCap, Code2, Tag, X
 } from 'lucide-react';
 import { studentService } from '@/student/services/studentService';
+import VirtualizedQuestionList, { QuestionRowSkeleton } from '../components/VirtualizedQuestionList';
 import toast from 'react-hot-toast';
+
+const PAGE_SIZE = 30;
 
 const POPULAR_TOPICS = [
   { value: 'array', label: 'Array' },
@@ -34,11 +36,15 @@ const StudentQuestionListPage = () => {
 
   const [questions, setQuestions] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [pagination, setPagination] = useState({ page: 1, limit: 100, total: 0, totalPages: 1 });
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [pagination, setPagination] = useState({ page: 1, limit: PAGE_SIZE, total: 0, totalPages: 1 });
   const [search, setSearch] = useState('');
   const [difficulty, setDifficulty] = useState('');
   const [selectedTag, setSelectedTag] = useState(initialTag);
   const [source, setSource] = useState('');
+
+  const loadMoreRef = useRef(null);
+  const isFetchingRef = useRef(false);
 
   // Sync state if URL searchParams change externally (e.g. back/forward navigation)
   useEffect(() => {
@@ -61,147 +67,70 @@ const StudentQuestionListPage = () => {
     });
   };
 
-  const fetchQuestions = useCallback(async (page = 1) => {
-    setLoading(true);
+  const fetchQuestions = useCallback(async (page = 1, append = false) => {
+    if (append && isFetchingRef.current) return;
+    isFetchingRef.current = true;
+    if (append) {
+      setLoadingMore(true);
+    } else {
+      setLoading(true);
+    }
+
     try {
       const params = {
         page,
-        limit: pagination.limit,
+        limit: PAGE_SIZE,
         search: search || undefined,
         difficulty: difficulty || undefined,
         tag: selectedTag || undefined,
         source: source || undefined,
       };
       const res = await studentService.getQuestions(params);
-      setQuestions(res.data.data.questions || []);
-      setPagination(res.data.data.pagination);
-    } catch (err) {
+      const incoming = res.data.data.questions || [];
+      const nextPagination = res.data.data.pagination || { page, limit: PAGE_SIZE, total: incoming.length, totalPages: 1 };
+
+      setQuestions((prev) => {
+        if (!append) return incoming;
+        const seen = new Set(prev.map((q) => q._id));
+        const uniqueIncoming = incoming.filter((q) => !seen.has(q._id));
+        return [...prev, ...uniqueIncoming];
+      });
+      setPagination(nextPagination);
+    } catch {
       toast.error('Failed to load coding questions.');
     } finally {
+      isFetchingRef.current = false;
       setLoading(false);
+      setLoadingMore(false);
     }
-  }, [difficulty, pagination.limit, search, selectedTag, source]);
+  }, [difficulty, search, selectedTag, source]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      fetchQuestions(1);
+      fetchQuestions(1, false);
     }, 300);
     return () => clearTimeout(timer);
   }, [fetchQuestions]);
 
-  const getDifficultyBadge = (diff) => {
-    switch (diff) {
-      case 'Easy':
-        return <span className="badge-easy">Easy</span>;
-      case 'Medium':
-        return <span className="badge-medium">Medium</span>;
-      default:
-        return <span className="badge-hard">Hard</span>;
-    }
-  };
+  const hasMore = pagination.page < pagination.totalPages;
 
-  const getUserStatusIcon = (status) => {
-    switch (status) {
-      case 'accepted':
-        return <CheckCircle2 size={16} className="text-emerald-600 dark:text-emerald-400 mx-auto" title="Solved" />;
-      case 'attempted':
-        return <AlertCircle size={16} className="text-amber-600 dark:text-amber-400 mx-auto" title="Attempted" />;
-      default:
-        return <span className="text-stone-300 dark:text-stone-600 font-mono text-xs select-none">—</span>;
-    }
-  };
+  // Infinite scroll IntersectionObserver
+  useEffect(() => {
+    const sentinel = loadMoreRef.current;
+    if (!sentinel || !hasMore || loading) return;
 
-  const facultyQuestions = useMemo(
-    () => questions.filter((q) => q.isFaculty),
-    [questions]
-  );
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting && !isFetchingRef.current && hasMore) {
+          fetchQuestions(pagination.page + 1, true);
+        }
+      },
+      { rootMargin: '300px' }
+    );
 
-  const practiceQuestions = useMemo(
-    () => questions.filter((q) => !q.isFaculty),
-    [questions]
-  );
-
-  const renderQuestionTable = (list, startIndex = 1) => (
-    <div className="card p-0 overflow-hidden shadow-sm border border-[#e0dbce] dark:border-[#292524]">
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm font-ibm-sans">
-          <thead className="bg-[#f6f4ee] dark:bg-[#141210] border-b border-[#e0dbce] dark:border-[#292524] text-xs uppercase text-stone-500 dark:text-stone-400 font-semibold font-ibm-mono">
-            <tr>
-              <th className="w-12 px-4 py-3 text-center">Status</th>
-              <th className="px-5 py-3">Title</th>
-              <th className="px-5 py-3 w-28">Difficulty</th>
-              <th className="px-5 py-3 w-36">Category</th>
-              <th className="px-5 py-3 text-right w-24">Action</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[#e0dbce]/60 dark:divide-[#292524]/60 font-ibm-sans">
-            {list.map((q, idx) => (
-              <tr
-                key={q._id}
-                className="hover:bg-amber-50/40 dark:hover:bg-[#1c1917]/60 transition-colors group"
-              >
-                <td className="px-4 py-3.5 text-center">
-                  {getUserStatusIcon(q.userStatus)}
-                </td>
-                <td className="px-5 py-3.5">
-                  <Link
-                    to={`/student/questions/${q._id}`}
-                    className="font-semibold text-stone-900 dark:text-stone-100 group-hover:text-amber-700 dark:group-hover:text-amber-400 transition-colors"
-                  >
-                    {startIndex + idx}. {q.title}
-                  </Link>
-                  {q.tags && q.tags.length > 0 && (
-                    <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-                      {q.tags.slice(0, 3).map((t) => (
-                        <button
-                          key={t}
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleTagChange(t.toLowerCase().trim());
-                          }}
-                          className={`text-[10px] font-ibm-mono px-1.5 py-0.5 rounded border transition-colors cursor-pointer ${
-                            selectedTag === t.toLowerCase().trim()
-                              ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700/60 font-semibold'
-                              : 'bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200 border-stone-200 dark:border-stone-700/60'
-                          }`}
-                          title={`Filter by ${t}`}
-                        >
-                          #{t}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </td>
-                <td className="px-5 py-3.5">
-                  {getDifficultyBadge(q.difficulty)}
-                </td>
-                <td className="px-5 py-3.5 text-xs font-ibm-mono">
-                  {q.isFaculty ? (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900/40 text-[11px] font-medium">
-                      Faculty
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-400 border border-stone-200 dark:border-stone-700 text-[11px] font-medium">
-                      Practice
-                    </span>
-                  )}
-                </td>
-                <td className="px-5 py-3.5 text-right">
-                  <Link
-                    to={`/student/questions/${q._id}`}
-                    className="btn-secondary btn-sm inline-flex items-center gap-1 text-xs py-1 px-2.5 font-ibm-mono font-medium group-hover:border-amber-600/40 group-hover:text-amber-700 dark:group-hover:text-amber-400"
-                  >
-                    Solve <ArrowRight size={12} className="transition-transform group-hover:translate-x-0.5" />
-                  </Link>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMore, loading, pagination.page, fetchQuestions]);
 
   return (
     <div className="space-y-6 animate-fade-in font-ibm-sans">
@@ -221,9 +150,9 @@ const StudentQuestionListPage = () => {
       {/* Section Filter Pills */}
       <div className="flex items-center gap-2 border-b border-[#e0dbce] dark:border-[#292524] pb-2">
         {[
-          { label: 'All Problems', value: '', count: questions.length, icon: null },
-          { label: 'Faculty Questions', value: 'faculty', count: facultyQuestions.length, icon: GraduationCap },
-          { label: 'Practice Problems', value: 'practice', count: practiceQuestions.length, icon: Code2 },
+          { label: 'All Problems', value: '', icon: null },
+          { label: 'Faculty Questions', value: 'faculty', icon: GraduationCap },
+          { label: 'Practice Problems', value: 'practice', icon: Code2 },
         ].map((tab) => {
           const Icon = tab.icon;
           const isActive = source === tab.value;
@@ -239,11 +168,9 @@ const StudentQuestionListPage = () => {
             >
               {Icon && <Icon size={14} />}
               {tab.label}
-              {!loading && (
-                <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-ibm-mono ${
-                  isActive ? 'bg-white/20 text-white' : 'bg-stone-200 dark:bg-stone-800 text-stone-600 dark:text-stone-300'
-                }`}>
-                  {tab.count}
+              {isActive && !loading && (
+                <span className="text-[10px] px-1.5 py-0.2 rounded-full font-ibm-mono bg-white/20 text-white">
+                  {pagination.total}
                 </span>
               )}
             </button>
@@ -303,7 +230,7 @@ const StudentQuestionListPage = () => {
               </button>
             ))}
             <button
-              onClick={() => fetchQuestions(1)}
+              onClick={() => fetchQuestions(1, false)}
               className="p-1.5 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200 ml-1 cursor-pointer"
               title="Refresh"
             >
@@ -370,11 +297,17 @@ const StudentQuestionListPage = () => {
         </div>
       )}
 
-      {/* Main Content Area: Grouped or Filtered Sections */}
+      {/* Main Content Area: Virtualized FlatList + Skeleton Loading */}
       {loading ? (
-        <div className="py-24 text-center text-stone-500 dark:text-stone-400 card">
-          <div className="spinner w-8 h-8 mx-auto mb-2" />
-          Loading challenges...
+        <div className="card p-0 overflow-hidden shadow-sm border border-[#e0dbce] dark:border-[#292524]">
+          <div className="bg-[#f6f4ee] dark:bg-[#141210] border-b border-[#e0dbce] dark:border-[#292524] text-xs uppercase text-stone-500 dark:text-stone-400 font-semibold font-ibm-mono px-4 sm:px-5 py-3 flex items-center gap-4">
+            <div className="w-10 text-center shrink-0">Status</div>
+            <div className="flex-1 min-w-0">Title</div>
+            <div className="w-20 shrink-0 hidden sm:block">Difficulty</div>
+            <div className="w-24 shrink-0 hidden md:block">Category</div>
+            <div className="w-20 text-right shrink-0">Action</div>
+          </div>
+          <QuestionRowSkeleton count={10} />
         </div>
       ) : questions.length === 0 ? (
         <div className="card text-center py-16">
@@ -384,102 +317,30 @@ const StudentQuestionListPage = () => {
             There are currently no published questions matching your search filters.
           </p>
         </div>
-      ) : source === '' ? (
-        /* When "All Problems" is selected: Render BOTH sections on the same page at one place! */
-        <div className="space-y-8">
-          {/* Section 1: Faculty Questions */}
-          {facultyQuestions.length > 0 && (
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="p-1.5 rounded-md bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300">
-                    <GraduationCap size={16} />
-                  </div>
-                  <div>
-                    <h3 className="text-base font-bold text-stone-900 dark:text-stone-100 tracking-tight">
-                      Faculty Assigned Questions
-                    </h3>
-                    <p className="text-xs text-stone-500 dark:text-stone-400 font-ibm-sans">
-                      Course problems curated and assigned by college instructors
-                    </p>
-                  </div>
-                </div>
-                <span className="text-xs font-ibm-mono bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 px-2.5 py-1 rounded-full border border-blue-200 dark:border-blue-900/40">
-                  {facultyQuestions.length} Problems
-                </span>
-              </div>
-              {renderQuestionTable(facultyQuestions, 1)}
-            </div>
-          )}
-
-          {/* Section 2: Practice Problems */}
-          {practiceQuestions.length > 0 && (
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="p-1.5 rounded-md bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400">
-                    <Code2 size={16} />
-                  </div>
-                  <div>
-                    <h3 className="text-base font-bold text-stone-900 dark:text-stone-100 tracking-tight">
-                      Practice Problems
-                    </h3>
-                    <p className="text-xs text-stone-500 dark:text-stone-400 font-ibm-sans">
-                      Core competitive programming, algorithm, and data structure challenges
-                    </p>
-                  </div>
-                </div>
-                <span className="text-xs font-ibm-mono bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 px-2.5 py-1 rounded-full border border-amber-200 dark:border-amber-900/40">
-                  {practiceQuestions.length} Problems
-                </span>
-              </div>
-              {renderQuestionTable(practiceQuestions, facultyQuestions.length + 1)}
-            </div>
-          )}
-        </div>
       ) : (
-        /* When filtered to specific tab (Faculty or Practice) */
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-stone-800 dark:text-stone-200 flex items-center gap-2">
-              {source === 'faculty' ? <GraduationCap size={16} /> : <Code2 size={16} />}
-              {source === 'faculty' ? 'Faculty Assigned Questions' : 'Practice Problems'}
-            </h3>
-            <span className="text-xs font-ibm-mono text-stone-500 dark:text-stone-400">
-              {questions.length} Problems
-            </span>
-          </div>
-          {renderQuestionTable(questions, 1)}
-        </div>
+        <VirtualizedQuestionList
+          items={questions}
+          selectedTag={selectedTag}
+          onTagClick={handleTagChange}
+          loadingMore={loadingMore}
+        />
       )}
 
-      {/* Summary Footer - All at one place, no page switching */}
+      {/* Infinite Scroll Sentinel & Status Footer */}
+      <div ref={loadMoreRef} className="h-2" />
+
       {!loading && pagination.total > 0 && (
         <div className="flex items-center justify-between card p-3 text-xs text-stone-600 dark:text-stone-300 font-ibm-mono">
           <div>
-            Showing all {questions.length} of {pagination.total} questions at one place
+            Loaded {questions.length} of {pagination.total} questions
           </div>
-          {pagination.totalPages > 1 && (
-            <div className="flex items-center gap-2">
-              <button
-                disabled={pagination.page <= 1}
-                onClick={() => fetchQuestions(pagination.page - 1)}
-                className="btn-secondary btn-sm disabled:opacity-40"
-              >
-                <ChevronLeft size={14} /> Previous
-              </button>
-              <span className="px-2 font-medium text-stone-800 dark:text-stone-200">
-                Page {pagination.page} of {pagination.totalPages}
-              </span>
-              <button
-                disabled={pagination.page >= pagination.totalPages}
-                onClick={() => fetchQuestions(pagination.page + 1)}
-                className="btn-secondary btn-sm disabled:opacity-40"
-              >
-                Next <ChevronRight size={14} />
-              </button>
-            </div>
-          )}
+          <div className="text-stone-500 dark:text-stone-400">
+            {loadingMore
+              ? 'Loading more questions...'
+              : hasMore
+                ? 'Scroll down to load more'
+                : 'All questions loaded'}
+          </div>
         </div>
       )}
     </div>
