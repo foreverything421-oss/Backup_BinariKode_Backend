@@ -16,9 +16,9 @@ const executeCustomCode = async (questionId, { sourceCode, language = 'java', cu
   const timeLimitMs = question.timeLimitMs || 5000;
   const memoryLimitKb = question.memoryLimitKb || 262144;
 
-  // If user provided custom stdin, execute single run with their input
+  // If user provided custom stdin, execute single run with their input (high priority = 1)
   if (customInput && customInput.trim()) {
-    const result = await runCode(sourceCode, language, customInput, timeLimitMs, memoryLimitKb);
+    const result = await runCode(sourceCode, language, customInput, timeLimitMs, memoryLimitKb, { priority: 1 });
 
     // Determine expected output to compare against
     let targetExpected = expectedOutput;
@@ -64,7 +64,7 @@ const executeCustomCode = async (questionId, { sourceCode, language = 'java', cu
   // Without custom stdin, evaluate against question test cases (public and hidden)
   const testCases = question.testCases || [];
   if (testCases.length === 0) {
-    const result = await runCode(sourceCode, language, '', timeLimitMs, memoryLimitKb);
+    const result = await runCode(sourceCode, language, '', timeLimitMs, memoryLimitKb, { priority: 1 });
     return {
       stdout: result.stdout,
       stderr: result.stderr,
