@@ -2,9 +2,35 @@ const submissionService = require('../services/submission.service');
 const ApiResponse = require('../../../../shared/utils/ApiResponse');
 const ApiError = require('../../../../shared/utils/ApiError');
 const asyncHandler = require('../../../../shared/utils/asyncHandler');
+const { redis, isRedisConnected } = require('../../../../shared/config/redis');
 
-// Track active in-flight submissions to prevent double-submit running duplicate suites
+// In-memory fallback lock when Redis is offline
 const activeSubmissions = new Set();
+
+const acquireSubmitLock = async (userKey) => {
+  if (isRedisConnected()) {
+    try {
+      const ok = await redis.set(`lock:submit:${userKey}`, '1', 'EX', 60, 'NX');
+      return ok === 'OK';
+    } catch {
+      // fall through to local lock
+    }
+  }
+  if (activeSubmissions.has(userKey)) return false;
+  activeSubmissions.add(userKey);
+  return true;
+};
+
+const releaseSubmitLock = async (userKey) => {
+  activeSubmissions.delete(userKey);
+  if (isRedisConnected()) {
+    try {
+      await redis.del(`lock:submit:${userKey}`);
+    } catch {
+      // ignore
+    }
+  }
+};
 
 /**
  * POST /api/v1/questions/:id/submissions
@@ -16,14 +42,13 @@ const submitCode = asyncHandler(async (req, res) => {
 
   const userKey = req.user?._id ? req.user._id.toString() : req.ip;
 
-  if (activeSubmissions.has(userKey)) {
+  const locked = await acquireSubmitLock(userKey);
+  if (!locked) {
     throw new ApiError(
       409,
       'A code submission is already being evaluated. Please wait for test cases to complete.'
     );
   }
-
-  activeSubmissions.add(userKey);
 
   try {
     const result = await submissionService.submitAndEvaluateCode(id, req.user, {
@@ -39,7 +64,7 @@ const submitCode = asyncHandler(async (req, res) => {
       )
     );
   } finally {
-    activeSubmissions.delete(userKey);
+    await releaseSubmitLock(userKey);
   }
 });
 
@@ -64,6 +89,14 @@ const getMySubmissionsForQuestion = asyncHandler(async (req, res) => {
 });
 
 /**
+ * GET /api/v1/submissions/:id/status
+ */
+const getSubmissionStatus = asyncHandler(async (req, res) => {
+  const status = await submissionService.getSubmissionStatus(req.params.id, req.user);
+  return res.status(200).json(new ApiResponse(200, status, 'Submission status retrieved.'));
+});
+
+/**
  * GET /api/v1/submissions/:id
  */
 const getSubmissionById = asyncHandler(async (req, res) => {
@@ -75,6 +108,7 @@ module.exports = {
   submitCode,
   getMySubmissions,
   getMySubmissionsForQuestion,
+  getSubmissionStatus,
   getSubmissionById,
 };
 

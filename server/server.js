@@ -5,6 +5,8 @@ const connectDB = require('./src/shared/config/db');
 const { redis } = require('./src/shared/config/redis');
 const app = require('./src/app');
 const { startNotificationScheduler, stopNotificationScheduler } = require('./src/shared/jobs/notificationJobs');
+const { initJudgeQueue, closeJudgeQueue } = require('./src/shared/services/judgeQueue');
+const { runCodeDirect } = require('./src/shared/services/judgeService');
 
 // Validate environment variables before anything else
 validateEnv();
@@ -18,6 +20,7 @@ const startServer = async () => {
     console.log(`🚀 Server running on http://localhost:${PORT}`);
     console.log(`🌍 Environment: ${process.env.NODE_ENV || 'development'}`);
     startNotificationScheduler();
+    initJudgeQueue(runCodeDirect).catch(() => {});
   });
 
   // ── Graceful shutdown ────────────────────────────────────────────────────
@@ -61,6 +64,13 @@ const startServer = async () => {
 
       await closeServer();
       console.log('🛑 HTTP server closed (in-flight requests finished)');
+
+      try {
+        await closeJudgeQueue();
+        console.log('🛑 Judge queue closed');
+      } catch (err) {
+        console.error('Judge queue close error:', err.message);
+      }
 
       try {
         await mongoose.connection.close(false);

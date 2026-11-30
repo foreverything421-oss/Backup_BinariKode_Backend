@@ -3,14 +3,23 @@ const path = require('path');
 const os = require('os');
 const { exec, spawn } = require('child_process');
 const { LANGUAGE_IDS, SUBMISSION_STATUS } = require('../utils/constants');
+const { enqueueJudgeExecution } = require('./judgeQueue');
 
 const JUDGE0_API_URL = process.env.JUDGE0_API_URL || 'http://localhost:2358';
 const JUDGE0_API_KEY = process.env.JUDGE0_API_KEY || '';
 
+let judge0Cache = { checkedAt: 0, available: false };
+const JUDGE0_CACHE_TTL_MS = 30000;
+
 /**
- * Checks if Judge0 server is reachable
+ * Checks if Judge0 server is reachable (cached for 30s to avoid 1.5s probe latency per test case)
  */
 const checkJudge0Health = async () => {
+  const now = Date.now();
+  if (now - judge0Cache.checkedAt < JUDGE0_CACHE_TTL_MS) {
+    return judge0Cache.available;
+  }
+
   try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 1500);
@@ -22,8 +31,10 @@ const checkJudge0Health = async () => {
       headers,
     });
     clearTimeout(timeout);
+    judge0Cache = { checkedAt: now, available: res.ok };
     return res.ok;
   } catch {
+    judge0Cache = { checkedAt: now, available: false };
     return false;
   }
 };
@@ -279,9 +290,9 @@ const clampTimeLimit = (ms, min = 500, max = 15000) => {
 };
 
 /**
- * Primary code execution function with Judge0 detection & local sandbox fallback
+ * Direct unqueued code execution (invoked by the BullMQ / semaphore worker)
  */
-const runCode = async (sourceCode, language = 'java', stdin = '', timeLimitMs = 5000, memoryLimitKb = 262144) => {
+const runCodeDirect = async (sourceCode, language = 'java', stdin = '', timeLimitMs = 5000, memoryLimitKb = 262144) => {
   const isJudge0Available = await checkJudge0Health();
   const safeTimeLimit = clampTimeLimit(timeLimitMs);
 
@@ -293,6 +304,23 @@ const runCode = async (sourceCode, language = 'java', stdin = '', timeLimitMs = 
   return executeLocally(sourceCode, language, stdin, safeTimeLimit);
 };
 
+/**
+ * Primary queued code execution function with bounded concurrency & priority support
+ */
+const runCode = async (sourceCode, language = 'java', stdin = '', timeLimitMs = 5000, memoryLimitKb = 262144, options = {}) => {
+  const priority = options.priority ?? 5;
+  return enqueueJudgeExecution(
+    {
+      sourceCode,
+      language,
+      stdin,
+      timeLimitMs: clampTimeLimit(timeLimitMs),
+      memoryLimitKb,
+    },
+    { priority, executor: runCodeDirect }
+  );
+};
+
 const getExecutionEngine = async () => {
   const isJudge0Available = await checkJudge0Health();
   return isJudge0Available ? 'judge0' : 'local-sandbox';
@@ -300,6 +328,7 @@ const getExecutionEngine = async () => {
 
 module.exports = {
   runCode,
+  runCodeDirect,
   checkJudge0Health,
   getExecutionEngine,
 };

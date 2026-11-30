@@ -234,10 +234,35 @@ const getSubmissionDetail = async (submissionId, user) => {
   return submission;
 };
 
+const getSubmissionStatus = async (submissionId, user) => {
+  const submission = await Submission.findById(submissionId)
+    .select('studentId status evaluation evaluatedAt')
+    .lean();
+
+  if (!submission) {
+    throw new ApiError(404, 'Submission not found.');
+  }
+
+  if (
+    user.role === 'student' &&
+    submission.studentId.toString() !== user._id.toString()
+  ) {
+    throw new ApiError(403, 'You do not have permission to view this submission.');
+  }
+
+  return {
+    submissionId: submission._id,
+    status: submission.status,
+    evaluation: submission.evaluation,
+    evaluatedAt: submission.evaluatedAt || null,
+  };
+};
+
 module.exports = {
   submitAndEvaluateCode,
   listUserSubmissions,
   listQuestionSubmissionsForUser,
   getSubmissionDetail,
+  getSubmissionStatus,
 };
 
