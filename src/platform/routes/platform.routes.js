@@ -26,6 +26,9 @@ router.post('/auth/logout', platformAuthController.logout);
 
 // Analytics & Audit
 router.get('/analytics/overview', platformAnalyticsController.getOverview);
+router.get('/analytics/telemetry', platformAnalyticsController.getTelemetry);
+router.get('/analytics/submissions-breakdown', platformAnalyticsController.getSubmissionsBreakdown);
+router.get('/analytics/tenant-health', platformAnalyticsController.getTenantHealth);
 router.get('/analytics/audit-logs', platformAnalyticsController.getAuditLogs);
 
 // Colleges lifecycle & management

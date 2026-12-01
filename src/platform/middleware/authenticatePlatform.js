@@ -4,6 +4,7 @@ const User = require('../../models/User');
 const ApiError = require('../../shared/utils/ApiError');
 const asyncHandler = require('../../shared/utils/asyncHandler');
 const { runAsPlatform } = require('../../shared/context/tenantContext');
+const { recordUserActivity } = require('../../shared/services/activityTracker');
 
 /**
  * Middleware that verifies Super Admin Platform JWT and runs request in Platform Context.
@@ -57,6 +58,7 @@ const authenticatePlatform = asyncHandler(async (req, res, next) => {
   }
 
   req.platformUser = platformUser;
+  recordUserActivity({ _id: platformUser._id, role: 'super_admin' });
 
   // Run downstream chain inside platform context so tenantScope plugin allows multi-tenant reads/writes
   return runAsPlatform(async () => {

@@ -5,6 +5,7 @@ const { runAsPlatform } = require('../context/tenantContext');
 const ApiError = require('../utils/ApiError');
 const asyncHandler = require('../utils/asyncHandler');
 const cacheService = require('../services/cacheService');
+const { recordUserActivity } = require('../services/activityTracker');
 
 const authenticate = asyncHandler(async (req, res, next) => {
   // Extract token from httpOnly cookie or Authorization header (for dev/testing)
@@ -50,6 +51,7 @@ const authenticate = asyncHandler(async (req, res, next) => {
         throw new ApiError(403, 'Your account has been deactivated. Contact the administrator.');
       }
       req.user = platformUser;
+      recordUserActivity({ _id: platformUser._id, role: 'super_admin' });
       return next();
     }
   }
@@ -98,6 +100,7 @@ const authenticate = asyncHandler(async (req, res, next) => {
   }
 
   req.user = user;
+  recordUserActivity(user);
 
   // Server-side forced password change enforcement
   if (user.mustChangePassword) {
