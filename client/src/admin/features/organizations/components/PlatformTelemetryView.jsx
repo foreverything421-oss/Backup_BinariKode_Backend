@@ -324,8 +324,13 @@ export const PlatformTelemetryView = ({ overview, onRefreshOverview }) => {
               <span className="font-ibm-mono font-bold text-stone-800 dark:text-stone-200">{users.unverifiedUsers ?? 0}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-stone-500">Total Questions</span>
-              <span className="font-ibm-mono font-bold text-stone-800 dark:text-stone-200">{activity.totalQuestions ?? 0}</span>
+              <span className="text-stone-500">Unique Questions</span>
+              <span className="font-ibm-mono font-bold text-stone-800 dark:text-stone-200">
+                {(activity.uniqueQuestions ?? activity.totalQuestions ?? 0).toLocaleString()}
+                <span className="text-[10px] font-normal text-stone-400 ml-1">
+                  ({(activity.totalQuestions ?? 0).toLocaleString()} total)
+                </span>
+              </span>
             </div>
             <div className="flex justify-between">
               <span className="text-stone-500">Total Assessments</span>
