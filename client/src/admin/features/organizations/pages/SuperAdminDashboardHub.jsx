@@ -3,10 +3,13 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   Building2, Users, Shield, Plus, Search, Filter, Ban,
   CheckCircle2, RefreshCw, Key, ChevronRight, AlertTriangle,
-  Globe, Clock, Terminal, ShieldAlert, Trash2, RotateCcw, AlertOctagon
+  Globe, Clock, Terminal, ShieldAlert, Trash2, RotateCcw, AlertOctagon,
+  Activity, TrendingUp, FileText
 } from 'lucide-react';
 import platformService from '@/admin/services/platformService';
 import CreateOrganizationModal from '../components/CreateOrganizationModal';
+import PlatformTelemetryView from '../components/PlatformTelemetryView';
+import PlatformAuditLogsView from '../components/PlatformAuditLogsView';
 import { TableRowsSkeleton } from '@/shared/components/DashboardSkeletons';
 import toast from 'react-hot-toast';
 
@@ -235,6 +238,51 @@ export const SuperAdminDashboardHub = ({ onSwitchToCampusView }) => {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="p-5 rounded-xl bg-white dark:bg-[#141210] border border-[#e0dbce] dark:border-[#292524] shadow-2xs">
           <div className="flex items-center justify-between mb-2">
+            <span className="text-xs font-semibold text-stone-500 uppercase tracking-wider">Online Now</span>
+            <Activity size={16} className="text-emerald-500" />
+          </div>
+          <p className="text-2xl font-black text-stone-900 dark:text-stone-100 font-ibm-mono">
+            {overview?.presence?.total?.toLocaleString() ?? '0'}
+          </p>
+          <p className="text-[11px] text-stone-500 mt-1 flex flex-wrap gap-1 items-center">
+            <span className="text-emerald-600 font-semibold">{overview?.presence?.byRole?.student ?? 0} students</span>
+            <span>•</span>
+            <span className="text-blue-600 font-semibold">
+              {(overview?.presence?.byRole?.teacher ?? 0) + (overview?.presence?.byRole?.hod ?? 0)} faculty
+            </span>
+            <span>•</span>
+            <span className="text-purple-600 font-semibold">{overview?.presence?.activeExamSessions ?? 0} in exam</span>
+          </p>
+        </div>
+
+        <div className="p-5 rounded-xl bg-white dark:bg-[#141210] border border-[#e0dbce] dark:border-[#292524] shadow-2xs">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs font-semibold text-stone-500 uppercase tracking-wider">Active Users</span>
+            <TrendingUp size={16} className="text-amber-600" />
+          </div>
+          <p className="text-2xl font-black text-stone-900 dark:text-stone-100 font-ibm-mono">
+            {overview?.engagement?.dau?.toLocaleString() ?? '0'} <span className="text-xs font-normal text-stone-400">DAU</span>
+          </p>
+          <p className="text-[11px] text-stone-500 mt-1 font-ibm-mono">
+            WAU: <strong>{overview?.engagement?.wau ?? 0}</strong> • MAU: <strong>{overview?.engagement?.mau ?? 0}</strong> ({overview?.engagement?.stickinessPct ?? 0}%)
+          </p>
+        </div>
+
+        <div className="p-5 rounded-xl bg-white dark:bg-[#141210] border border-[#e0dbce] dark:border-[#292524] shadow-2xs">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs font-semibold text-stone-500 uppercase tracking-wider">Total Users</span>
+            <Users size={16} className="text-blue-600" />
+          </div>
+          <p className="text-2xl font-black text-stone-900 dark:text-stone-100 font-ibm-mono">
+            {overview?.users?.totalUsers?.toLocaleString() ?? '—'}
+          </p>
+          <p className="text-[11px] text-stone-500 mt-1">
+            {overview?.users?.students ?? 0} students • {overview?.users?.teachers ?? 0} faculty • {overview?.users?.collegeAdmins ?? 0} admins
+          </p>
+        </div>
+
+        <div className="p-5 rounded-xl bg-white dark:bg-[#141210] border border-[#e0dbce] dark:border-[#292524] shadow-2xs">
+          <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-semibold text-stone-500 uppercase tracking-wider">Organizations</span>
             <Building2 size={16} className="text-amber-600" />
           </div>
@@ -255,43 +303,10 @@ export const SuperAdminDashboardHub = ({ onSwitchToCampusView }) => {
             )}
           </p>
         </div>
-
-        <div className="p-5 rounded-xl bg-white dark:bg-[#141210] border border-[#e0dbce] dark:border-[#292524] shadow-2xs">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-semibold text-stone-500 uppercase tracking-wider">Enrolled Students</span>
-            <Users size={16} className="text-emerald-600" />
-          </div>
-          <p className="text-2xl font-black text-stone-900 dark:text-stone-100 font-ibm-mono">
-            {overview?.users?.students?.toLocaleString() ?? '—'}
-          </p>
-          <p className="text-[11px] text-stone-500 mt-1">Active student learners across campuses</p>
-        </div>
-
-        <div className="p-5 rounded-xl bg-white dark:bg-[#141210] border border-[#e0dbce] dark:border-[#292524] shadow-2xs">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-semibold text-stone-500 uppercase tracking-wider">Faculty & HODs</span>
-            <Shield size={16} className="text-blue-600" />
-          </div>
-          <p className="text-2xl font-black text-stone-900 dark:text-stone-100 font-ibm-mono">
-            {overview?.users?.teachers?.toLocaleString() ?? '—'}
-          </p>
-          <p className="text-[11px] text-stone-500 mt-1">Question creators & examiners</p>
-        </div>
-
-        <div className="p-5 rounded-xl bg-white dark:bg-[#141210] border border-[#e0dbce] dark:border-[#292524] shadow-2xs">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-semibold text-stone-500 uppercase tracking-wider">Judge Runs (Month)</span>
-            <Terminal size={16} className="text-amber-600" />
-          </div>
-          <p className="text-2xl font-black text-stone-900 dark:text-stone-100 font-ibm-mono">
-            {overview?.activity?.totalJudgeRunsThisMonth?.toLocaleString() ?? '0'}
-          </p>
-          <p className="text-[11px] text-stone-500 mt-1">Code evaluations processed</p>
-        </div>
       </div>
 
-      {/* Navigation Tabs: Enrolled Campuses vs Recycle Bin */}
-      <div className="flex items-center gap-2 border-b border-[#e0dbce] dark:border-[#292524] pb-2">
+      {/* Navigation Tabs: Enrolled Campuses, Platform Telemetry, Audit Logs, Recycle Bin */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-[#e0dbce] dark:border-[#292524] pb-2">
         <button
           onClick={() => setActiveTab('organizations')}
           className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
@@ -305,6 +320,30 @@ export const SuperAdminDashboardHub = ({ onSwitchToCampusView }) => {
           <span className="px-2 py-0.5 rounded-full text-[10px] bg-black/15 font-ibm-mono">
             {colleges.length}
           </span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('telemetry')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+            activeTab === 'telemetry'
+              ? 'bg-amber-500 text-stone-900 shadow-sm'
+              : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-900'
+          }`}
+        >
+          <Activity size={15} />
+          <span>Live Telemetry & Analytics</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('audit_logs')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+            activeTab === 'audit_logs'
+              ? 'bg-amber-500 text-stone-900 shadow-sm'
+              : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-900'
+          }`}
+        >
+          <FileText size={15} />
+          <span>Audit & Security Logs</span>
         </button>
 
         <button
@@ -333,7 +372,8 @@ export const SuperAdminDashboardHub = ({ onSwitchToCampusView }) => {
       </div>
 
       {/* Filter & Search Bar */}
-      <div className="p-4 rounded-xl bg-white dark:bg-[#141210] border border-[#e0dbce] dark:border-[#292524] flex flex-col md:flex-row items-center justify-between gap-3 shadow-2xs">
+      {(activeTab === 'organizations' || activeTab === 'recycle_bin') && (
+        <div className="p-4 rounded-xl bg-white dark:bg-[#141210] border border-[#e0dbce] dark:border-[#292524] flex flex-col md:flex-row items-center justify-between gap-3 shadow-2xs">
         <form onSubmit={handleSearchSubmit} className="flex-1 w-full md:w-auto flex items-center gap-2">
           <div className="relative flex-1">
             <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400 dark:text-stone-500" />
@@ -380,7 +420,18 @@ export const SuperAdminDashboardHub = ({ onSwitchToCampusView }) => {
             </select>
           </div>
         )}
-      </div>
+        </div>
+      )}
+
+      {/* View: Live Telemetry & Analytics */}
+      {activeTab === 'telemetry' && (
+        <PlatformTelemetryView overview={overview} onRefreshOverview={loadData} />
+      )}
+
+      {/* View: Audit & Security Logs */}
+      {activeTab === 'audit_logs' && (
+        <PlatformAuditLogsView colleges={colleges} />
+      )}
 
       {/* View: Active Organizations Table */}
       {activeTab === 'organizations' && (

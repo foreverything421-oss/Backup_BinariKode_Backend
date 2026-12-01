@@ -7,6 +7,21 @@ const getOverview = asyncHandler(async (req, res) => {
   return res.status(200).json(new ApiResponse(200, result, 'Platform overview statistics retrieved.'));
 });
 
+const getTelemetry = asyncHandler(async (req, res) => {
+  const result = await platformAnalyticsService.getPlatformTelemetry();
+  return res.status(200).json(new ApiResponse(200, result, 'Platform live telemetry retrieved.'));
+});
+
+const getSubmissionsBreakdown = asyncHandler(async (req, res) => {
+  const result = await platformAnalyticsService.getSubmissionsBreakdown();
+  return res.status(200).json(new ApiResponse(200, result, 'Platform submissions breakdown retrieved.'));
+});
+
+const getTenantHealth = asyncHandler(async (req, res) => {
+  const result = await platformAnalyticsService.getTenantHealth();
+  return res.status(200).json(new ApiResponse(200, result, 'Platform tenant health metrics retrieved.'));
+});
+
 const getAuditLogs = asyncHandler(async (req, res) => {
   const result = await platformAnalyticsService.getPlatformAuditLogs(req.query);
   return res.status(200).json(new ApiResponse(200, result, 'Audit logs retrieved.'));
@@ -19,6 +34,9 @@ const getCollegeUsage = asyncHandler(async (req, res) => {
 
 module.exports = {
   getOverview,
+  getTelemetry,
+  getSubmissionsBreakdown,
+  getTenantHealth,
   getAuditLogs,
   getCollegeUsage,
 };

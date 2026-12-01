@@ -1,0 +1,601 @@
+import { useState, useEffect, useCallback } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  Activity, Users, Cpu, Database, Server, Terminal, Clock,
+  AlertTriangle, CheckCircle2, ShieldAlert, TrendingUp, Calendar,
+  RefreshCw, Pause, Play, Code2, Award, Zap, Building2
+} from 'lucide-react';
+import platformService from '@/admin/services/platformService';
+import toast from 'react-hot-toast';
+
+const formatUptime = (seconds = 0) => {
+  const d = Math.floor(seconds / 86400);
+  const h = Math.floor((seconds % 86400) / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  if (d > 0) return `${d}d ${h}h ${m}m`;
+  if (h > 0) return `${h}h ${m}m`;
+  return `${m}m`;
+};
+
+const VERDICT_COLORS = {
+  accepted: 'bg-emerald-500',
+  wrong_answer: 'bg-red-500',
+  time_limit_exceeded: 'bg-amber-500',
+  compile_error: 'bg-purple-500',
+  runtime_error: 'bg-orange-500',
+  queued: 'bg-stone-400',
+  running: 'bg-blue-500',
+  internal_error: 'bg-rose-700',
+};
+
+const LANG_COLORS = {
+  java: 'bg-amber-500',
+  python: 'bg-blue-500',
+  cpp: 'bg-indigo-500',
+  c: 'bg-teal-500',
+};
+
+const ActivityTrendChart = ({ dauTrend = [], subTrend = [] }) => {
+  const days = subTrend.length > 0 ? subTrend : dauTrend;
+  if (!days || days.length === 0) {
+    return (
+      <div className="h-44 flex items-center justify-center text-xs text-stone-400 font-ibm-mono">
+        No activity data recorded yet.
+      </div>
+    );
+  }
+
+  const dauMap = new Map(dauTrend.map((d) => [d.date, d.activeUsers || 0]));
+  const subMap = new Map(subTrend.map((d) => [d.date, d.total || 0]));
+  const merged = days.map((d) => ({
+    date: d.date,
+    dau: dauMap.get(d.date) ?? d.activeUsers ?? 0,
+    subs: subMap.get(d.date) ?? d.total ?? 0,
+  }));
+
+  const maxDau = Math.max(1, ...merged.map((m) => m.dau));
+  const maxSubs = Math.max(1, ...merged.map((m) => m.subs));
+  const maxVal = Math.max(maxDau, maxSubs, 1);
+
+  const width = 640;
+  const height = 160;
+  const padX = 12;
+  const padY = 14;
+  const plotW = width - padX * 2;
+  const plotH = height - padY * 2;
+
+  const toPoints = (key) =>
+    merged
+      .map((m, idx) => {
+        const x = padX + (merged.length === 1 ? plotW / 2 : (idx / (merged.length - 1)) * plotW);
+        const y = padY + plotH - (m[key] / maxVal) * plotH;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      })
+      .join(' ');
+
+  return (
+    <div className="space-y-2">
+      <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-44 overflow-visible">
+        {[0, 0.25, 0.5, 0.75, 1].map((t) => {
+          const y = padY + plotH * (1 - t);
+          return (
+            <line
+              key={t}
+              x1={padX}
+              x2={width - padX}
+              y1={y}
+              y2={y}
+              stroke="currentColor"
+              className="text-stone-200 dark:text-stone-800"
+              strokeDasharray="3 3"
+              strokeWidth="1"
+            />
+          );
+        })}
+
+        {/* Submissions bars */}
+        {merged.map((m, idx) => {
+          const barW = Math.max(4, plotW / merged.length - 4);
+          const x = padX + (idx / Math.max(1, merged.length - 1)) * (plotW - barW);
+          const barH = (m.subs / maxVal) * plotH;
+          return (
+            <rect
+              key={m.date}
+              x={x}
+              y={padY + plotH - barH}
+              width={barW}
+              height={Math.max(1, barH)}
+              rx="2"
+              className="fill-amber-500/35 dark:fill-amber-400/30"
+            >
+              <title>{`${m.date}: ${m.subs} submissions, ${m.dau} active users`}</title>
+            </rect>
+          );
+        })}
+
+        {/* DAU line */}
+        <polyline
+          fill="none"
+          stroke="#10b981"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          points={toPoints('dau')}
+        />
+      </svg>
+
+      <div className="flex items-center justify-between text-[11px] text-stone-500 font-ibm-mono">
+        <span>{merged[0]?.date}</span>
+        <div className="flex items-center gap-4">
+          <span className="flex items-center gap-1.5">
+            <span className="w-2.5 h-0.5 bg-emerald-500 inline-block" /> Daily Active Users
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-xs bg-amber-500/50 inline-block" /> Submissions
+          </span>
+        </div>
+        <span>{merged[merged.length - 1]?.date}</span>
+      </div>
+    </div>
+  );
+};
+
+export const PlatformTelemetryView = ({ overview, onRefreshOverview }) => {
+  const [telemetry, setTelemetry] = useState(null);
+  const [breakdown, setBreakdown] = useState(null);
+  const [tenantHealth, setTenantHealth] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [autoRefresh, setAutoRefresh] = useState(true);
+
+  const loadTelemetry = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
+    try {
+      const [telRes, subRes, healthRes] = await Promise.all([
+        platformService.getTelemetry(),
+        platformService.getSubmissionsBreakdown(),
+        platformService.getTenantHealth(),
+      ]);
+      setTelemetry(telRes.data.telemetry || null);
+      setBreakdown(subRes.data.breakdown || null);
+      setTenantHealth(healthRes.data.tenantHealth || null);
+    } catch {
+      if (!silent) toast.error('Failed to load live platform telemetry.');
+    } finally {
+      if (!silent) setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadTelemetry(false);
+  }, [loadTelemetry]);
+
+  useEffect(() => {
+    if (!autoRefresh) return undefined;
+    const id = setInterval(() => {
+      loadTelemetry(true);
+      if (onRefreshOverview) onRefreshOverview();
+    }, 30000);
+    return () => clearInterval(id);
+  }, [autoRefresh, loadTelemetry, onRefreshOverview]);
+
+  const users = overview?.users || {};
+  const presence = overview?.presence || {};
+  const engagement = overview?.engagement || {};
+  const activity = overview?.activity || {};
+  const judgeQueue = telemetry?.judgeQueue || {};
+  const infra = telemetry?.infrastructure || {};
+  const assessments = telemetry?.assessments || {};
+
+  const totalVerdicts = (breakdown?.verdicts || []).reduce((s, v) => s + v.count, 0) || 1;
+  const totalLangs = (breakdown?.languages || []).reduce((s, l) => s + l.count, 0) || 1;
+
+  return (
+    <div className="space-y-6">
+      {/* Live Control Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl bg-white dark:bg-[#141210] border border-[#e0dbce] dark:border-[#292524]">
+        <div className="flex items-center gap-2.5 text-xs">
+          <span className="relative flex h-2.5 w-2.5">
+            {autoRefresh && (
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+            )}
+            <span className={`relative inline-flex rounded-full h-2.5 w-2.5 ${autoRefresh ? 'bg-emerald-500' : 'bg-stone-400'}`} />
+          </span>
+          <span className="font-semibold text-stone-800 dark:text-stone-200">
+            {autoRefresh ? 'Live Telemetry (30s auto-refresh)' : 'Live Telemetry Paused'}
+          </span>
+          {telemetry?.generatedAt && (
+            <span className="text-stone-400 font-ibm-mono hidden sm:inline">
+              • Updated {new Date(telemetry.generatedAt).toLocaleTimeString()}
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setAutoRefresh((v) => !v)}
+            className="btn-secondary btn-sm cursor-pointer"
+          >
+            {autoRefresh ? <Pause size={13} /> : <Play size={13} />}
+            {autoRefresh ? 'Pause' : 'Resume'}
+          </button>
+          <button
+            onClick={() => {
+              loadTelemetry(false);
+              if (onRefreshOverview) onRefreshOverview();
+            }}
+            className="btn-secondary btn-sm cursor-pointer"
+          >
+            <RefreshCw size={13} className={loading ? 'animate-spin' : ''} /> Sync Now
+          </button>
+        </div>
+      </div>
+
+      {/* Row 1: Presence, Engagement, User Breakdown, Security Alerts */}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+        {/* Online Now */}
+        <div className="p-5 rounded-xl bg-white dark:bg-[#141210] border border-[#e0dbce] dark:border-[#292524]">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs font-semibold text-stone-500 uppercase tracking-wider">Online Now (5m)</span>
+            <Activity size={16} className="text-emerald-500" />
+          </div>
+          <p className="text-3xl font-black font-ibm-mono text-stone-900 dark:text-stone-100">
+            {presence.total ?? 0}
+          </p>
+          <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] font-ibm-mono">
+            <span className="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
+              {presence.byRole?.student ?? 0} students
+            </span>
+            <span className="px-2 py-0.5 rounded bg-blue-500/10 text-blue-700 dark:text-blue-300">
+              {(presence.byRole?.teacher ?? 0) + (presence.byRole?.hod ?? 0)} faculty
+            </span>
+            <span className="px-2 py-0.5 rounded bg-amber-500/10 text-amber-700 dark:text-amber-300">
+              {presence.byRole?.admin ?? 0} admins
+            </span>
+          </div>
+          <p className="text-[11px] text-stone-500 mt-2">
+            Active exam takers: <strong className="text-stone-800 dark:text-stone-200">{assessments.activeExamSessions ?? presence.activeExamSessions ?? 0}</strong>
+          </p>
+        </div>
+
+        {/* DAU / WAU / MAU */}
+        <div className="p-5 rounded-xl bg-white dark:bg-[#141210] border border-[#e0dbce] dark:border-[#292524]">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs font-semibold text-stone-500 uppercase tracking-wider">DAU / WAU / MAU</span>
+            <TrendingUp size={16} className="text-amber-500" />
+          </div>
+          <div className="flex items-baseline gap-2 font-ibm-mono">
+            <span className="text-3xl font-black text-stone-900 dark:text-stone-100">{engagement.dau ?? 0}</span>
+            <span className="text-xs text-stone-400">today</span>
+          </div>
+          <div className="mt-3 grid grid-cols-3 gap-2 text-center p-2 rounded-lg bg-stone-50 dark:bg-stone-900/60 font-ibm-mono">
+            <div>
+              <p className="text-[10px] text-stone-400">WAU (7d)</p>
+              <p className="text-sm font-bold text-stone-800 dark:text-stone-200">{engagement.wau ?? 0}</p>
+            </div>
+            <div>
+              <p className="text-[10px] text-stone-400">MAU (30d)</p>
+              <p className="text-sm font-bold text-stone-800 dark:text-stone-200">{engagement.mau ?? 0}</p>
+            </div>
+            <div>
+              <p className="text-[10px] text-stone-400">Stickiness</p>
+              <p className="text-sm font-bold text-emerald-600 dark:text-emerald-400">{engagement.stickinessPct ?? 0}%</p>
+            </div>
+          </div>
+        </div>
+
+        {/* Total Platform Users */}
+        <div className="p-5 rounded-xl bg-white dark:bg-[#141210] border border-[#e0dbce] dark:border-[#292524]">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs font-semibold text-stone-500 uppercase tracking-wider">Platform Users</span>
+            <Users size={16} className="text-blue-500" />
+          </div>
+          <div className="flex items-baseline gap-2 font-ibm-mono">
+            <span className="text-3xl font-black text-stone-900 dark:text-stone-100">
+              {(users.totalUsers ?? 0).toLocaleString()}
+            </span>
+            <span className="text-xs text-emerald-600 font-semibold">+{users.newSignups7d ?? 0} (7d)</span>
+          </div>
+          <div className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-stone-600 dark:text-stone-400 font-ibm-mono">
+            <span>Students: <strong>{users.students ?? 0}</strong></span>
+            <span>Teachers: <strong>{users.teachersOnly ?? 0}</strong></span>
+            <span>HODs: <strong>{users.hods ?? 0}</strong></span>
+            <span>Admins: <strong>{users.collegeAdmins ?? 0}</strong></span>
+          </div>
+          <p className="text-[11px] text-stone-500 mt-2">
+            Pending invites: <strong className="text-amber-600">{users.pendingInvites ?? 0}</strong> • +{users.newSignupsToday ?? 0} today
+          </p>
+        </div>
+
+        {/* Account & Content Summary */}
+        <div className="p-5 rounded-xl bg-white dark:bg-[#141210] border border-[#e0dbce] dark:border-[#292524]">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs font-semibold text-stone-500 uppercase tracking-wider">Auth & Content</span>
+            <ShieldAlert size={16} className="text-purple-500" />
+          </div>
+          <div className="space-y-2 text-xs">
+            <div className="flex justify-between">
+              <span className="text-stone-500">Locked Accounts</span>
+              <span className={`font-ibm-mono font-bold ${(users.lockedAccounts ?? 0) > 0 ? 'text-red-600' : 'text-stone-800 dark:text-stone-200'}`}>
+                {users.lockedAccounts ?? 0}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-stone-500">Unverified Emails</span>
+              <span className="font-ibm-mono font-bold text-stone-800 dark:text-stone-200">{users.unverifiedUsers ?? 0}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-stone-500">Total Questions</span>
+              <span className="font-ibm-mono font-bold text-stone-800 dark:text-stone-200">{activity.totalQuestions ?? 0}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-stone-500">Total Assessments</span>
+              <span className="font-ibm-mono font-bold text-stone-800 dark:text-stone-200">{activity.totalAssessments ?? 0}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-stone-500">Submissions Today</span>
+              <span className="font-ibm-mono font-bold text-emerald-600">{activity.submissionsToday ?? 0}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Row 2: 30-Day Activity Chart + Judge & Infrastructure Health */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div className="lg:col-span-2 p-5 rounded-xl bg-white dark:bg-[#141210] border border-[#e0dbce] dark:border-[#292524]">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100">30-Day Platform Activity</h3>
+              <p className="text-xs text-stone-500">Daily Active Users vs. Code Submissions</p>
+            </div>
+            <div className="text-right font-ibm-mono">
+              <span className="text-xs text-stone-400">24h Pass Rate: </span>
+              <span className="text-sm font-bold text-emerald-600">{breakdown?.acceptanceRate24h ?? 0}%</span>
+            </div>
+          </div>
+          <ActivityTrendChart
+            dauTrend={engagement.dailyActiveTrend || []}
+            subTrend={breakdown?.dailyTrend || []}
+          />
+        </div>
+
+        {/* Judge Queue & System Infrastructure */}
+        <div className="p-5 rounded-xl bg-white dark:bg-[#141210] border border-[#e0dbce] dark:border-[#292524] space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">
+              <Server size={15} className="text-amber-600" /> System & Judge Health
+            </h3>
+            <span className="px-2 py-0.5 rounded text-[10px] font-ibm-mono font-bold uppercase bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+              {judgeQueue.engine || 'loading'}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2 text-center p-2.5 rounded-lg bg-stone-50 dark:bg-stone-900/60 font-ibm-mono">
+            <div>
+              <p className="text-[10px] text-stone-400">Active Jobs</p>
+              <p className="text-base font-black text-amber-600">{judgeQueue.active ?? 0}</p>
+            </div>
+            <div>
+              <p className="text-[10px] text-stone-400">Queued</p>
+              <p className="text-base font-black text-stone-800 dark:text-stone-200">{judgeQueue.waiting ?? 0}</p>
+            </div>
+            <div>
+              <p className="text-[10px] text-stone-400">Concurrency</p>
+              <p className="text-base font-black text-stone-800 dark:text-stone-200">{judgeQueue.concurrency ?? '—'}</p>
+            </div>
+          </div>
+
+          <div className="space-y-2 text-xs">
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-1.5 text-stone-500"><Database size={13} /> MongoDB</span>
+              <span className="font-ibm-mono font-semibold text-emerald-600">
+                {infra.mongodb?.status || '—'} ({infra.mongodb?.pingMs ?? '—'} ms)
+              </span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-1.5 text-stone-500"><Zap size={13} /> Redis Cache/Queue</span>
+              <span className={`font-ibm-mono font-semibold ${infra.redis?.status === 'connected' ? 'text-emerald-600' : 'text-amber-600'}`}>
+                {infra.redis?.status || '—'} {infra.redis?.pingMs != null ? `(${infra.redis.pingMs} ms)` : ''}
+              </span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-1.5 text-stone-500"><Cpu size={13} /> Memory (RSS / Heap)</span>
+              <span className="font-ibm-mono text-stone-800 dark:text-stone-200">
+                {infra.server?.rssMb ?? '—'} MB / {infra.server?.heapUsedMb ?? '—'} MB
+              </span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-1.5 text-stone-500"><Clock size={13} /> Uptime / CPUs</span>
+              <span className="font-ibm-mono text-stone-800 dark:text-stone-200">
+                {formatUptime(infra.server?.uptimeSec)} • {infra.server?.cpuCount ?? '—'} cores
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Row 3: Verdicts, Languages, Live/Upcoming Assessments */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {/* Verdict Distribution */}
+        <div className="p-5 rounded-xl bg-white dark:bg-[#141210] border border-[#e0dbce] dark:border-[#292524]">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">
+              <Award size={15} className="text-emerald-600" /> Submission Verdicts
+            </h3>
+            <span className="text-[11px] text-stone-400 font-ibm-mono">
+              Avg {breakdown?.avgExecutionTimeMs ?? 0} ms
+            </span>
+          </div>
+          <div className="space-y-2.5">
+            {(breakdown?.verdicts || []).map((v) => {
+              const pct = Math.round((v.count / totalVerdicts) * 100);
+              return (
+                <div key={v.status} className="space-y-1">
+                  <div className="flex justify-between text-xs font-ibm-mono">
+                    <span className="capitalize text-stone-700 dark:text-stone-300">{v.status.replace(/_/g, ' ')}</span>
+                    <span className="text-stone-500">{v.count} ({pct}%)</span>
+                  </div>
+                  <div className="h-1.5 rounded-full bg-stone-100 dark:bg-stone-800 overflow-hidden">
+                    <div
+                      className={`h-full rounded-full ${VERDICT_COLORS[v.status] || 'bg-stone-500'}`}
+                      style={{ width: `${Math.max(2, pct)}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+            {(!breakdown?.verdicts || breakdown.verdicts.length === 0) && (
+              <p className="text-xs text-stone-400">No submissions recorded yet.</p>
+            )}
+          </div>
+        </div>
+
+        {/* Language Breakdown */}
+        <div className="p-5 rounded-xl bg-white dark:bg-[#141210] border border-[#e0dbce] dark:border-[#292524]">
+          <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2 mb-3">
+            <Code2 size={15} className="text-blue-600" /> Language Usage
+          </h3>
+          <div className="space-y-2.5">
+            {(breakdown?.languages || []).map((l) => {
+              const pct = Math.round((l.count / totalLangs) * 100);
+              return (
+                <div key={l.language} className="space-y-1">
+                  <div className="flex justify-between text-xs font-ibm-mono">
+                    <span className="uppercase font-semibold text-stone-700 dark:text-stone-300">{l.language}</span>
+                    <span className="text-stone-500">{l.count} ({pct}%)</span>
+                  </div>
+                  <div className="h-1.5 rounded-full bg-stone-100 dark:bg-stone-800 overflow-hidden">
+                    <div
+                      className={`h-full rounded-full ${LANG_COLORS[l.language] || 'bg-amber-500'}`}
+                      style={{ width: `${Math.max(2, pct)}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+            {(!breakdown?.languages || breakdown.languages.length === 0) && (
+              <p className="text-xs text-stone-400">No language metrics yet.</p>
+            )}
+          </div>
+        </div>
+
+        {/* Live & Upcoming Exams */}
+        <div className="p-5 rounded-xl bg-white dark:bg-[#141210] border border-[#e0dbce] dark:border-[#292524]">
+          <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2 mb-3">
+            <Calendar size={15} className="text-amber-600" /> Live & Upcoming Exams (24h)
+          </h3>
+          <div className="space-y-2.5 max-h-56 overflow-y-auto pr-1">
+            {(assessments.liveAssessments || []).map((a) => (
+              <div key={a._id} className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-stone-900 dark:text-stone-100 truncate">{a.title}</span>
+                  <span className="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-ibm-mono font-bold">LIVE</span>
+                </div>
+                <p className="text-[11px] text-stone-500 mt-0.5">
+                  {a.collegeId?.name || 'Campus'} • Ends {new Date(a.endTime).toLocaleTimeString()}
+                </p>
+              </div>
+            ))}
+            {(assessments.upcomingAssessments || []).map((a) => (
+              <div key={a._id} className="p-2.5 rounded-lg bg-stone-50 dark:bg-stone-900/60 border border-[#e0dbce] dark:border-[#292524] text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-stone-800 dark:text-stone-200 truncate">{a.title}</span>
+                  <span className="text-[10px] text-amber-600 font-ibm-mono">SOON</span>
+                </div>
+                <p className="text-[11px] text-stone-500 mt-0.5">
+                  {a.collegeId?.name || 'Campus'} • Starts {new Date(a.startTime).toLocaleString()}
+                </p>
+              </div>
+            ))}
+            {(assessments.liveAssessments?.length || 0) === 0 &&
+              (assessments.upcomingAssessments?.length || 0) === 0 && (
+                <p className="text-xs text-stone-400">No live or upcoming assessments in the next 24 hours.</p>
+              )}
+          </div>
+        </div>
+      </div>
+
+      {/* Row 4: Tenant Health Alerts & Top Active Campuses */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="p-5 rounded-xl bg-white dark:bg-[#141210] border border-[#e0dbce] dark:border-[#292524]">
+          <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2 mb-3">
+            <AlertTriangle size={15} className="text-amber-500" /> Quota & Trial Alerts
+          </h3>
+          <div className="space-y-2">
+            {(tenantHealth?.nearSeatLimit || []).map((c) => (
+              <Link
+                key={`limit-${c._id}`}
+                to={`/admin/organizations/${c._id}`}
+                className="flex items-center justify-between p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/20 hover:bg-amber-500/15 text-xs"
+              >
+                <div>
+                  <p className="font-bold text-stone-900 dark:text-stone-100">{c.name}</p>
+                  <p className="text-[11px] text-stone-500 font-ibm-mono">
+                    Seats: {c.enrolledStudents}/{c.maxStudents} ({c.seatUtilizationPct}%) • Judge: {c.judgeUtilizationPct}%
+                  </p>
+                </div>
+                <span className="px-2 py-0.5 rounded bg-amber-600 text-white text-[10px] font-bold">HIGH USAGE</span>
+              </Link>
+            ))}
+            {(tenantHealth?.expiringTrials || []).map((c) => (
+              <Link
+                key={`trial-${c._id}`}
+                to={`/admin/organizations/${c._id}`}
+                className="flex items-center justify-between p-2.5 rounded-lg bg-red-500/10 border border-red-500/20 hover:bg-red-500/15 text-xs"
+              >
+                <div>
+                  <p className="font-bold text-stone-900 dark:text-stone-100">{c.name}</p>
+                  <p className="text-[11px] text-stone-500 font-ibm-mono">
+                    Trial expires {new Date(c.expiresAt).toLocaleDateString()}
+                  </p>
+                </div>
+                <span className="px-2 py-0.5 rounded bg-red-600 text-white text-[10px] font-bold">EXPIRING</span>
+              </Link>
+            ))}
+            {(tenantHealth?.nearSeatLimit?.length || 0) === 0 &&
+              (tenantHealth?.expiringTrials?.length || 0) === 0 && (
+                <div className="flex items-center gap-2 text-xs text-emerald-600 py-2">
+                  <CheckCircle2 size={15} /> All active campuses are within healthy seat and trial limits.
+                </div>
+              )}
+          </div>
+        </div>
+
+        <div className="p-5 rounded-xl bg-white dark:bg-[#141210] border border-[#e0dbce] dark:border-[#292524]">
+          <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2 mb-3">
+            <Building2 size={15} className="text-amber-600" /> Top Active Campuses (This Month)
+          </h3>
+          <div className="space-y-2">
+            {(tenantHealth?.topActiveColleges || []).map((c, idx) => (
+              <Link
+                key={c._id}
+                to={`/admin/organizations/${c._id}`}
+                className="flex items-center justify-between p-2.5 rounded-lg bg-stone-50 dark:bg-stone-900/60 hover:bg-stone-100 dark:hover:bg-stone-900 text-xs"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="w-5 h-5 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 font-ibm-mono font-bold flex items-center justify-center text-[10px]">
+                    {idx + 1}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="font-bold text-stone-900 dark:text-stone-100 truncate">{c.name}</p>
+                    <p className="text-[11px] text-stone-500 font-ibm-mono">
+                      {c.enrolledStudents} students • {c.planCode.toUpperCase()}
+                    </p>
+                  </div>
+                </div>
+                <div className="text-right font-ibm-mono">
+                  <p className="font-bold text-stone-900 dark:text-stone-100">{c.judgeRunsThisMonth.toLocaleString()}</p>
+                  <p className="text-[10px] text-stone-400">judge runs</p>
+                </div>
+              </Link>
+            ))}
+            {(tenantHealth?.topActiveColleges?.length || 0) === 0 && (
+              <p className="text-xs text-stone-400">No campus usage data yet.</p>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default PlatformTelemetryView;

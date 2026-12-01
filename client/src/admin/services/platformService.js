@@ -6,6 +6,26 @@ export const platformService = {
     return res.data;
   },
 
+  getTelemetry: async () => {
+    const res = await api.get('/platform/analytics/telemetry');
+    return res.data;
+  },
+
+  getSubmissionsBreakdown: async () => {
+    const res = await api.get('/platform/analytics/submissions-breakdown');
+    return res.data;
+  },
+
+  getTenantHealth: async () => {
+    const res = await api.get('/platform/analytics/tenant-health');
+    return res.data;
+  },
+
+  getAuditLogs: async (params = {}) => {
+    const res = await api.get('/platform/analytics/audit-logs', { params });
+    return res.data;
+  },
+
   getOrganizations: async (params = {}) => {
     const res = await api.get('/platform/colleges', { params });
     return res.data;
