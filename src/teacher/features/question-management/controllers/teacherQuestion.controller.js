@@ -23,6 +23,14 @@ const getMyQuestions = asyncHandler(async (req, res) => {
 });
 
 /**
+ * GET /api/v1/teacher/questions/tags
+ */
+const getQuestionTags = asyncHandler(async (req, res) => {
+  const result = await questionService.getTeacherQuestionTags(req.user);
+  return res.status(200).json(new ApiResponse(200, result, 'Question tags retrieved successfully.'));
+});
+
+/**
  * GET /api/v1/teacher/questions/:id
  */
 const getQuestionById = asyncHandler(async (req, res) => {
@@ -53,6 +61,7 @@ const deleteQuestion = asyncHandler(async (req, res) => {
 module.exports = {
   createQuestion,
   getMyQuestions,
+  getQuestionTags,
   getQuestionById,
   updateQuestion,
   deleteQuestion,

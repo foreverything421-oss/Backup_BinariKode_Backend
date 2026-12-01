@@ -4,6 +4,7 @@ const router = express.Router();
 const {
   createQuestion,
   getMyQuestions,
+  getQuestionTags,
   getQuestionById,
   updateQuestion,
   deleteQuestion,
@@ -17,6 +18,7 @@ const {
 
 router.post('/questions', createQuestionValidators, validate, createQuestion);
 router.get('/questions', getMyQuestions);
+router.get('/questions/tags', getQuestionTags);
 router.get('/questions/:id', getQuestionById);
 router.patch('/questions/:id', updateQuestionValidators, validate, updateQuestion);
 router.delete('/questions/:id', deleteQuestion);

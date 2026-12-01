@@ -281,7 +281,7 @@ const getTeacherAssessmentById = async (userOrId, assessmentId) => {
     }
 
     const assessment = await Assessment.findOne(query)
-      .populate('questions.questionId', 'title difficulty tags starterCode')
+      .populate('questions.questionId', 'title difficulty tags createdBy')
       .populate('teacherId', 'fullName email role avatar')
       .populate('departmentId', 'name code')
       .populate('registeredStudents.studentId', 'fullName email rollNumber passingYear section')

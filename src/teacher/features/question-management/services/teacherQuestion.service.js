@@ -72,6 +72,7 @@ const createTeacherQuestion = async (userOrId, data) => {
   });
 
   await cacheService.delPattern('cache:teacher:questions:*');
+  await cacheService.delPattern('cache:teacher:question-tags:*');
   await cacheService.delPattern('cache:questions:catalog:*');
 
   return created;
@@ -82,7 +83,7 @@ const listTeacherQuestions = async (userOrId, queryParams = {}) => {
   const limit = Math.min(parseInt(queryParams.limit, 10) || 20, 200);
   const skip = (page - 1) * limit;
 
-  const { status, difficulty, search, scope, createdBy, forAssessment, source } = queryParams;
+  const { status, difficulty, search, scope, createdBy, forAssessment, source, tag } = queryParams;
 
   const user = typeof userOrId === 'object' && userOrId !== null ? userOrId : { _id: userOrId };
   const userId = user._id || userOrId;
@@ -114,45 +115,59 @@ const listTeacherQuestions = async (userOrId, queryParams = {}) => {
 
     if (difficulty) query.difficulty = difficulty;
 
+    if (tag && tag.trim()) {
+      query.tags = tag.trim().toLowerCase();
+    }
+
     if (search) {
-      const regex = new RegExp(search.trim(), 'i');
+      const escaped = search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const regex = new RegExp(escaped, 'i');
       query.$or = [{ title: regex }, { tags: regex }];
     }
 
+    const isPickerMode = forAssessment === 'true';
+    const findQuery = Question.find(query)
+      .populate('createdBy', 'fullName email role')
+      .populate('departmentId', 'name code')
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit);
+
+    if (isPickerMode) {
+      findQuery.select('title difficulty tags createdBy departmentId status createdAt').lean();
+    }
+
     const [questions, total] = await Promise.all([
-      Question.find(query)
-        .populate('createdBy', 'fullName email role')
-        .populate('departmentId', 'name code')
-        .sort({ createdAt: -1 })
-        .skip(skip)
-        .limit(limit),
+      findQuery,
       Question.countDocuments(query),
     ]);
 
-    const questionIds = questions.map((q) => q._id);
-    const [submissionCounts, solvedCounts] = await Promise.all([
-      Submission.aggregate([
-        { $match: { questionId: { $in: questionIds } } },
-        { $group: { _id: '$questionId', count: { $sum: 1 } } },
-      ]),
-      Submission.aggregate([
-        { $match: { questionId: { $in: questionIds }, status: 'accepted' } },
-        { $group: { _id: '$questionId', uniqueStudents: { $addToSet: '$studentId' } } },
-      ]),
-    ]);
-
     const countMap = {};
-    submissionCounts.forEach((c) => {
-      countMap[c._id.toString()] = c.count;
-    });
-
     const solvedMap = {};
-    solvedCounts.forEach((c) => {
-      solvedMap[c._id.toString()] = c.uniqueStudents ? c.uniqueStudents.length : 0;
-    });
+
+    if (!isPickerMode && questions.length > 0) {
+      const questionIds = questions.map((q) => q._id);
+      const [submissionCounts, solvedCounts] = await Promise.all([
+        Submission.aggregate([
+          { $match: { questionId: { $in: questionIds } } },
+          { $group: { _id: '$questionId', count: { $sum: 1 } } },
+        ]),
+        Submission.aggregate([
+          { $match: { questionId: { $in: questionIds }, status: 'accepted' } },
+          { $group: { _id: '$questionId', uniqueStudents: { $addToSet: '$studentId' } } },
+        ]),
+      ]);
+
+      submissionCounts.forEach((c) => {
+        countMap[c._id.toString()] = c.count;
+      });
+      solvedCounts.forEach((c) => {
+        solvedMap[c._id.toString()] = c.uniqueStudents ? c.uniqueStudents.length : 0;
+      });
+    }
 
     const enrichedQuestions = questions.map((q) => {
-      const obj = q.toObject();
+      const obj = typeof q.toObject === 'function' ? q.toObject() : { ...q };
       obj.submissionCount = countMap[q._id.toString()] || 0;
       obj.solvedCount = solvedMap[q._id.toString()] || 0;
       const isFaculty = Boolean(q.createdBy && (q.createdBy.role === 'teacher' || q.createdBy.role === 'hod'));
@@ -240,6 +255,7 @@ const updateTeacherQuestion = async (id, user, data) => {
   await cacheService.del(`cache:question:public:${id}`);
   await cacheService.delPattern('cache:questions:catalog:*');
   await cacheService.delPattern('cache:teacher:questions:*');
+  await cacheService.delPattern('cache:teacher:question-tags:*');
   await cacheService.delPattern(`cache:question:${id}:*`);
   return question;
 };
@@ -260,6 +276,7 @@ const deleteTeacherQuestion = async (id, user) => {
   await cacheService.del(`cache:question:public:${id}`);
   await cacheService.delPattern('cache:questions:catalog:*');
   await cacheService.delPattern('cache:teacher:questions:*');
+  await cacheService.delPattern('cache:teacher:question-tags:*');
   await cacheService.delPattern(`cache:question:${id}:*`);
 
   if (submissionCount > 0) {
@@ -279,9 +296,32 @@ const deleteTeacherQuestion = async (id, user) => {
   };
 };
 
+const getTeacherQuestionTags = async (userOrId) => {
+  const user = typeof userOrId === 'object' && userOrId !== null ? userOrId : { _id: userOrId };
+  const cacheKey = `cache:teacher:question-tags:${user.collegeId || 'plat'}`;
+
+  return cacheService.remember(cacheKey, 300, async () => {
+    const match = {};
+    if (user.collegeId) {
+      match.collegeId = user.collegeId;
+    }
+    const tags = await Question.aggregate([
+      { $match: match },
+      { $unwind: '$tags' },
+      { $group: { _id: { $toLower: '$tags' }, count: { $sum: 1 } } },
+      { $match: { _id: { $ne: '' } } },
+      { $sort: { count: -1, _id: 1 } },
+      { $limit: 40 },
+      { $project: { _id: 0, tag: '$_id', count: 1 } },
+    ]);
+    return { tags };
+  });
+};
+
 module.exports = {
   createTeacherQuestion,
   listTeacherQuestions,
+  getTeacherQuestionTags,
   getTeacherQuestionById,
   updateTeacherQuestion,
   deleteTeacherQuestion,
