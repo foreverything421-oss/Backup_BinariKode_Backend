@@ -51,6 +51,7 @@ const getPlatformOverview = async () => {
         newSignups7d,
         totalAssessments,
         totalQuestions,
+        uniqueQuestionsAgg,
         totalSubmissions,
         submissionsToday,
         activeExamSessions,
@@ -79,6 +80,10 @@ const getPlatformOverview = async () => {
         User.countDocuments({ createdAt: { $gte: sevenDaysAgo }, isDeleted: { $ne: true } }),
         Assessment.countDocuments(),
         Question.countDocuments(),
+        Question.aggregate([
+          { $group: { _id: { $toLower: { $trim: { input: '$title' } } } } },
+          { $count: 'count' },
+        ]),
         Submission.countDocuments(),
         Submission.countDocuments({ createdAt: { $gte: startOfToday } }),
         AssessmentSession.countDocuments({ status: SESSION_STATUS.IN_PROGRESS }),
@@ -121,6 +126,7 @@ const getPlatformOverview = async () => {
           activity: {
             totalAssessments,
             totalQuestions,
+            uniqueQuestions: uniqueQuestionsAgg[0]?.count ?? totalQuestions,
             totalSubmissions,
             submissionsToday,
             totalJudgeRunsThisMonth,
