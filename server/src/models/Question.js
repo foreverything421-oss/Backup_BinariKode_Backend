@@ -134,6 +134,7 @@ questionSchema.index({ collegeId: 1, slug: 1 }, { unique: true });
 questionSchema.index({ collegeId: 1, status: 1, createdAt: -1 });
 questionSchema.index({ collegeId: 1, createdBy: 1, status: 1 });
 questionSchema.index({ collegeId: 1, departmentId: 1, status: 1 });
+questionSchema.index({ collegeId: 1, difficulty: 1, createdAt: -1 });
 questionSchema.index({ collegeId: 1, tags: 1 });
 
 // Auto-generate slug from title before saving (unique per college)

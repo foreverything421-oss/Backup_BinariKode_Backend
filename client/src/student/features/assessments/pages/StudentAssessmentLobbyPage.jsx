@@ -1,12 +1,25 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
-  FileCheck, ArrowLeft, Shield, AlertTriangle, Clock,
-  Award, Check, Maximize2, AlertCircle, Trophy, User
+  FileCheck, ArrowLeft, Shield, AlertTriangle, Clock, Calendar,
+  Award, Check, CheckCircle2, Maximize2, AlertCircle, Trophy, User, Play
 } from 'lucide-react';
 import studentService from '@/student/services/studentService';
 import AssessmentLeaderboardModal from '../components/AssessmentLeaderboardModal';
 import toast from 'react-hot-toast';
+
+const formatStartCountdown = (msRemaining) => {
+  const totalSec = Math.max(0, Math.floor(msRemaining / 1000));
+  const days = Math.floor(totalSec / 86400);
+  const hours = Math.floor((totalSec % 86400) / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  const pad = (n) => String(n).padStart(2, '0');
+  if (days > 0) {
+    return `${days}d ${pad(hours)}h ${pad(mins)}m ${pad(secs)}s`;
+  }
+  return `${pad(hours)}:${pad(mins)}:${pad(secs)}`;
+};
 
 const StudentAssessmentLobbyPage = () => {
   const { id } = useParams();
@@ -15,7 +28,9 @@ const StudentAssessmentLobbyPage = () => {
   const [loading, setLoading] = useState(true);
   const [agreed, setAgreed] = useState(false);
   const [launching, setLaunching] = useState(false);
+  const [registering, setRegistering] = useState(false);
   const [showLeaderboard, setShowLeaderboard] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   useEffect(() => {
     const fetchDetails = async () => {
@@ -43,7 +58,39 @@ const StudentAssessmentLobbyPage = () => {
     fetchDetails();
   }, [id]);
 
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setNowMs(Date.now());
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const startMs = assessment?.startTime ? new Date(assessment.startTime).getTime() : 0;
+  const endMs = assessment?.endTime ? new Date(assessment.endTime).getTime() : 0;
+  const isUpcoming = Boolean(assessment && nowMs < startMs);
+  const isEnded = Boolean(assessment && nowMs > endMs);
+  const isInProgress = assessment?.sessionStatus === 'in_progress';
+  const isCompleted = Boolean(assessment?.sessionStatus && assessment.sessionStatus !== 'in_progress');
+
+  const handleRegister = async () => {
+    if (!assessment) return;
+    setRegistering(true);
+    try {
+      await studentService.registerAssessment(id);
+      setAssessment((prev) => (prev ? { ...prev, isRegistered: true } : prev));
+      toast.success('Registered successfully for the assessment!');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to register.');
+    } finally {
+      setRegistering(false);
+    }
+  };
+
   const handleStartExam = async () => {
+    if (Date.now() < startMs) {
+      toast.error('Assessment has not started yet.');
+      return;
+    }
     if (!agreed) {
       toast.error('Please confirm that you have read and agreed to the proctoring rules.');
       return;
@@ -133,14 +180,19 @@ const StudentAssessmentLobbyPage = () => {
             {assessment.title}
           </h1>
           {assessment.description && (
-            <p className="text-stone-600 dark:text-stone-400 text-sm mt-1.5 leading-relaxed">
-              {assessment.description}
-            </p>
+            <div className="mt-3 p-4 rounded-xl bg-[#f6f4ee]/70 dark:bg-[#1c1917]/70 border border-[#e0dbce] dark:border-[#292524]">
+              <span className="text-[10px] font-ibm-mono uppercase tracking-wider text-stone-500 block mb-1">
+                Assessment Overview &amp; Topics
+              </span>
+              <p className="text-stone-700 dark:text-stone-300 text-sm leading-relaxed whitespace-pre-line break-words">
+                {assessment.description}
+              </p>
+            </div>
           )}
         </div>
 
         {/* Structure Overview */}
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 font-ibm-mono text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 font-ibm-mono text-xs">
           <div className="p-3.5 rounded-lg border border-[#e0dbce] dark:border-[#292524] bg-[#f6f4ee]/60 dark:bg-[#1c1917]/60">
             <span className="text-stone-500 block mb-0.5">Faculty / Creator</span>
             <span className="text-base font-bold text-stone-900 dark:text-stone-100 flex items-center gap-1.5 truncate" title={assessment.teacherName || assessment.creatorName || 'Faculty'}>
@@ -171,6 +223,18 @@ const StudentAssessmentLobbyPage = () => {
               {assessment.totalPoints} Points
             </span>
           </div>
+        </div>
+
+        {/* Schedule Window Strip */}
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-lg border border-[#e0dbce] dark:border-[#292524] bg-[#f6f4ee]/40 dark:bg-[#1c1917]/40 text-xs font-ibm-mono">
+          <span className="flex items-center gap-1.5 text-stone-600 dark:text-stone-400">
+            <Calendar size={14} className="text-amber-600" />
+            Opens: <strong className="text-stone-900 dark:text-stone-100">{new Date(assessment.startTime).toLocaleString()}</strong>
+          </span>
+          <span className="flex items-center gap-1.5 text-stone-600 dark:text-stone-400">
+            <Clock size={14} className="text-stone-500" />
+            Closes: <strong className="text-stone-900 dark:text-stone-100">{new Date(assessment.endTime).toLocaleString()}</strong>
+          </span>
         </div>
 
         {/* Anti-Cheating & Proctoring Rules Checklist */}
@@ -214,34 +278,102 @@ const StudentAssessmentLobbyPage = () => {
         </div>
 
         {/* Agreement Checkbox */}
-        <label className="flex items-start gap-3 p-3 rounded-lg border border-[#e0dbce] dark:border-[#292524] cursor-pointer select-none bg-white dark:bg-[#141210]">
-          <input
-            type="checkbox"
-            checked={agreed}
-            onChange={(e) => setAgreed(e.target.checked)}
-            className="mt-0.5 h-4 w-4 accent-amber-600 rounded cursor-pointer"
-          />
-          <span className="text-xs text-stone-800 dark:text-stone-200 font-medium">
-            I understand and accept the fullscreen requirement, the 2-warning policy, and agree to have my exam auto-submitted if I exceed the violation threshold.
-          </span>
-        </label>
+        {!isCompleted && !isEnded && !isInProgress && (
+          <label className="flex items-start gap-3 p-3 rounded-lg border border-[#e0dbce] dark:border-[#292524] cursor-pointer select-none bg-white dark:bg-[#141210]">
+            <input
+              type="checkbox"
+              checked={agreed}
+              onChange={(e) => setAgreed(e.target.checked)}
+              className="mt-0.5 h-4 w-4 accent-amber-600 rounded cursor-pointer"
+            />
+            <span className="text-xs text-stone-800 dark:text-stone-200 font-medium">
+              I understand and accept the fullscreen requirement, the {assessment.proctoringConfig?.maxWarnings ?? 2}-warning policy, and agree to have my exam auto-submitted if I exceed the violation threshold.
+            </span>
+          </label>
+        )}
 
         {/* Action Button */}
         <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <span className="text-xs text-stone-500 font-ibm-mono">
-            Timer begins immediately upon entry
-          </span>
+          {isUpcoming ? (
+            <>
+              <div className="flex items-center gap-2 text-xs text-stone-500 font-ibm-mono">
+                <Clock size={14} className="text-amber-600" />
+                <span>Entry opens automatically when the countdown finishes</span>
+              </div>
 
-          <button
-            onClick={handleStartExam}
-            disabled={!agreed || launching}
-            className={`btn-primary btn-lg w-full sm:w-auto flex items-center justify-center gap-2 cursor-pointer font-bold ${
-              !agreed ? 'opacity-50 cursor-not-allowed' : 'glow-amber'
-            }`}
-          >
-            <Maximize2 size={18} />
-            {launching ? 'Entering Assessment...' : 'Enter Fullscreen & Begin Assessment'}
-          </button>
+              <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto justify-end">
+                {assessment.isRegistered ? (
+                  <span className="px-3 py-2 rounded-lg text-xs font-ibm-mono font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 flex items-center gap-1.5">
+                    <CheckCircle2 size={15} /> Registered
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleRegister}
+                    disabled={registering}
+                    className="btn-secondary btn-lg cursor-pointer font-bold"
+                  >
+                    {registering ? 'Registering...' : 'Register for Test'}
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  disabled
+                  className="btn-primary btn-lg w-full sm:w-auto flex items-center justify-center gap-2 font-ibm-mono font-bold opacity-80 cursor-not-allowed"
+                  title="Assessment cannot start before its scheduled start time"
+                >
+                  <Clock size={18} />
+                  Starts in {formatStartCountdown(startMs - nowMs)}
+                </button>
+              </div>
+            </>
+          ) : isInProgress ? (
+            <>
+              <span className="text-xs text-emerald-600 dark:text-emerald-400 font-ibm-mono font-semibold">
+                Your session is currently active
+              </span>
+              <Link
+                to={`/student/tests/${id}/take`}
+                className="btn-primary btn-lg w-full sm:w-auto flex items-center justify-center gap-2 font-bold glow-amber"
+              >
+                <Play size={18} />
+                Resume Assessment
+              </Link>
+            </>
+          ) : isCompleted || isEnded ? (
+            <>
+              <span className="text-xs text-stone-500 font-ibm-mono">
+                {isCompleted && assessment.finalScore !== null
+                  ? `Final Score: ${assessment.finalScore} / ${assessment.maxScore ?? assessment.totalPoints} pts`
+                  : 'This assessment window has closed'}
+              </span>
+              <button
+                type="button"
+                disabled
+                className="btn-secondary btn-lg w-full sm:w-auto font-ibm-mono opacity-60 cursor-not-allowed"
+              >
+                Assessment Concluded
+              </button>
+            </>
+          ) : (
+            <>
+              <span className="text-xs text-stone-500 font-ibm-mono">
+                Timer begins immediately upon entry
+              </span>
+
+              <button
+                onClick={handleStartExam}
+                disabled={!agreed || launching}
+                className={`btn-primary btn-lg w-full sm:w-auto flex items-center justify-center gap-2 cursor-pointer font-bold ${
+                  !agreed ? 'opacity-50 cursor-not-allowed' : 'glow-amber'
+                }`}
+              >
+                <Maximize2 size={18} />
+                {launching ? 'Entering Assessment...' : 'Enter Fullscreen & Begin Assessment'}
+              </button>
+            </>
+          )}
         </div>
       </div>
 

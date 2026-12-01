@@ -4,6 +4,7 @@ export const teacherService = {
   getStudents: (params) => api.get('/teacher/students', { params }),
   createQuestion: (data) => api.post('/teacher/questions', data),
   getMyQuestions: (params) => api.get('/teacher/questions', { params }),
+  getQuestionTags: () => api.get('/teacher/questions/tags'),
   getQuestion: (id) => api.get(`/teacher/questions/${id}`),
   updateQuestion: (id, data) => api.patch(`/teacher/questions/${id}`, data),
   deleteQuestion: (id) => api.delete(`/teacher/questions/${id}`),

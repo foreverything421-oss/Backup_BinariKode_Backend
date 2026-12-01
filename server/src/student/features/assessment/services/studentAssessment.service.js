@@ -28,7 +28,9 @@ const listStudentAssessments = async (studentOrId, queryParams = {}) => {
     const filter = buildStudentAssessmentFilter(student);
 
     const assessments = await Assessment.find(filter)
-      .populate('questions.questionId', 'title difficulty')
+      .select(
+        'title description startTime endTime durationMinutes teacherId createdBy questions.points questionSnapshots.points proctoringConfig registration registeredStudents'
+      )
       .populate('teacherId', 'fullName email')
       .populate('createdBy', 'fullName email')
       .sort({ startTime: 1 })
@@ -746,6 +748,11 @@ const getAssessmentLeaderboard = async (assessmentId, currentUserId) => {
 };
 
 const getStudentSession = async (studentId, assessmentId) => {
+  const assessment = await Assessment.findById(assessmentId).select('startTime').lean();
+  if (!assessment || new Date() < new Date(assessment.startTime)) {
+    return null;
+  }
+
   const session = await AssessmentSession.findOne({ assessmentId, studentId })
     .populate('drafts.questionId', 'title difficulty')
     .lean();

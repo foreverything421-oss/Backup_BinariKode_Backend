@@ -3,7 +3,7 @@ import { useNavigate, useParams, Link } from 'react-router-dom';
 import {
   FileCheck, ArrowLeft, Shield, Clock,
   BookOpen, Plus, Check, Save,
-  RefreshCw, Search, RotateCcw, User, Globe, Building2, Users
+  RefreshCw, Search, RotateCcw, User, Globe, Building2, Users, X, Tag
 } from 'lucide-react';
 import { useAuth } from '@/auth/hooks/useAuth';
 import teacherService from '@/teacher/services/teacherService';
@@ -28,9 +28,13 @@ const TeacherAssessmentFormPage = () => {
   const [questionPagination, setQuestionPagination] = useState({ page: 1, limit: PICKER_PAGE_SIZE, total: 0, totalPages: 1 });
   const [hasRestoredDraft, setHasRestoredDraft] = useState(false);
 
-  // Search & Source Filtering
+  // Search, Difficulty, Topic & Source Filtering
   const [searchQuery, setSearchQuery] = useState('');
   const [sourceFilter, setSourceFilter] = useState('all'); // 'all' | 'practice' | 'faculty' | 'me'
+  const [difficultyFilter, setDifficultyFilter] = useState(''); // '' | 'Easy' | 'Medium' | 'Hard'
+  const [tagFilter, setTagFilter] = useState('');
+  const [availableTags, setAvailableTags] = useState([]);
+  const [selectedQuestionDetails, setSelectedQuestionDetails] = useState({});
 
   // Audience Options & Selection
   const [audienceOptions, setAudienceOptions] = useState({
@@ -83,6 +87,8 @@ const TeacherAssessmentFormPage = () => {
           limit: PICKER_PAGE_SIZE,
           search: searchQuery.trim() || undefined,
           source: sourceFilter !== 'all' ? sourceFilter : undefined,
+          difficulty: difficultyFilter || undefined,
+          tag: tagFilter || undefined,
         });
         const incoming = qRes.data?.data?.questions || [];
         const nextPag = qRes.data?.data?.pagination || {
@@ -96,6 +102,18 @@ const TeacherAssessmentFormPage = () => {
           if (!append) return incoming;
           const seen = new Set(prev.map((q) => q._id));
           return [...prev, ...incoming.filter((q) => !seen.has(q._id))];
+        });
+        // Hydrate metadata map for any already-selected questions (e.g. from draft)
+        setSelectedQuestionDetails((prev) => {
+          let changed = false;
+          const next = { ...prev };
+          incoming.forEach((q) => {
+            if (!next[q._id]) {
+              next[q._id] = q;
+              changed = true;
+            }
+          });
+          return changed ? next : prev;
         });
         setQuestionPagination(nextPag);
 
@@ -113,7 +131,7 @@ const TeacherAssessmentFormPage = () => {
         setLoadingMoreQuestions(false);
       }
     },
-    [searchQuery, sourceFilter]
+    [searchQuery, sourceFilter, difficultyFilter, tagFilter]
   );
 
   // Re-fetch page 1 when searchQuery or sourceFilter changes
@@ -151,13 +169,20 @@ const TeacherAssessmentFormPage = () => {
   useEffect(() => {
     const init = async () => {
       try {
-        const optRes = await teacherService.getAudienceOptions().catch(() => null);
+        const [optRes, tagRes] = await Promise.all([
+          teacherService.getAudienceOptions().catch(() => null),
+          teacherService.getQuestionTags().catch(() => null),
+        ]);
         const opts = optRes?.data?.data;
         if (opts) {
           setAudienceOptions(opts);
           if (!selectedDeptId && opts.departments?.length > 0) {
             setSelectedDeptId(user?.departmentId || opts.departments[0]._id);
           }
+        }
+        const tagList = tagRes?.data?.data?.tags;
+        if (Array.isArray(tagList)) {
+          setAvailableTags(tagList);
         }
 
         if (isEditing) {
@@ -174,6 +199,13 @@ const TeacherAssessmentFormPage = () => {
               points: q.points || 100,
             })) || []
           );
+          const detailsMap = {};
+          (t.questions || []).forEach((item) => {
+            if (item.questionId && typeof item.questionId === 'object' && item.questionId._id) {
+              detailsMap[item.questionId._id] = item.questionId;
+            }
+          });
+          setSelectedQuestionDetails((prev) => ({ ...prev, ...detailsMap }));
           if (t.proctoringConfig) {
             setProctoringConfig({
               maxWarnings: t.proctoringConfig.maxWarnings ?? 2,
@@ -212,6 +244,9 @@ const TeacherAssessmentFormPage = () => {
                 setEndTime(draft.endTime || '');
                 setDurationMinutes(draft.durationMinutes || 60);
                 setSelectedQuestions(draft.selectedQuestions || []);
+                if (draft.selectedQuestionDetails) {
+                  setSelectedQuestionDetails(draft.selectedQuestionDetails);
+                }
                 if (draft.proctoringConfig) setProctoringConfig(draft.proctoringConfig);
                 if (draft.audienceMode) setAudienceMode(draft.audienceMode);
                 if (draft.selectedDeptId) setSelectedDeptId(draft.selectedDeptId);
@@ -253,6 +288,7 @@ const TeacherAssessmentFormPage = () => {
       endTime,
       durationMinutes,
       selectedQuestions,
+      selectedQuestionDetails,
       proctoringConfig,
       audienceMode,
       selectedDeptId,
@@ -269,6 +305,7 @@ const TeacherAssessmentFormPage = () => {
     endTime,
     durationMinutes,
     selectedQuestions,
+    selectedQuestionDetails,
     proctoringConfig,
     audienceMode,
     selectedDeptId,
@@ -303,18 +340,40 @@ const TeacherAssessmentFormPage = () => {
     }
   };
 
-  const toggleQuestionSelection = (qId) => {
+  const toggleQuestionSelection = (qOrId) => {
+    const qId = typeof qOrId === 'object' && qOrId !== null ? qOrId._id : qOrId;
+    const targetQ =
+      typeof qOrId === 'object' && qOrId !== null
+        ? qOrId
+        : availableQuestions.find((q) => q._id === qId) || selectedQuestionDetails[qId];
+
+    if (targetQ) {
+      setSelectedQuestionDetails((prev) => ({
+        ...prev,
+        [qId]: {
+          _id: targetQ._id,
+          title: targetQ.title,
+          difficulty: targetQ.difficulty,
+          tags: targetQ.tags || [],
+          postedBy: targetQ.postedBy,
+          isFaculty: targetQ.isFaculty,
+          createdBy: targetQ.createdBy,
+          departmentId: targetQ.departmentId,
+        },
+      }));
+    }
+
     setSelectedQuestions((prev) => {
       const exists = prev.find((item) => item.questionId === qId);
       if (exists) {
         return prev.filter((item) => item.questionId !== qId);
-      } else {
-        const targetQ = availableQuestions.find((q) => q._id === qId);
-        const fixedPoints = getFixedDifficultyPoints(targetQ?.difficulty);
-        return [...prev, { questionId: qId, points: fixedPoints }];
       }
+      const fixedPoints = getFixedDifficultyPoints(targetQ?.difficulty);
+      return [...prev, { questionId: qId, points: fixedPoints }];
     });
   };
+
+  const totalSelectedPoints = selectedQuestions.reduce((sum, item) => sum + (item.points || 0), 0);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -796,6 +855,75 @@ const TeacherAssessmentFormPage = () => {
             </div>
           </div>
 
+          {/* Pinned Selected Questions Summary (Always Visible on Top) */}
+          {selectedQuestions.length > 0 && (
+            <div className="p-3.5 rounded-xl border border-amber-400/60 dark:border-amber-700/60 bg-amber-50/60 dark:bg-amber-950/20 space-y-2.5">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-2">
+                  <span className="px-2 py-0.5 rounded-full bg-amber-600 text-white text-xs font-ibm-mono font-bold">
+                    {selectedQuestions.length} Selected
+                  </span>
+                  <span className="text-xs font-semibold text-stone-800 dark:text-stone-200">
+                    Pinned Challenge Order
+                  </span>
+                  <span className="text-xs font-ibm-mono text-amber-800 dark:text-amber-300 font-bold">
+                    • Total: {totalSelectedPoints} pts
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedQuestions([])}
+                  className="text-[11px] font-ibm-mono text-red-600 dark:text-red-400 hover:underline cursor-pointer"
+                >
+                  Clear All
+                </button>
+              </div>
+
+              <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                {selectedQuestions.map((item, idx) => {
+                  const meta =
+                    selectedQuestionDetails[item.questionId] ||
+                    availableQuestions.find((q) => q._id === item.questionId);
+                  return (
+                    <div
+                      key={`pinned-${item.questionId}`}
+                      className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-white dark:bg-[#141210] border border-[#e0dbce] dark:border-[#292524]"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="w-5 h-5 rounded bg-amber-500/15 text-amber-800 dark:text-amber-300 font-ibm-mono text-[11px] font-bold flex items-center justify-center flex-shrink-0">
+                          {idx + 1}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-stone-900 dark:text-stone-100 truncate">
+                            {meta?.title || `Question (${item.questionId.slice(-6)})`}
+                          </p>
+                          <p className="text-[10px] font-ibm-mono text-stone-500 truncate">
+                            {meta?.difficulty || 'Challenge'}
+                            {meta?.tags?.length ? ` • ${meta.tags.slice(0, 3).join(', ')}` : ''}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 flex-shrink-0">
+                        <span className="px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-800 text-[11px] font-ibm-mono font-bold">
+                          {item.points} pts
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => toggleQuestionSelection(item.questionId)}
+                          className="p-1 rounded hover:bg-red-100 dark:hover:bg-red-950/50 text-stone-400 hover:text-red-600 transition-colors cursor-pointer"
+                          title="Remove from selection"
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* Search & Source Filter Tabs */}
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2 pt-1">
             <div className="relative flex-1">
@@ -832,14 +960,62 @@ const TeacherAssessmentFormPage = () => {
             </div>
           </div>
 
+          {/* Difficulty & Topic Filters */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-[11px] font-ibm-mono text-stone-500 mr-1">Difficulty:</span>
+              {['', 'Easy', 'Medium', 'Hard'].map((diff) => {
+                const active = difficultyFilter === diff;
+                const activeClass =
+                  diff === 'Easy'
+                    ? 'bg-emerald-600 text-white border-emerald-600'
+                    : diff === 'Medium'
+                    ? 'bg-amber-600 text-white border-amber-600'
+                    : diff === 'Hard'
+                    ? 'bg-red-600 text-white border-red-600'
+                    : 'bg-stone-800 dark:bg-stone-200 text-white dark:text-stone-900 border-stone-800 dark:border-stone-200';
+                return (
+                  <button
+                    key={diff || 'all'}
+                    type="button"
+                    onClick={() => setDifficultyFilter(diff)}
+                    className={`px-2.5 py-1 rounded-md text-xs font-ibm-mono border transition-colors cursor-pointer ${
+                      active
+                        ? `${activeClass} font-bold`
+                        : 'bg-white dark:bg-[#141210] text-stone-600 dark:text-stone-400 border-[#e0dbce] dark:border-[#292524] hover:border-amber-500'
+                    }`}
+                  >
+                    {diff || 'All'}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Tag size={13} className="text-stone-400 flex-shrink-0" />
+              <select
+                value={tagFilter}
+                onChange={(e) => setTagFilter(e.target.value)}
+                className="input py-1 px-2.5 text-xs font-ibm-mono min-w-[180px] cursor-pointer"
+              >
+                <option value="">All Topics / Tags</option>
+                {availableTags.map((t) => (
+                  <option key={t.tag} value={t.tag}>
+                    {t.tag} ({t.count})
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
           {fetchingQuestions ? (
             <div className="rounded-lg border border-[#e0dbce] dark:border-[#292524] overflow-hidden">
               <TableRowsSkeleton rows={5} cols={3} />
             </div>
           ) : availableQuestions.length === 0 ? (
             <div className="p-6 text-center text-xs text-stone-500 font-ibm-mono">
-              {searchQuery || sourceFilter !== 'all'
-                ? 'No questions matched your filter. Try switching tabs or adjusting search.'
+              {searchQuery || sourceFilter !== 'all' || difficultyFilter || tagFilter
+                ? 'No questions matched your filters. Try resetting difficulty, topic, or search.'
                 : "No questions found in your college bank. Click '+ Create New Question' above."}
             </div>
           ) : (
@@ -854,7 +1030,7 @@ const TeacherAssessmentFormPage = () => {
                 return (
                   <div
                     key={q._id}
-                    onClick={() => toggleQuestionSelection(q._id)}
+                    onClick={() => toggleQuestionSelection(q)}
                     className={`p-3 rounded-lg border transition-all flex items-center justify-between gap-3 cursor-pointer select-none ${
                       isSelected
                         ? 'border-amber-600 dark:border-amber-500 bg-amber-50/40 dark:bg-amber-950/20'

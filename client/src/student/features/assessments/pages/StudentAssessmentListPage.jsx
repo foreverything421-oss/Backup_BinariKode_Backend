@@ -1,14 +1,15 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   FileCheck, Clock, Calendar, Shield, CheckCircle2,
-  AlertCircle, ArrowRight, RefreshCw, Award, Play, Trophy, User
+  AlertCircle, ArrowRight, RefreshCw, Award, Play, Trophy, User, Maximize2
 } from 'lucide-react';
 import studentService from '@/student/services/studentService';
 import AssessmentLeaderboardModal from '../components/AssessmentLeaderboardModal';
 import toast from 'react-hot-toast';
 
 const StudentAssessmentListPage = () => {
+  const navigate = useNavigate();
   const [data, setData] = useState({ live: [], upcoming: [], past: [] });
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('live'); // live, upcoming, past
@@ -131,7 +132,16 @@ const StudentAssessmentListPage = () => {
             return (
               <div
                 key={test._id}
-                className="card flex flex-col justify-between hover:border-[#cac4b5] dark:hover:border-stone-700 hover:shadow-md transition-all p-5"
+                role="button"
+                tabIndex={0}
+                onClick={() => navigate(`/student/tests/${test._id}/lobby`)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    navigate(`/student/tests/${test._id}/lobby`);
+                  }
+                }}
+                className="card flex flex-col justify-between hover:border-amber-500/70 dark:hover:border-amber-600/70 hover:shadow-md transition-all p-5 cursor-pointer text-left"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-2.5">
@@ -166,9 +176,14 @@ const StudentAssessmentListPage = () => {
                     </span>
                   </div>
                   {test.description && (
-                    <p className="text-xs text-stone-600 dark:text-stone-400 mt-1 line-clamp-2 leading-relaxed">
-                      {test.description}
-                    </p>
+                    <div className="mt-1">
+                      <p className="text-xs text-stone-600 dark:text-stone-400 line-clamp-2 leading-relaxed">
+                        {test.description}
+                      </p>
+                      <span className="inline-flex items-center gap-1 text-[11px] font-ibm-mono text-amber-700 dark:text-amber-400 mt-1 hover:underline">
+                        <Maximize2 size={10} /> Click to expand full description &amp; details
+                      </span>
+                    </div>
                   )}
 
                   {/* Metadata */}
@@ -228,7 +243,10 @@ const StudentAssessmentListPage = () => {
                   {/* Leaderboard Action button for all past and live tests */}
                   {(activeTab === 'live' || activeTab === 'past' || isCompleted) && (
                     <button
-                      onClick={() => setSelectedLeaderboardTest(test)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedLeaderboardTest(test);
+                      }}
                       className="btn-secondary btn-sm flex items-center justify-center gap-1.5 font-bold cursor-pointer"
                       title="View Assessment Leaderboard"
                     >
@@ -237,7 +255,7 @@ const StudentAssessmentListPage = () => {
                     </button>
                   )}
 
-                  <div className="flex-1 flex justify-end">
+                  <div className="flex-1 flex justify-end" onClick={(e) => e.stopPropagation()}>
                     {activeTab === 'live' ? (
                       hasStarted ? (
                         <Link
@@ -256,12 +274,18 @@ const StudentAssessmentListPage = () => {
                       )
                     ) : activeTab === 'upcoming' ? (
                       test.isRegistered ? (
-                        <span className="text-xs font-ibm-mono font-semibold text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
-                          <CheckCircle2 size={15} /> Registered
-                        </span>
+                        <Link
+                          to={`/student/tests/${test._id}/lobby`}
+                          className="text-xs font-ibm-mono font-semibold text-emerald-700 dark:text-emerald-400 flex items-center gap-1 hover:underline"
+                        >
+                          <CheckCircle2 size={15} /> Registered • View Lobby
+                        </Link>
                       ) : (
                         <button
-                          onClick={() => handleRegister(test._id)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleRegister(test._id);
+                          }}
                           disabled={registeringId === test._id}
                           className="btn-primary btn-sm w-full cursor-pointer flex items-center justify-center gap-1.5"
                         >
