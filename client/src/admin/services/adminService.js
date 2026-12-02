@@ -12,6 +12,7 @@ export const adminService = {
   updateAuthorizedEmail: (id, data) => api.patch(`/admin/authorized-emails/${id}`, data),
   deleteAuthorizedEmail: (id) => api.delete(`/admin/authorized-emails/${id}`),
   getUsers: (params) => api.get('/admin/users', { params }),
+  getUserAnalytics: (id) => api.get(`/admin/users/${id}/analytics`),
 
   // Department Management with HOD Provisioning
   getDepartments: (params) => api.get('/admin/departments', { params }),

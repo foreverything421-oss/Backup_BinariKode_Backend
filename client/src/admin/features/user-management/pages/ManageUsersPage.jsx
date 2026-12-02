@@ -9,6 +9,7 @@ import { useAuth } from '@/auth/hooks/useAuth';
 import RoleBadge from '@/shared/components/RoleBadge';
 import { TableRowsSkeleton } from '@/shared/components/DashboardSkeletons';
 import { useInfiniteScroll } from '@/shared/hooks/useInfiniteScroll';
+import UserAnalyticsModal, { formatDurationCompact } from '../components/UserAnalyticsModal';
 import toast from 'react-hot-toast';
 
 const PAGE_SIZE = 25;
@@ -23,6 +24,7 @@ const ManageUsersPage = () => {
   const [loadingMore, setLoadingMore] = useState(false);
   const [pagination, setPagination] = useState({ page: 1, limit: PAGE_SIZE, total: 0, totalPages: 1 });
   const [filters, setFilters] = useState({ search: '', role: '', isActive: '', collegeId: '' });
+  const [selectedUserId, setSelectedUserId] = useState(null);
   const isFetchingRef = useRef(false);
 
   useEffect(() => {
@@ -79,6 +81,29 @@ const ManageUsersPage = () => {
     }, 300);
     return () => clearTimeout(timer);
   }, [fetchUsers]);
+
+  // Keep online dots & last-seen fresh silently every 10s
+  useEffect(() => {
+    const id = setInterval(() => {
+      if (!document.hidden && pagination.page === 1) {
+        adminService
+          .getUsers({
+            page: 1,
+            limit: PAGE_SIZE,
+            search: filters.search || undefined,
+            role: filters.role || undefined,
+            isActive: filters.isActive !== '' ? filters.isActive : undefined,
+            collegeId: filters.collegeId || undefined,
+          })
+          .then((res) => {
+            const incoming = res.data?.data?.users;
+            if (Array.isArray(incoming)) setUsers(incoming);
+          })
+          .catch(() => {});
+      }
+    }, 10000);
+    return () => clearInterval(id);
+  }, [filters, pagination.page]);
 
   const hasMore = pagination.page < pagination.totalPages;
   const loadMoreRef = useInfiniteScroll({
@@ -184,7 +209,7 @@ const ManageUsersPage = () => {
                 {isSuperAdmin && <th className="px-5 py-3.5">Organization</th>}
                 <th className="px-5 py-3.5">Verification</th>
                 <th className="px-5 py-3.5">Account Status</th>
-                <th className="px-5 py-3.5">Last Login</th>
+                <th className="px-5 py-3.5">Last Seen / Time</th>
                 <th className="px-5 py-3.5">Registered</th>
               </tr>
             </thead>
@@ -204,11 +229,22 @@ const ManageUsersPage = () => {
                 </tr>
               ) : (
                 users.map((u) => (
-                  <tr key={u._id} className="hover:bg-stone-50/70 dark:hover:bg-[#1c1917]/50 transition-colors">
+                  <tr
+                    key={u._id}
+                    onClick={() => setSelectedUserId(u._id)}
+                    className="hover:bg-stone-50/70 dark:hover:bg-[#1c1917]/50 transition-colors cursor-pointer"
+                    title="Click to view complete activity & date-wise breakdown"
+                  >
                     <td className="px-5 py-3.5">
                       <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-800/60 flex items-center justify-center font-bold font-ibm-mono text-xs">
+                        <div className="relative w-8 h-8 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-800/60 flex items-center justify-center font-bold font-ibm-mono text-xs flex-shrink-0">
                           {u.fullName?.charAt(0)?.toUpperCase() || 'U'}
+                          {u.isOnline && (
+                            <span
+                              className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#141210]"
+                              title="Online Now"
+                            />
+                          )}
                         </div>
                         <div>
                           <p className="font-semibold text-stone-900 dark:text-stone-100">{u.fullName}</p>
@@ -258,15 +294,27 @@ const ManageUsersPage = () => {
                       </span>
                     </td>
                     <td className="px-5 py-3.5 text-stone-500 dark:text-stone-400 text-xs font-ibm-mono">
-                      {u.lastLoginAt ? (
-                        new Date(u.lastLoginAt).toLocaleString(undefined, {
-                          month: 'short',
-                          day: 'numeric',
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })
+                      {u.isOnline ? (
+                        <span className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-bold">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                          Online now
+                        </span>
+                      ) : u.lastSeenAt || u.lastLoginAt ? (
+                        <span>
+                          {new Date(u.lastSeenAt || u.lastLoginAt).toLocaleString(undefined, {
+                            month: 'short',
+                            day: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </span>
                       ) : (
                         <span className="text-stone-400 dark:text-stone-500">Never</span>
+                      )}
+                      {u.totalTimeStayedSeconds > 0 && (
+                        <span className="block text-[10px] text-stone-400 mt-0.5">
+                          {formatDurationCompact(u.totalTimeStayedSeconds)} ({u.activeDaysCount}d)
+                        </span>
                       )}
                     </td>
                     <td className="px-5 py-3.5 text-stone-500 dark:text-stone-400 text-xs font-ibm-mono">
@@ -303,6 +351,11 @@ const ManageUsersPage = () => {
           </div>
         )}
       </div>
+
+      <UserAnalyticsModal
+        userId={selectedUserId}
+        onClose={() => setSelectedUserId(null)}
+      />
     </div>
   );
 };
