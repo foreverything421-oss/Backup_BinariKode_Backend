@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   X, User, Building2, Mail, Calendar, Clock, Activity,
   BarChart2, ShieldCheck, GraduationCap, Hash
@@ -50,6 +50,11 @@ const formatTimeOnly = (iso) => {
 export const UserAnalyticsModal = ({ userId, onClose }) => {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   const loadAnalytics = useCallback(
     async (silent = false) => {
@@ -61,13 +66,13 @@ export const UserAnalyticsModal = ({ userId, onClose }) => {
       } catch (err) {
         if (!silent) {
           toast.error(err.response?.data?.message || 'Failed to load user analytics.');
-          onClose();
+          onCloseRef.current?.();
         }
       } finally {
         if (!silent) setLoading(false);
       }
     },
-    [userId, onClose]
+    [userId]
   );
 
   useEffect(() => {

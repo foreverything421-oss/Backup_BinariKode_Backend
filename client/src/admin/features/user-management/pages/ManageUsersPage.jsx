@@ -113,6 +113,8 @@ const ManageUsersPage = () => {
     onLoadMore: () => fetchUsers(pagination.page + 1, true),
   });
 
+  const handleCloseModal = useCallback(() => setSelectedUserId(null), []);
+
   // Roll numbers only exist for students; hide the column when viewing staff only
   const showRoll = !filters.role || filters.role === 'student';
 
@@ -354,7 +356,7 @@ const ManageUsersPage = () => {
 
       <UserAnalyticsModal
         userId={selectedUserId}
-        onClose={() => setSelectedUserId(null)}
+        onClose={handleCloseModal}
       />
     </div>
   );
