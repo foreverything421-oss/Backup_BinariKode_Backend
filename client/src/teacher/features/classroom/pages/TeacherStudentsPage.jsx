@@ -13,6 +13,14 @@ import toast from 'react-hot-toast';
 
 const PAGE_SIZE = 25;
 
+const formatOnlineAgo = (iso) => {
+  if (!iso) return 'just now';
+  const diffSec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+  if (diffSec < 15) return 'just now';
+  if (diffSec < 60) return `${diffSec}s ago`;
+  return `${Math.floor(diffSec / 60)}m ago`;
+};
+
 export default function TeacherStudentsPage() {
   const { user } = useAuth();
   const isHod = user?.role === 'hod';
@@ -26,6 +34,7 @@ export default function TeacherStudentsPage() {
   const [invitesLoading, setInvitesLoading] = useState(false);
   const [pagination, setPagination] = useState({ page: 1, limit: PAGE_SIZE, total: 0, totalPages: 1 });
   const [search, setSearch] = useState('');
+  const [onlineFilter, setOnlineFilter] = useState(''); // '' | 'online' | 'offline'
   const isFetchingRef = useRef(false);
 
   // Modals
@@ -102,6 +111,7 @@ export default function TeacherStudentsPage() {
         page,
         limit: PAGE_SIZE,
         search: search || undefined,
+        onlineStatus: onlineFilter || undefined,
       });
       const incoming = res.data.data.students || [];
       const nextPagination = res.data.data.pagination || { page, limit: PAGE_SIZE, total: incoming.length, totalPages: 1 };
@@ -119,7 +129,7 @@ export default function TeacherStudentsPage() {
       setLoading(false);
       setLoadingMore(false);
     }
-  }, [search]);
+  }, [search, onlineFilter]);
 
   const fetchInvitations = useCallback(async () => {
     if (!isHod) return;
@@ -144,6 +154,27 @@ export default function TeacherStudentsPage() {
     }, 300);
     return () => clearTimeout(timer);
   }, [fetchEnrolledStudents]);
+
+  // Keep live online/offline status fresh without manual page refresh
+  useEffect(() => {
+    const id = setInterval(() => {
+      if (!document.hidden && activeTab === 'enrolled' && pagination.page === 1) {
+        teacherService
+          .getStudents({
+            page: 1,
+            limit: PAGE_SIZE,
+            search: search || undefined,
+            onlineStatus: onlineFilter || undefined,
+          })
+          .then((res) => {
+            const incoming = res.data?.data?.students;
+            if (Array.isArray(incoming)) setStudents(incoming);
+          })
+          .catch(() => {});
+      }
+    }, 10000);
+    return () => clearInterval(id);
+  }, [activeTab, pagination.page, search, onlineFilter]);
 
   const hasMore = pagination.page < pagination.totalPages;
   const loadMoreRef = useInfiniteScroll({
@@ -369,7 +400,34 @@ export default function TeacherStudentsPage() {
             <span className="text-xs font-bold font-ibm-mono uppercase text-stone-500">Student Directory</span>
           )}
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            {activeTab === 'enrolled' && (
+              <div className="flex items-center gap-1 bg-white dark:bg-[#141210] p-0.5 rounded-lg border border-stone-200 dark:border-stone-800 text-[11px] font-ibm-mono">
+                {[
+                  { key: '', label: 'All' },
+                  { key: 'online', label: 'Online', dot: 'bg-emerald-500 animate-pulse' },
+                  { key: 'offline', label: 'Offline', dot: 'bg-stone-400' },
+                ].map((opt) => (
+                  <button
+                    key={opt.key || 'all'}
+                    type="button"
+                    onClick={() => setOnlineFilter(opt.key)}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                      onlineFilter === opt.key
+                        ? opt.key === 'online'
+                          ? 'bg-emerald-600 text-white font-bold'
+                          : 'bg-stone-800 dark:bg-stone-200 text-white dark:text-stone-900 font-bold'
+                        : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200'
+                    }`}
+                  >
+                    {opt.dot && (
+                      <span className={`w-1.5 h-1.5 rounded-full ${onlineFilter === opt.key && opt.key === 'online' ? 'bg-white' : opt.dot}`} />
+                    )}
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="relative w-full sm:w-64">
               <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
               <input
@@ -426,8 +484,14 @@ export default function TeacherStudentsPage() {
                     <tr key={s._id} className="hover:bg-stone-50/60 dark:hover:bg-stone-800/30 transition">
                       <td className="py-3.5 px-5">
                         <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold flex items-center justify-center text-xs border border-emerald-500/20">
+                          <div className="relative w-8 h-8 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold flex items-center justify-center text-xs border border-emerald-500/20 flex-shrink-0">
                             {(s.fullName || s.email || 'S')[0].toUpperCase()}
+                            {s.isOnline && (
+                              <span
+                                className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#141210]"
+                                title={`Online now (${formatOnlineAgo(s.onlineLastSeenAt)})`}
+                              />
+                            )}
                           </div>
                           <div>
                             <p className="font-semibold text-stone-900 dark:text-stone-100">
@@ -459,14 +523,17 @@ export default function TeacherStudentsPage() {
                         )}
                       </td>
                       <td className="py-3.5 px-5 text-right">
-                        <span className={`inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-0.5 rounded-full border ${
-                          s.isActive !== false
-                            ? 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/20'
-                            : 'text-stone-500 bg-stone-500/10 border-stone-500/20'
-                        }`}>
-                          <span className={`w-1.5 h-1.5 rounded-full ${s.isActive !== false ? 'bg-emerald-500' : 'bg-stone-400'}`}></span>
-                          {s.isActive !== false ? 'Enrolled' : 'Inactive'}
-                        </span>
+                        {s.isOnline ? (
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-ibm-mono font-bold px-2.5 py-0.5 rounded-full border text-emerald-600 dark:text-emerald-400 bg-emerald-500/15 border-emerald-500/30">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                            Online ({formatOnlineAgo(s.onlineLastSeenAt)})
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-ibm-mono px-2.5 py-0.5 rounded-full border text-stone-500 bg-stone-500/10 border-stone-500/20">
+                            <span className="w-1.5 h-1.5 rounded-full bg-stone-400" />
+                            Offline
+                          </span>
+                        )}
                       </td>
                       {isHod && (
                         <td className="py-3.5 px-5 text-right">
