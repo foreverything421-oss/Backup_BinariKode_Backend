@@ -7,12 +7,13 @@ const ApiError = require('../../../../shared/utils/ApiError');
 const cacheService = require('../../../../shared/services/cacheService');
 const { getOnlineUsers } = require('../../../../shared/services/activityTracker');
 
-const listUsers = async ({ page = 1, limit = 20, search, role, departmentId, isActive, collegeId }) => {
+const listUsers = async ({ page = 1, limit = 20, search, role, departmentId, isActive, collegeId, onlineOnly }) => {
   const parsedPage = parseInt(page, 10) || 1;
   const parsedLimit = Math.min(parseInt(limit, 10) || 20, 100);
   const skip = (parsedPage - 1) * parsedLimit;
+  const isOnlineOnly = onlineOnly === 'true' || onlineOnly === true;
 
-  const cacheKey = `cache:admin:users:${collegeId || 'all'}:${parsedPage}:${parsedLimit}:${role || 'all'}:${departmentId || 'all'}:${isActive !== undefined ? isActive : 'all'}:${search || ''}`;
+  const cacheKey = `cache:admin:users:${collegeId || 'all'}:${parsedPage}:${parsedLimit}:${role || 'all'}:${departmentId || 'all'}:${isActive !== undefined ? isActive : 'all'}:${isOnlineOnly ? 'online' : 'all'}:${search || ''}`;
 
   return cacheService.remember(cacheKey, 10, async () => {
     const query = {};
@@ -21,6 +22,16 @@ const listUsers = async ({ page = 1, limit = 20, search, role, departmentId, isA
     if (role) query.role = role;
     if (departmentId) query.departmentId = departmentId;
     if (isActive !== undefined && isActive !== '') query.isActive = isActive === 'true';
+
+    const onlineRes = await getOnlineUsers({ limit: 500 });
+    const onlineMap = new Map((onlineRes?.users || []).map((o) => [String(o.userId), o.lastSeenMs]));
+
+    if (isOnlineOnly) {
+      const onlineIds = Array.from(onlineMap.keys()).filter((id) =>
+        mongoose.Types.ObjectId.isValid(id)
+      );
+      query._id = { $in: onlineIds };
+    }
 
     if (search) {
       const searchRegex = new RegExp(search.trim(), 'i');
@@ -44,9 +55,9 @@ const listUsers = async ({ page = 1, limit = 20, search, role, departmentId, isA
     ]);
 
     const userIds = users.map((u) => u._id);
-    const [activityAgg, onlineRes] = await Promise.all([
+    const activityAgg =
       userIds.length > 0
-        ? UserDailyActivity.aggregate([
+        ? await UserDailyActivity.aggregate([
             { $match: { userId: { $in: userIds } } },
             {
               $group: {
@@ -57,12 +68,9 @@ const listUsers = async ({ page = 1, limit = 20, search, role, departmentId, isA
               },
             },
           ])
-        : [],
-      getOnlineUsers({ limit: 200 }),
-    ]);
+        : [];
 
     const activityMap = new Map(activityAgg.map((a) => [String(a._id), a]));
-    const onlineMap = new Map((onlineRes?.users || []).map((o) => [String(o.userId), o.lastSeenMs]));
     const now = Date.now();
 
     const enrichedUsers = users.map((u) => {
