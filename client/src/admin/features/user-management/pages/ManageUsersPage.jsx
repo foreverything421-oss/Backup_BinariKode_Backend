@@ -14,6 +14,14 @@ import toast from 'react-hot-toast';
 
 const PAGE_SIZE = 25;
 
+const formatOnlineAgo = (iso) => {
+  if (!iso) return 'just now';
+  const diffSec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+  if (diffSec < 15) return 'just now';
+  if (diffSec < 60) return `${diffSec}s ago`;
+  return `${Math.floor(diffSec / 60)}m ago`;
+};
+
 const ManageUsersPage = () => {
   const { user } = useAuth();
   const isSuperAdmin = user?.role === 'super_admin';
@@ -23,7 +31,7 @@ const ManageUsersPage = () => {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [pagination, setPagination] = useState({ page: 1, limit: PAGE_SIZE, total: 0, totalPages: 1 });
-  const [filters, setFilters] = useState({ search: '', role: '', isActive: '', collegeId: '' });
+  const [filters, setFilters] = useState({ search: '', role: '', isActive: '', collegeId: '', onlineOnly: false });
   const [selectedUserId, setSelectedUserId] = useState(null);
   const isFetchingRef = useRef(false);
 
@@ -55,6 +63,7 @@ const ManageUsersPage = () => {
         role: filters.role || undefined,
         isActive: filters.isActive !== '' ? filters.isActive : undefined,
         collegeId: filters.collegeId || undefined,
+        onlineOnly: filters.onlineOnly ? 'true' : undefined,
       };
       const res = await adminService.getUsers(params);
       const incoming = res.data.data.users || [];
@@ -94,6 +103,7 @@ const ManageUsersPage = () => {
             role: filters.role || undefined,
             isActive: filters.isActive !== '' ? filters.isActive : undefined,
             collegeId: filters.collegeId || undefined,
+            onlineOnly: filters.onlineOnly ? 'true' : undefined,
           })
           .then((res) => {
             const incoming = res.data?.data?.users;
@@ -188,6 +198,20 @@ const ManageUsersPage = () => {
             <option value="true">Active Only</option>
             <option value="false">Inactive Only</option>
           </select>
+
+          <button
+            type="button"
+            onClick={() => setFilters((p) => ({ ...p, onlineOnly: !p.onlineOnly }))}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-ibm-mono border transition-colors cursor-pointer ${
+              filters.onlineOnly
+                ? 'bg-emerald-600 text-white border-emerald-600 font-bold'
+                : 'bg-white dark:bg-[#141210] text-stone-600 dark:text-stone-300 border-[#e0dbce] dark:border-[#292524] hover:border-emerald-500/60'
+            }`}
+            title="Show only users active in the last 5 minutes"
+          >
+            <span className={`w-2 h-2 rounded-full ${filters.onlineOnly ? 'bg-white animate-pulse' : 'bg-emerald-500'}`} />
+            Online Only
+          </button>
 
           <button
             onClick={() => fetchUsers(1, false)}
@@ -297,10 +321,15 @@ const ManageUsersPage = () => {
                     </td>
                     <td className="px-5 py-3.5 text-stone-500 dark:text-stone-400 text-xs font-ibm-mono">
                       {u.isOnline ? (
-                        <span className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-bold">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                          Online now
-                        </span>
+                        <div>
+                          <span className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-bold">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                            Online now
+                          </span>
+                          <span className="block text-[10px] text-emerald-600/80 dark:text-emerald-400/80">
+                            {formatOnlineAgo(u.lastSeenAt)}
+                          </span>
+                        </div>
                       ) : u.lastSeenAt || u.lastLoginAt ? (
                         <span>
                           {new Date(u.lastSeenAt || u.lastLoginAt).toLocaleString(undefined, {
