@@ -21,6 +21,11 @@ export const platformService = {
     return res.data;
   },
 
+  getOnlineUsers: async () => {
+    const res = await api.get('/platform/analytics/online-users');
+    return res.data;
+  },
+
   getAuditLogs: async (params = {}) => {
     const res = await api.get('/platform/analytics/audit-logs', { params });
     return res.data;

@@ -17,6 +17,14 @@ const formatUptime = (seconds = 0) => {
   return `${m}m`;
 };
 
+const formatLastSeen = (iso) => {
+  if (!iso) return '—';
+  const diffSec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+  if (diffSec < 15) return 'just now';
+  if (diffSec < 60) return `${diffSec}s ago`;
+  return `${Math.floor(diffSec / 60)}m ago`;
+};
+
 const VERDICT_COLORS = {
   accepted: 'bg-emerald-500',
   wrong_answer: 'bg-red-500',
@@ -144,20 +152,25 @@ export const PlatformTelemetryView = ({ overview, onRefreshOverview }) => {
   const [telemetry, setTelemetry] = useState(null);
   const [breakdown, setBreakdown] = useState(null);
   const [tenantHealth, setTenantHealth] = useState(null);
+  const [onlineUsers, setOnlineUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [autoRefresh, setAutoRefresh] = useState(true);
 
   const loadTelemetry = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     try {
-      const [telRes, subRes, healthRes] = await Promise.all([
+      const [telRes, subRes, healthRes, onlineRes] = await Promise.all([
         platformService.getTelemetry(),
         platformService.getSubmissionsBreakdown(),
         platformService.getTenantHealth(),
+        platformService.getOnlineUsers().catch(() => null),
       ]);
       setTelemetry(telRes.data.telemetry || null);
       setBreakdown(subRes.data.breakdown || null);
       setTenantHealth(healthRes.data.tenantHealth || null);
+      if (onlineRes?.data?.onlineUsers) {
+        setOnlineUsers(onlineRes.data.onlineUsers);
+      }
     } catch {
       if (!silent) toast.error('Failed to load live platform telemetry.');
     } finally {
@@ -172,9 +185,11 @@ export const PlatformTelemetryView = ({ overview, onRefreshOverview }) => {
   useEffect(() => {
     if (!autoRefresh) return undefined;
     const id = setInterval(() => {
-      loadTelemetry(true);
-      if (onRefreshOverview) onRefreshOverview();
-    }, 30000);
+      if (!document.hidden) {
+        loadTelemetry(true);
+        if (onRefreshOverview) onRefreshOverview();
+      }
+    }, 10000);
     return () => clearInterval(id);
   }, [autoRefresh, loadTelemetry, onRefreshOverview]);
 
@@ -201,7 +216,7 @@ export const PlatformTelemetryView = ({ overview, onRefreshOverview }) => {
             <span className={`relative inline-flex rounded-full h-2.5 w-2.5 ${autoRefresh ? 'bg-emerald-500' : 'bg-stone-400'}`} />
           </span>
           <span className="font-semibold text-stone-800 dark:text-stone-200">
-            {autoRefresh ? 'Live Telemetry (30s auto-refresh)' : 'Live Telemetry Paused'}
+            {autoRefresh ? 'Live Telemetry (10s auto-refresh)' : 'Live Telemetry Paused'}
           </span>
           {telemetry?.generatedAt && (
             <span className="text-stone-400 font-ibm-mono hidden sm:inline">
@@ -342,6 +357,57 @@ export const PlatformTelemetryView = ({ overview, onRefreshOverview }) => {
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Currently Online Users List */}
+      <div className="p-5 rounded-xl bg-white dark:bg-[#141210] border border-[#e0dbce] dark:border-[#292524]">
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            Who Is Online Now ({onlineUsers.length})
+          </h3>
+          <span className="text-[11px] font-ibm-mono text-stone-400">Active in last 5 minutes</span>
+        </div>
+
+        {onlineUsers.length === 0 ? (
+          <p className="text-xs text-stone-400 font-ibm-mono py-2">No active users detected in the last 5 minutes.</p>
+        ) : (
+          <div className="overflow-x-auto max-h-64 overflow-y-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-[#e0dbce] dark:border-[#292524] text-[11px] font-ibm-mono text-stone-500 uppercase">
+                  <th className="py-2 pr-3">User</th>
+                  <th className="py-2 px-3">Role</th>
+                  <th className="py-2 px-3">Campus</th>
+                  <th className="py-2 pl-3 text-right">Last Seen</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#e0dbce]/60 dark:divide-[#292524]">
+                {onlineUsers.map((u) => (
+                  <tr key={u._id} className="hover:bg-stone-50/60 dark:hover:bg-stone-900/40">
+                    <td className="py-2 pr-3">
+                      <p className="font-semibold text-stone-900 dark:text-stone-100">{u.fullName}</p>
+                      <p className="text-[11px] font-ibm-mono text-stone-500">
+                        {u.email}{u.rollNumber ? ` • ${u.rollNumber}` : ''}
+                      </p>
+                    </td>
+                    <td className="py-2 px-3">
+                      <span className="px-2 py-0.5 rounded text-[10px] font-ibm-mono font-bold uppercase bg-amber-500/10 text-amber-700 dark:text-amber-300">
+                        {u.role}
+                      </span>
+                    </td>
+                    <td className="py-2 px-3 text-stone-600 dark:text-stone-300">
+                      {u.collegeName}{u.collegeCode ? ` (${u.collegeCode})` : ''}
+                    </td>
+                    <td className="py-2 pl-3 text-right font-ibm-mono text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                      {formatLastSeen(u.lastSeenAt)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       {/* Row 2: 30-Day Activity Chart + Judge & Infrastructure Health */}

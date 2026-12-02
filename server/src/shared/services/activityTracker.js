@@ -232,7 +232,35 @@ const getPresenceAndEngagementMetrics = async () => {
   }
 };
 
+const getOnlineUsers = async ({ limit = 100 } = {}) => {
+  const now = Date.now();
+  const cutoff = now - ONLINE_WINDOW_MS;
+  const maxItems = Math.min(200, Math.max(1, Number(limit) || 100));
+
+  if (isRedisConnected()) {
+    try {
+      await redis.zremrangebyscore(ONLINE_KEY, '-inf', cutoff);
+      const raw = await redis.zrevrange(ONLINE_KEY, 0, maxItems - 1, 'WITHSCORES');
+      const users = [];
+      for (let i = 0; i < raw.length; i += 2) {
+        users.push({ userId: raw[i], lastSeenMs: Number(raw[i + 1] || now) });
+      }
+      return { users, windowMinutes: 5 };
+    } catch {
+      // fall back to memory
+    }
+  }
+
+  pruneMemoryMaps(now);
+  const users = Array.from(memoryPresence.entries())
+    .sort((a, b) => b[1].ts - a[1].ts)
+    .slice(0, maxItems)
+    .map(([userId, entry]) => ({ userId, lastSeenMs: entry.ts }));
+  return { users, windowMinutes: 5 };
+};
+
 module.exports = {
   recordUserActivity,
   getPresenceAndEngagementMetrics,
+  getOnlineUsers,
 };

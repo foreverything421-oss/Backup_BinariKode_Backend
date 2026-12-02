@@ -12,7 +12,7 @@ const UsageCounter = require('../../models/UsageCounter');
 const AuditLog = require('../../models/AuditLog');
 const { runAsPlatform } = require('../../shared/context/tenantContext');
 const { getCurrentMonthKey, getCollegeUsage } = require('../../shared/services/usageMeter');
-const { getPresenceAndEngagementMetrics } = require('../../shared/services/activityTracker');
+const { getPresenceAndEngagementMetrics, getOnlineUsers } = require('../../shared/services/activityTracker');
 const { getJudgeQueueStats } = require('../../shared/services/judgeQueue');
 const { redis, isRedisConnected } = require('../../shared/config/redis');
 const {
@@ -25,7 +25,7 @@ const {
 const cacheService = require('../../shared/services/cacheService');
 
 const getPlatformOverview = async () => {
-  return cacheService.remember('cache:platform:overview', 15, async () => {
+  return cacheService.remember('cache:platform:overview', 5, async () => {
     return runAsPlatform(async () => {
       const currentMonth = getCurrentMonthKey();
       const now = new Date();
@@ -428,11 +428,80 @@ const getPlatformAuditLogs = async (queryParams = {}) => {
   });
 };
 
+const getOnlineUsersDetails = async () => {
+  return cacheService.remember('cache:platform:online-users', 5, async () => {
+    return runAsPlatform(async () => {
+      const { users: activeEntries, windowMinutes } = await getOnlineUsers({ limit: 100 });
+      const validIds = activeEntries
+        .map((e) => e.userId)
+        .filter((id) => mongoose.Types.ObjectId.isValid(id));
+
+      if (validIds.length === 0) {
+        return { onlineUsers: [], totalOnline: 0, windowMinutes };
+      }
+
+      const [tenantUsers, platformUsers] = await Promise.all([
+        User.find({ _id: { $in: validIds } })
+          .select('fullName email role collegeId rollNumber')
+          .populate('collegeId', 'name code')
+          .lean(),
+        PlatformUser.find({ _id: { $in: validIds } })
+          .select('fullName email role')
+          .lean(),
+      ]);
+
+      const userMap = new Map();
+      tenantUsers.forEach((u) => {
+        userMap.set(String(u._id), {
+          _id: u._id,
+          fullName: u.fullName,
+          email: u.email,
+          role: u.role,
+          collegeName: u.collegeId?.name || 'Platform',
+          collegeCode: u.collegeId?.code || null,
+          rollNumber: u.rollNumber || null,
+        });
+      });
+      platformUsers.forEach((p) => {
+        if (!userMap.has(String(p._id))) {
+          userMap.set(String(p._id), {
+            _id: p._id,
+            fullName: p.fullName,
+            email: p.email,
+            role: p.role || 'super_admin',
+            collegeName: 'Platform Control',
+            collegeCode: null,
+            rollNumber: null,
+          });
+        }
+      });
+
+      const onlineUsers = activeEntries
+        .map((entry) => {
+          const info = userMap.get(String(entry.userId));
+          if (!info) return null;
+          return {
+            ...info,
+            lastSeenAt: new Date(entry.lastSeenMs).toISOString(),
+          };
+        })
+        .filter(Boolean);
+
+      return {
+        onlineUsers,
+        totalOnline: onlineUsers.length,
+        windowMinutes,
+      };
+    });
+  });
+};
+
 module.exports = {
   getPlatformOverview,
   getPlatformTelemetry,
   getSubmissionsBreakdown,
   getTenantHealth,
+  getOnlineUsersDetails,
   getPlatformAuditLogs,
   getCollegeUsage,
 };

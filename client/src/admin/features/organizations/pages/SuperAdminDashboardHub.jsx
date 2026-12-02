@@ -79,12 +79,33 @@ export const SuperAdminDashboardHub = ({ onSwitchToCampusView }) => {
     }
   };
 
+  const refreshOverviewSilent = async () => {
+    try {
+      const overviewRes = await platformService.getOverview();
+      if (overviewRes?.data?.overview) {
+        setOverview(overviewRes.data.overview);
+      }
+    } catch {
+      // Silent background refresh
+    }
+  };
+
   useEffect(() => {
     loadData();
     if (activeTab === 'recycle_bin') {
       loadRecycleBin();
     }
   }, [statusFilter, planFilter, activeTab]);
+
+  // Keep Online Now & overview counts updated live without manual page refresh
+  useEffect(() => {
+    const id = setInterval(() => {
+      if (!document.hidden) {
+        refreshOverviewSilent();
+      }
+    }, 10000);
+    return () => clearInterval(id);
+  }, []);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -236,7 +257,19 @@ export const SuperAdminDashboardHub = ({ onSwitchToCampusView }) => {
 
       {/* High-Level Platform Metric Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-5 rounded-xl bg-white dark:bg-[#141210] border border-[#e0dbce] dark:border-[#292524] shadow-2xs">
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => setActiveTab('telemetry')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              setActiveTab('telemetry');
+            }
+          }}
+          className="p-5 rounded-xl bg-white dark:bg-[#141210] border border-[#e0dbce] dark:border-[#292524] hover:border-emerald-500/60 shadow-2xs cursor-pointer transition-colors"
+          title="Click to view who is online"
+        >
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-semibold text-stone-500 uppercase tracking-wider">Online Now</span>
             <Activity size={16} className="text-emerald-500" />
@@ -253,6 +286,9 @@ export const SuperAdminDashboardHub = ({ onSwitchToCampusView }) => {
             <span>•</span>
             <span className="text-purple-600 font-semibold">{overview?.presence?.activeExamSessions ?? 0} in exam</span>
           </p>
+          <span className="text-[10px] font-ibm-mono text-emerald-600 dark:text-emerald-400 mt-1.5 inline-block">
+            View who&apos;s online &rarr;
+          </span>
         </div>
 
         <div className="p-5 rounded-xl bg-white dark:bg-[#141210] border border-[#e0dbce] dark:border-[#292524] shadow-2xs">
@@ -425,7 +461,7 @@ export const SuperAdminDashboardHub = ({ onSwitchToCampusView }) => {
 
       {/* View: Live Telemetry & Analytics */}
       {activeTab === 'telemetry' && (
-        <PlatformTelemetryView overview={overview} onRefreshOverview={loadData} />
+        <PlatformTelemetryView overview={overview} onRefreshOverview={refreshOverviewSilent} />
       )}
 
       {/* View: Audit & Security Logs */}
