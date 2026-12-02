@@ -1,7 +1,10 @@
+const mongoose = require('mongoose');
 const { redis, isRedisConnected } = require('../config/redis');
+const UserDailyActivity = require('../../models/UserDailyActivity');
 
 const ONLINE_WINDOW_MS = 5 * 60 * 1000; // 5 minutes
-const WRITE_THROTTLE_MS = 60 * 1000; // Max 1 Redis write per user per minute
+const WRITE_THROTTLE_MS = 30 * 1000; // Max 1 write per user per 30s
+const SESSION_GAP_MS = 10 * 60 * 1000; // New session after 10 min inactivity
 const DAU_RETENTION_SECONDS = 35 * 24 * 60 * 60; // 35 days
 const MAX_MEMORY_ENTRIES = 10000;
 
@@ -43,8 +46,8 @@ const getRecentDateKeys = (days) => {
 
 const pruneMemoryMaps = (now) => {
   if (recentWrites.size > MAX_MEMORY_ENTRIES) {
-    for (const [k, ts] of recentWrites) {
-      if (now - ts > WRITE_THROTTLE_MS) recentWrites.delete(k);
+    for (const [k, entry] of recentWrites) {
+      if (now - (entry?.ts || 0) > SESSION_GAP_MS) recentWrites.delete(k);
     }
     if (recentWrites.size > MAX_MEMORY_ENTRIES) recentWrites.clear();
   }
@@ -63,9 +66,52 @@ const pruneMemoryMaps = (now) => {
   }
 };
 
+const persistDailyActivity = async ({ userId, collegeId, now, todayKey, prevEntry }) => {
+  if (!mongoose.Types.ObjectId.isValid(userId) || mongoose.connection.readyState !== 1) {
+    return;
+  }
+
+  let prevTs = prevEntry && prevEntry.dateKey === todayKey ? prevEntry.ts : 0;
+  if (!prevEntry) {
+    const existing = await UserDailyActivity.findOne({ userId, date: todayKey })
+      .select('lastSeenAt')
+      .lean();
+    if (existing?.lastSeenAt) {
+      prevTs = new Date(existing.lastSeenAt).getTime();
+    }
+  }
+
+  const deltaMs = prevTs > 0 ? now - prevTs : 0;
+  const isContinuation = deltaMs > 0 && deltaMs <= SESSION_GAP_MS;
+  const deltaSec = isContinuation ? Math.round(deltaMs / 1000) : 0;
+  const nowDate = new Date(now);
+
+  const updateDoc = isContinuation
+    ? {
+        $inc: { timeStayedSeconds: deltaSec },
+        $set: { lastSeenAt: nowDate },
+        $setOnInsert: {
+          firstSeenAt: nowDate,
+          collegeId: mongoose.Types.ObjectId.isValid(collegeId) ? collegeId : null,
+          sessions: 1,
+        },
+      }
+    : {
+        $inc: { sessions: 1 },
+        $set: { lastSeenAt: nowDate },
+        $setOnInsert: {
+          firstSeenAt: nowDate,
+          collegeId: mongoose.Types.ObjectId.isValid(collegeId) ? collegeId : null,
+          timeStayedSeconds: 0,
+        },
+      };
+
+  await UserDailyActivity.updateOne({ userId, date: todayKey }, updateDoc, { upsert: true });
+};
+
 /**
  * Non-blocking fire-and-forget user activity recorder.
- * Throttled to at most 1 Redis pipeline write per user every 60s.
+ * Throttled to at most 1 Redis/MongoDB write per user every 30s.
  */
 const recordUserActivity = (user) => {
   try {
@@ -73,16 +119,16 @@ const recordUserActivity = (user) => {
     if (!userId) return;
 
     const now = Date.now();
-    const lastWrite = recentWrites.get(userId) || 0;
-    if (now - lastWrite < WRITE_THROTTLE_MS) {
+    const prevEntry = recentWrites.get(userId) || null;
+    if (prevEntry && now - prevEntry.ts < WRITE_THROTTLE_MS) {
       return;
     }
 
     const role = normalizeRole(user.role);
-    recentWrites.set(userId, now);
+    const todayKey = formatDateKey(new Date(now));
+    recentWrites.set(userId, { ts: now, dateKey: todayKey });
     memoryPresence.set(userId, { ts: now, role });
 
-    const todayKey = formatDateKey(new Date(now));
     if (!memoryDailyUsers.has(todayKey)) {
       memoryDailyUsers.set(todayKey, new Set());
     }
@@ -102,6 +148,14 @@ const recordUserActivity = (user) => {
       pipeline.expire(dauKey, DAU_RETENTION_SECONDS);
       pipeline.exec().catch(() => {});
     }
+
+    persistDailyActivity({
+      userId,
+      collegeId: user.collegeId ? String(user.collegeId._id || user.collegeId) : null,
+      now,
+      todayKey,
+      prevEntry,
+    }).catch(() => {});
   } catch {
     // Telemetry must never interrupt user requests
   }

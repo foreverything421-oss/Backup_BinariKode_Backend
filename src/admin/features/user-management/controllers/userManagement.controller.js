@@ -12,7 +12,18 @@ const getUsers = asyncHandler(async (req, res) => {
   );
 });
 
+/**
+ * GET /api/v1/admin/users/:id/analytics
+ */
+const getUserAnalytics = asyncHandler(async (req, res) => {
+  const result = await userManagementService.getUserAnalytics(req.params.id, req.user);
+  return res.status(200).json(
+    new ApiResponse(200, result, 'User analytics retrieved successfully.')
+  );
+});
+
 module.exports = {
   getUsers,
+  getUserAnalytics,
 };
 
