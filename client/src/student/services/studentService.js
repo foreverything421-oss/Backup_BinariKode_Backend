@@ -13,6 +13,10 @@ export const studentService = {
   registerAssessment: (id) => api.post(`/student/assessments/${id}/register`),
   startAssessment: (id) => api.post(`/student/assessments/${id}/start`),
   autosaveDraft: (id, data) => api.put(`/student/assessments/${id}/autosave`, data),
+  runAssessmentQuestion: (id, questionId, data) =>
+    api.post(`/student/assessments/${id}/questions/${questionId}/run`, data),
+  submitAssessmentQuestion: (id, questionId, data) =>
+    api.post(`/student/assessments/${id}/questions/${questionId}/submit`, data),
   recordViolation: (id, data) => api.post(`/student/assessments/${id}/violation`, data),
   submitAssessment: (id, data) => api.post(`/student/assessments/${id}/submit`, data),
   getAssessmentSession: (id) => api.get(`/student/assessments/${id}/session`),

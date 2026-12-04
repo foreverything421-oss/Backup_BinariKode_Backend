@@ -57,9 +57,9 @@ export const CreateOrganizationModal = ({ isOpen, onClose, onCreated }) => {
   const handleGeneratePassword = () => {
     const prefix = formData.code ? formData.code.charAt(0).toUpperCase() + formData.code.slice(1, 4) : 'Campus';
     const randNum = Math.floor(1000 + Math.random() * 9000);
-    const mockPass = `${prefix}@Mock${randNum}!`;
-    setFormData((prev) => ({ ...prev, adminPassword: mockPass }));
-    toast.success('Generated mock password!');
+    const tempPass = `${prefix}@${randNum}!Adm`;
+    setFormData((prev) => ({ ...prev, adminPassword: tempPass }));
+    toast.success('Generated temporary password!');
   };
 
   const handleSubmit = async (e) => {
@@ -103,7 +103,7 @@ export const CreateOrganizationModal = ({ isOpen, onClose, onCreated }) => {
 
   const handleCopyCredentials = () => {
     if (!createdResult) return;
-    const text = `BinariKode Organization Credentials:\nOrganization: ${createdResult.college.name}\nCode: ${createdResult.college.code}\nAdmin Email: ${createdResult.admin?.email}\nPassword: ${createdResult.mockPassword}\nLogin: ${window.location.origin}/login?college=${createdResult.college.code}`;
+    const text = `BinariKode Organization Credentials:\nOrganization: ${createdResult.college.name}\nCode: ${createdResult.college.code}\nAdmin Email: ${createdResult.admin?.email}\nPassword: ${createdResult.tempPassword || createdResult.mockPassword}\nLogin: ${window.location.origin}/login?college=${createdResult.college.code}`;
     navigator.clipboard.writeText(text);
     setCopied(true);
     toast.success('Credentials copied to clipboard!');
@@ -198,7 +198,7 @@ export const CreateOrganizationModal = ({ isOpen, onClose, onCreated }) => {
 
                   <span className="text-stone-500 font-ibm-sans">Password:</span>
                   <span className="col-span-2 font-bold text-stone-900 dark:text-stone-100 select-all bg-stone-200/60 dark:bg-stone-800/80 px-2 py-0.5 rounded w-fit">
-                    {createdResult.mockPassword}
+                    {createdResult.tempPassword || createdResult.mockPassword}
                   </span>
 
                   <span className="text-stone-500 font-ibm-sans">Login URL:</span>
@@ -215,7 +215,7 @@ export const CreateOrganizationModal = ({ isOpen, onClose, onCreated }) => {
                   <span className="font-medium text-stone-700 dark:text-stone-300">Brevo Mode Delivery:</span>
                 </div>
                 <span className="px-2.5 py-0.5 rounded-full font-ibm-mono text-[11px] font-semibold bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
-                  {createdResult.brevoDelivery?.mode === 'brevo_live' ? 'Delivered via SMTP' : 'Simulated (Dev Mode)'}
+                  {createdResult.brevoDelivery?.mode === 'brevo_live' ? 'Delivered via SMTP' : 'Credentials Provisioned'}
                 </span>
               </div>
 
@@ -332,7 +332,7 @@ export const CreateOrganizationModal = ({ isOpen, onClose, onCreated }) => {
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300">
-                      Mock Password
+                      Temporary Admin Password
                     </label>
                     <button
                       type="button"
@@ -345,7 +345,7 @@ export const CreateOrganizationModal = ({ isOpen, onClose, onCreated }) => {
                   <div className="relative">
                     <input
                       type={showPassword ? 'text' : 'password'}
-                      placeholder="Enter mock password or click auto-generate"
+                      placeholder="Enter temporary password or click auto-generate"
                       value={formData.adminPassword}
                       onChange={(e) => setFormData({ ...formData, adminPassword: e.target.value })}
                       className="input pr-10 font-ibm-mono text-xs"

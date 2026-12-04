@@ -2,7 +2,12 @@ const { parse } = require('csv-parse/sync');
 const { ROLES } = require('../utils/constants');
 
 const EMAIL_REGEX = /^\S+@\S+\.\S+$/;
-const ALLOWED_ROLES = Object.values(ROLES);
+const ALLOWED_ROLES = [
+  ROLES.STUDENT,
+  ROLES.TEACHER,
+  ROLES.HOD,
+  ROLES.COLLEGE_ADMIN,
+];
 
 /**
  * Normalizes header keys to standard names

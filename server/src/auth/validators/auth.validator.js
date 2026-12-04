@@ -23,7 +23,17 @@ const loginValidators = [
 ];
 
 const verifyEmailValidators = [
-  body('token').notEmpty().withMessage('Verification token is required.'),
+  body('token').isString().withMessage('Invalid verification token.').notEmpty().withMessage('Verification token is required.'),
+];
+
+const otpVerifyValidators = [
+  body('email').isEmail().withMessage('Please enter a valid email address.').normalizeEmail(),
+  body('otp').isString().matches(/^\d{6}$/).withMessage('Please enter a valid 6-digit code.'),
+];
+
+const updateProfileValidators = [
+  body('fullName').optional().isString().trim().isLength({ min: 2, max: 100 }).withMessage('Full name must be between 2 and 100 characters.'),
+  body('avatar').optional({ nullable: true }).isString().withMessage('Invalid avatar format.'),
 ];
 
 const resendVerificationValidators = [
@@ -63,6 +73,8 @@ module.exports = {
   forgotPasswordValidators,
   verifyResetOtpValidators,
   resetPasswordValidators,
+  otpVerifyValidators,
+  updateProfileValidators,
   registerValidators,
   loginValidators,
   verifyEmailValidators,

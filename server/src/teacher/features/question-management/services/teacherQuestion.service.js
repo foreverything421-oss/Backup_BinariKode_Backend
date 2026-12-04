@@ -168,6 +168,15 @@ const listTeacherQuestions = async (userOrId, queryParams = {}) => {
 
     const enrichedQuestions = questions.map((q) => {
       const obj = typeof q.toObject === 'function' ? q.toObject() : { ...q };
+      const ownerId = q.createdBy?._id ? q.createdBy._id.toString() : q.createdBy?.toString();
+      const canSeeHiddenCases =
+        ['college_admin', 'admin', 'super_admin'].includes(user.role) ||
+        (ownerId && ownerId === userId.toString()) ||
+        (user.role === 'hod' &&
+          (!user.departmentId || !q.departmentId || (q.departmentId._id || q.departmentId).toString() === user.departmentId.toString()));
+      if (!canSeeHiddenCases && Array.isArray(obj.testCases)) {
+        obj.testCases = obj.testCases.filter((tc) => !tc.isHidden);
+      }
       obj.submissionCount = countMap[q._id.toString()] || 0;
       obj.solvedCount = solvedMap[q._id.toString()] || 0;
       const isFaculty = Boolean(q.createdBy && (q.createdBy.role === 'teacher' || q.createdBy.role === 'hod'));

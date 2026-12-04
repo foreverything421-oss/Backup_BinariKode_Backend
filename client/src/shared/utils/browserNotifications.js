@@ -7,6 +7,11 @@ const PREF_KEY = 'bk-desktop-notifications'; // 'on' | 'off'
 const SNOOZE_KEY = 'bk-notif-prompt-snoozed-until';
 const SNOOZE_DAYS = 7;
 
+let examSuppressed = false;
+export const setExamNotificationSuppression = (active) => {
+  examSuppressed = Boolean(active);
+};
+
 const safe = (fn, fallback) => { try { return fn(); } catch { return fallback; } };
 
 export const isSupported = () => typeof window !== 'undefined' && 'Notification' in window;
@@ -43,7 +48,7 @@ export const snoozePrompt = (days = SNOOZE_DAYS) =>
 
 /** Shows a native notification. Clicking focuses the tab and opens the link. */
 export const showNative = ({ id, title, body, link }) => {
-  if (!isEnabled()) return false;
+  if (examSuppressed || !isEnabled()) return false;
   try {
     const n = new Notification(title, { body: body || '', icon: '/logo256.png', tag: id || title });
     n.onclick = () => {

@@ -242,19 +242,13 @@ const sendOrganizationWelcomeEmail = async ({
   `;
 
   if (!isBrevoConfigured || SKIP_EMAIL) {
-    console.log('\n======================================================');
-    console.log('✉️  [BREVO MODE: SIMULATED EMAIL TRANSMISSION]');
-    console.log(`   To:           ${adminEmail}`);
-    console.log(`   Admin Name:   ${adminName}`);
-    console.log(`   Organization: ${collegeName} (${collegeCode})`);
-    console.log(`   Initial Pass: ${password}`);
-    console.log(`   Login URL:    ${loginUrl}`);
-    console.log('======================================================\n');
-
+    if (process.env.NODE_ENV === 'development') {
+      console.log(`✉️  [DEV EMAIL] College Admin credentials generated for ${adminEmail} (${collegeCode})`);
+    }
     return {
       sent: true,
       mode: 'brevo_simulated',
-      message: `Credentials generated and simulated for ${adminEmail} (Brevo Dev Mode).`,
+      message: `Credentials generated for ${adminEmail}.`,
       adminEmail,
     };
   }
@@ -372,19 +366,13 @@ const sendHodCredentialsEmail = async ({
   `;
 
   if (!isBrevoConfigured || SKIP_EMAIL) {
-    console.log('\n======================================================');
-    console.log('✉️  [BREVO MODE: SIMULATED HOD CREDENTIALS EMAIL]');
-    console.log(`   To:           ${hodEmail}`);
-    console.log(`   HOD Name:     ${hodName}`);
-    console.log(`   Department:   ${departmentName}`);
-    console.log(`   College:      ${collegeName} (${collegeCode})`);
-    console.log(`   Temp Pass:    ${password}`);
-    console.log(`   Expires:      ${expiryFormatted}`);
-    console.log('======================================================\n');
+    if (process.env.NODE_ENV === 'development') {
+      console.log(`✉️  [DEV EMAIL] HOD credentials generated for ${hodEmail} (${collegeCode})`);
+    }
     return {
       sent: true,
       mode: 'brevo_simulated',
-      message: `HOD credentials simulated for ${hodEmail}.`,
+      message: `HOD credentials generated for ${hodEmail}.`,
     };
   }
 
@@ -719,17 +707,13 @@ const sendVerificationOtpEmail = async ({ email, fullName, otpCode }) => {
   `;
 
   if (!isBrevoConfigured || SKIP_EMAIL) {
-    console.log('\n======================================================');
-    console.log('✉️  [BREVO MODE: SIMULATED OTP VERIFICATION EMAIL]');
-    console.log(`   To:         ${email}`);
-    console.log(`   User:       ${fullName}`);
-    console.log(`   OTP Code:   ${otpCode}`);
-    console.log(`   Expires in: 10 minutes`);
-    console.log('======================================================\n');
+    if (process.env.NODE_ENV === 'development') {
+      console.log(`✉️  [DEV EMAIL] OTP generated for ${email}`);
+    }
     return {
       sent: true,
       mode: 'brevo_simulated',
-      message: `OTP verification simulated for ${email}.`,
+      message: `OTP verification queued for ${email}.`,
     };
   }
 

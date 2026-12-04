@@ -1,14 +1,21 @@
 const { body, param } = require('express-validator');
 const { ROLES } = require('../../../../shared/utils/constants');
 
+const TENANT_ALLOWLIST_ROLES = [
+  ROLES.STUDENT,
+  ROLES.TEACHER,
+  ROLES.HOD,
+  ROLES.COLLEGE_ADMIN,
+];
+
 const addEmailValidators = [
   body('email')
     .isEmail()
     .withMessage('Please provide a valid email address.')
     .normalizeEmail(),
   body('role')
-    .isIn(Object.values(ROLES))
-    .withMessage(`Role must be one of: ${Object.values(ROLES).join(', ')}`),
+    .isIn(TENANT_ALLOWLIST_ROLES)
+    .withMessage(`Role must be one of: ${TENANT_ALLOWLIST_ROLES.join(', ')}`),
   body('fullName')
     .trim()
     .notEmpty()
@@ -26,8 +33,8 @@ const updateEmailValidators = [
     .withMessage('Invalid ID format.'),
   body('role')
     .optional()
-    .isIn(Object.values(ROLES))
-    .withMessage(`Role must be one of: ${Object.values(ROLES).join(', ')}`),
+    .isIn(TENANT_ALLOWLIST_ROLES)
+    .withMessage(`Role must be one of: ${TENANT_ALLOWLIST_ROLES.join(', ')}`),
   body('fullName')
     .optional()
     .trim()

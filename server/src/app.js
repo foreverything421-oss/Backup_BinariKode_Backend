@@ -51,11 +51,14 @@ const allowedOrigins = process.env.CLIENT_URL
 app.use(
   cors({
     origin: (origin, callback) => {
-      // Allow requests with no origin (like mobile apps, curl, or same-origin)
+      // Allow same-origin / non-browser requests with no Origin header, or explicitly configured origins
       if (!origin || allowedOrigins.includes(origin) || allowedOrigins.includes('*')) {
         return callback(null, true);
       }
-      return callback(null, true); // Allow configured origins safely
+      if (process.env.NODE_ENV !== 'production' && /^http:\/\/localhost:\d+$/.test(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error('Not allowed by CORS'));
     },
     credentials: true, // Allow cookies
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
@@ -79,17 +82,10 @@ app.use('/api', apiLimiter);
 
 // ─── Health Check ──────────────────────────────────────────────────────────
 app.get('/health', (req, res) => {
-  const mem = process.memoryUsage();
   res.json({
     success: true,
     message: 'Server is running',
     timestamp: new Date().toISOString(),
-    uptime: Math.floor(process.uptime()),
-    memoryUsage: {
-      rssMb: Math.round(mem.rss / (1024 * 1024)),
-      heapUsedMb: Math.round(mem.heapUsed / (1024 * 1024)),
-    },
-    env: process.env.NODE_ENV,
   });
 });
 

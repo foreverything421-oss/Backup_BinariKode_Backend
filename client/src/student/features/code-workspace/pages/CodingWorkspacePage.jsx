@@ -33,7 +33,20 @@ const CodingWorkspacePage = () => {
   const [submissionsHistory, setSubmissionsHistory] = useState([]);
   const [isConsoleOpen, setIsConsoleOpen] = useState(true);
 
-  // Load question
+  // Per-language starter fallback templates
+  const getStarterForLanguage = (q, lang) => {
+    const templates = {
+      java: `public class Solution {\n    public static void main(String[] args) {\n        // Write your solution here\n    }\n}`,
+      cpp: `#include <iostream>\nusing namespace std;\n\nint main() {\n    // Write your solution here\n    return 0;\n}`,
+      python: `def main():\n    # Write your solution here\n    pass\n\nif __name__ == "__main__":\n    main()`,
+    };
+    return q?.starterCode?.[lang] || templates[lang] || '';
+  };
+
+  // Preserve per-language edits locally while practicing
+  const [codeByLang, setCodeByLang] = useState({});
+
+  // Load question once per id
   useEffect(() => {
     const fetchQuestion = async () => {
       setLoading(true);
@@ -43,14 +56,11 @@ const CodingWorkspacePage = () => {
         setQuestion(q);
         setSubmissionsHistory(res.data.data.submissions || []);
 
-        // Load starter code
-        const initialCode =
-          q.starterCode?.[language] ||
-          q.starterCode?.java ||
-          `public class Solution {\n    public static void main(String[] args) {\n        // Write code here\n    }\n}`;
+        const initialCode = getStarterForLanguage(q, 'java');
+        setLanguage('java');
         setCode(initialCode);
+        setCodeByLang({ java: initialCode });
 
-        // Pre-fill sample input from first example if available
         if (q.examples?.length > 0) {
           setCustomInput(q.examples[0].input || '');
         }
@@ -61,24 +71,26 @@ const CodingWorkspacePage = () => {
       }
     };
     fetchQuestion();
-  }, [id, language]);
+  }, [id]);
 
-  // Handle language switch
+  // Handle language switch seamlessly without re-fetching or losing code
   const handleLanguageChange = (newLang) => {
+    const updatedMap = { ...codeByLang, [language]: code };
+    setCodeByLang(updatedMap);
+    const nextCode =
+      updatedMap[newLang] !== undefined
+        ? updatedMap[newLang]
+        : getStarterForLanguage(question, newLang);
     setLanguage(newLang);
-    if (question?.starterCode?.[newLang]) {
-      setCode(question.starterCode[newLang]);
-    }
+    setCode(nextCode);
   };
 
-  // Reset starter code
+  // Reset starter code smoothly without native window.confirm
   const handleResetCode = () => {
-    if (window.confirm('Reset code to starter template? Your unsaved changes will be lost.')) {
-      if (question?.starterCode?.[language]) {
-        setCode(question.starterCode[language]);
-      }
-      toast.success('Code reset to template.');
-    }
+    const template = getStarterForLanguage(question, language);
+    setCode(template);
+    setCodeByLang((prev) => ({ ...prev, [language]: template }));
+    toast.success(`Reset ${language.toUpperCase()} editor to starter template.`);
   };
 
   // Run custom input

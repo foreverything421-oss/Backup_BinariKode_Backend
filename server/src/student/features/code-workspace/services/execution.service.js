@@ -2,15 +2,51 @@ const Question = require('../../../../models/Question');
 const ApiError = require('../../../../shared/utils/ApiError');
 const { runCode } = require('../../../../shared/services/judgeService');
 const { SUBMISSION_STATUS } = require('../../../../shared/utils/constants');
+const { canStudentSeeQuestion } = require('../../../../shared/policies/questionPolicy');
 
-const executeCustomCode = async (questionId, { sourceCode, language = 'java', customInput = '', expectedOutput }) => {
+/**
+ * Strips confidential test case I/O when a test case is hidden.
+ */
+const sanitizeTestResult = (entry) => {
+  if (!entry || !entry.isHidden) return entry;
+  return {
+    testCaseIndex: entry.testCaseIndex,
+    passed: Boolean(entry.passed),
+    isHidden: true,
+    error: entry.error || (entry.passed ? undefined : 'Failed'),
+  };
+};
+
+const executeCustomCode = async (
+  questionId,
+  {
+    sourceCode,
+    language = 'java',
+    customInput = '',
+    expectedOutput,
+    user = null,
+    collegeSettings = {},
+    questionOverride = null,
+    sampleOnly = true,
+  }
+) => {
   if (!sourceCode || !sourceCode.trim()) {
     throw new ApiError(400, 'Source code cannot be empty.');
   }
 
-  const question = await Question.findById(questionId);
+  const question = questionOverride
+    ? questionOverride.frozenContent
+      ? { ...questionOverride.frozenContent, ...questionOverride }
+      : questionOverride
+    : await Question.findById(questionId).lean();
+
   if (!question) {
     throw new ApiError(404, 'Question not found.');
+  }
+
+  // Prevent students from running unpublished, cross-dept private, or assessment-only questions directly
+  if (!questionOverride && user?.role === 'student' && !canStudentSeeQuestion(question, user, collegeSettings)) {
+    throw new ApiError(403, 'You do not have permission to execute code for this question.');
   }
 
   const timeLimitMs = question.timeLimitMs || 5000;
@@ -20,7 +56,7 @@ const executeCustomCode = async (questionId, { sourceCode, language = 'java', cu
   if (customInput && customInput.trim()) {
     const result = await runCode(sourceCode, language, customInput, timeLimitMs, memoryLimitKb, { priority: 1 });
 
-    // Determine expected output to compare against
+    // Only match against PUBLIC examples or PUBLIC (non-hidden) test cases — never leak hidden test cases
     let targetExpected = expectedOutput;
     if (targetExpected === undefined || targetExpected === null) {
       const inputNorm = (customInput || '').replace(/\r\n/g, '\n').trim();
@@ -31,7 +67,7 @@ const executeCustomCode = async (questionId, { sourceCode, language = 'java', cu
         targetExpected = matchedEx.output;
       } else {
         const matchedTc = question.testCases?.find(
-          (tc) => (tc.input || '').replace(/\r\n/g, '\n').trim() === inputNorm
+          (tc) => !tc.isHidden && (tc.input || '').replace(/\r\n/g, '\n').trim() === inputNorm
         );
         if (matchedTc) {
           targetExpected = matchedTc.expectedOutput;
@@ -61,9 +97,19 @@ const executeCustomCode = async (questionId, { sourceCode, language = 'java', cu
     };
   }
 
-  // Without custom stdin, evaluate against question test cases (public and hidden)
-  const testCases = question.testCases || [];
-  if (testCases.length === 0) {
+  // Without custom stdin, run normal/sample (visible) test cases only
+  const publicTestCases = (question.testCases || []).filter((tc) => !tc.isHidden);
+  const exampleTestCases = (question.examples || []).map((ex) => ({
+    input: ex.input || '',
+    expectedOutput: ex.output || '',
+    isHidden: false,
+  }));
+
+  const targetCases = sampleOnly
+    ? (publicTestCases.length > 0 ? publicTestCases : exampleTestCases)
+    : (question.testCases || []);
+
+  if (targetCases.length === 0) {
     const result = await runCode(sourceCode, language, '', timeLimitMs, memoryLimitKb, { priority: 1 });
     return {
       stdout: result.stdout,
@@ -80,9 +126,9 @@ const executeCustomCode = async (questionId, { sourceCode, language = 'java', cu
   const testResults = [];
   let maxTimeMs = 0;
 
-  for (let i = 0; i < testCases.length; i++) {
-    const tc = testCases[i];
-    const execRes = await runCode(sourceCode, language, tc.input, timeLimitMs, memoryLimitKb);
+  for (let i = 0; i < targetCases.length; i++) {
+    const tc = targetCases[i];
+    const execRes = await runCode(sourceCode, language, tc.input, timeLimitMs, memoryLimitKb, { priority: 1 });
     if (execRes.executionTimeMs && execRes.executionTimeMs > maxTimeMs) {
       maxTimeMs = execRes.executionTimeMs;
     }
@@ -94,42 +140,48 @@ const executeCustomCode = async (questionId, { sourceCode, language = 'java', cu
         stderr: execRes.stderr,
         stdout: '',
         passedTests: 0,
-        totalTests: testCases.length,
+        totalTests: targetCases.length,
         executionTimeMs: execRes.executionTimeMs,
-        testResults: [{
-          testCaseIndex: i + 1,
-          passed: false,
-          isHidden: tc.isHidden,
-          error: execRes.compile_output || 'Compilation Error',
-        }],
+        testResults: [
+          sanitizeTestResult({
+            testCaseIndex: i + 1,
+            passed: false,
+            isHidden: Boolean(tc.isHidden),
+            error: execRes.compile_output || 'Compilation Error',
+          }),
+        ],
       };
     }
 
     if (execRes.status === SUBMISSION_STATUS.TIME_LIMIT_EXCEEDED) {
       overallStatus = SUBMISSION_STATUS.TIME_LIMIT_EXCEEDED;
-      firstFailed = {
+      const entry = sanitizeTestResult({
         testCaseIndex: i + 1,
-        isHidden: tc.isHidden,
+        passed: false,
+        isHidden: Boolean(tc.isHidden),
         input: tc.input,
         expectedOutput: tc.expectedOutput,
         actualOutput: execRes.stdout || '',
         error: 'Time Limit Exceeded',
-      };
-      testResults.push({ ...firstFailed, passed: false });
+      });
+      if (!firstFailed) firstFailed = entry;
+      testResults.push(entry);
       break;
     }
 
     if (execRes.status === SUBMISSION_STATUS.RUNTIME_ERROR) {
       overallStatus = SUBMISSION_STATUS.RUNTIME_ERROR;
-      firstFailed = {
+      const entry = sanitizeTestResult({
         testCaseIndex: i + 1,
-        isHidden: tc.isHidden,
+        passed: false,
+        isHidden: Boolean(tc.isHidden),
         input: tc.input,
         expectedOutput: tc.expectedOutput,
         actualOutput: execRes.stdout || '',
         error: execRes.stderr || 'Runtime Error',
-      };
-      testResults.push({ ...firstFailed, passed: false });
+      });
+      if (!firstFailed) firstFailed = entry;
+      testResults.push(entry);
       break;
     }
 
@@ -142,21 +194,22 @@ const executeCustomCode = async (questionId, { sourceCode, language = 'java', cu
       testResults.push({
         testCaseIndex: i + 1,
         passed: true,
-        isHidden: tc.isHidden,
+        isHidden: Boolean(tc.isHidden),
+        ...(tc.isHidden ? {} : { input: tc.input, expectedOutput: tc.expectedOutput, actualOutput: execRes.stdout }),
       });
     } else {
       if (overallStatus === SUBMISSION_STATUS.ACCEPTED) {
         overallStatus = SUBMISSION_STATUS.WRONG_ANSWER;
       }
-      const failedTc = {
+      const failedTc = sanitizeTestResult({
         testCaseIndex: i + 1,
         passed: false,
-        isHidden: tc.isHidden,
+        isHidden: Boolean(tc.isHidden),
         input: tc.input,
         expectedOutput: tc.expectedOutput,
         actualOutput: execRes.stdout,
         error: 'Wrong Answer',
-      };
+      });
       if (!firstFailed) firstFailed = failedTc;
       testResults.push(failedTc);
     }
@@ -165,10 +218,10 @@ const executeCustomCode = async (questionId, { sourceCode, language = 'java', cu
   return {
     status: overallStatus,
     passedTests,
-    totalTests: testCases.length,
+    totalTests: targetCases.length,
     firstFailedTest: firstFailed,
     testResults,
-    stdout: testResults[0]?.actualOutput || '',
+    stdout: !testResults[0]?.isHidden ? (testResults[0]?.actualOutput || '') : '',
     stderr: firstFailed?.error && firstFailed.error !== 'Wrong Answer' ? firstFailed.error : '',
     compile_output: '',
     executionTimeMs: maxTimeMs,
@@ -178,4 +231,3 @@ const executeCustomCode = async (questionId, { sourceCode, language = 'java', cu
 module.exports = {
   executeCustomCode,
 };
-

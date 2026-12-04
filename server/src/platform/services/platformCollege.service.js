@@ -262,7 +262,7 @@ const createCollege = async (platformUser, data) => {
       college,
       admin: createdAdmin,
       departments: createdDepts,
-      mockPassword: effectivePassword,
+      tempPassword: effectivePassword,
       brevoDelivery,
     };
   });
@@ -291,9 +291,14 @@ const suspendCollege = async (collegeId, platformUser, { suspend = true, reason 
       { $set: { isActive: !suspend } }
     );
 
-    // If suspending, immediately invalidate all active JWT sessions for that entire organization
+    // If suspending, immediately invalidate all active JWT sessions & cached users for that entire organization
     if (suspend) {
+      const affectedUsers = await User.find({ collegeId }).select('_id').lean();
       await User.updateMany({ collegeId }, { $inc: { tokenVersion: 1 } });
+      await Promise.all(affectedUsers.map((u) => cacheService.del(`cache:user:${u._id}`)));
+    } else {
+      const affectedAdmins = await User.find({ collegeId, role: { $in: [ROLES.COLLEGE_ADMIN, ROLES.ADMIN] } }).select('_id').lean();
+      await Promise.all(affectedAdmins.map((u) => cacheService.del(`cache:user:${u._id}`)));
     }
 
     // Record in Audit Log
@@ -545,7 +550,7 @@ const impersonateCollege = async (collegeId, platformUser, { reason, ip }) => {
     }
 
     // Time-boxed 30-minute impersonation token
-    const token = signAuthToken(adminUser);
+    const token = signAuthToken(adminUser, process.env.JWT_SECRET, '30m');
 
     // Record audit log entry in the college's audit trail
     await AuditLog.create({

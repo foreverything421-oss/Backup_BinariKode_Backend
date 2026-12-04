@@ -6,6 +6,8 @@ const User = require('../../../../models/User');
 const ApiError = require('../../../../shared/utils/ApiError');
 const cacheService = require('../../../../shared/services/cacheService');
 const { QUESTION_STATUS, SUBMISSION_STATUS } = require('../../../../shared/utils/constants');
+const { getTenantId } = require('../../../../shared/context/tenantContext');
+const { escapeRegExp } = require('../../../../shared/utils/regex');
 const {
   buildStudentQuestionFilter,
   canStudentSeeQuestion,
@@ -33,9 +35,12 @@ const listPublishedQuestions = async (user, queryParams) => {
   }
 
   if (search) {
-    const regex = new RegExp(search.trim(), 'i');
-    query.$and = query.$and || [];
-    query.$and.push({ $or: [{ title: regex }, { tags: regex }] });
+    const safeSearch = escapeRegExp(search);
+    if (safeSearch) {
+      const regex = new RegExp(safeSearch, 'i');
+      query.$and = query.$and || [];
+      query.$and.push({ $or: [{ title: regex }, { tags: regex }] });
+    }
   }
 
   const collegeId = user?.collegeId || 'public';
@@ -129,7 +134,8 @@ const listPublishedQuestions = async (user, queryParams) => {
 };
 
 const getPublishedQuestionDetail = async (id, user, collegeSettings = {}) => {
-  const cacheKey = `cache:question:public:${id}`;
+  const tenantId = user?.collegeId || getTenantId() || 'public';
+  const cacheKey = `cache:question:public:${tenantId}:${id}`;
   const cachedData = await cacheService.remember(cacheKey, 1800, async () => {
     let q;
     if (mongoose.Types.ObjectId.isValid(id)) {

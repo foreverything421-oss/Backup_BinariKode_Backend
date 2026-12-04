@@ -45,6 +45,8 @@ const runCustomCode = asyncHandler(async (req, res) => {
       language,
       customInput,
       expectedOutput,
+      user: req.user,
+      collegeSettings: req.tenant?.settings,
     });
 
     return res.status(200).json(

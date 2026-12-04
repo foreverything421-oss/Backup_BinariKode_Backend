@@ -3,19 +3,22 @@ import { useParams, Link, useLocation } from 'react-router-dom';
 import {
   FileCheck, ArrowLeft, Users, ShieldAlert, Award,
   CheckCircle2, XCircle, Clock, AlertTriangle, Eye, X, Terminal, RefreshCw, Trophy,
-  GraduationCap, Building2
+  GraduationCap, Building2, RotateCcw
 } from 'lucide-react';
 import teacherService from '@/teacher/services/teacherService';
+import { useAuth } from '@/auth/hooks/useAuth';
 import toast from 'react-hot-toast';
 
 const TeacherAssessmentResultsPage = () => {
   const { id } = useParams();
   const location = useLocation();
+  const { user } = useAuth();
   const backLink = location.pathname.startsWith('/admin') ? '/admin/assessments' : '/teacher/tests';
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [viewMode, setViewMode] = useState('submissions'); // 'submissions' | 'leaderboard'
+  const [unterminatingId, setUnterminatingId] = useState(null);
 
   const fetchResults = useCallback(async () => {
     setLoading(true);
@@ -94,13 +97,42 @@ const TeacherAssessmentResultsPage = () => {
     return `${s}s`;
   };
 
-  // Sort leaderboard list: totalScore DESC, timeTakenSeconds ASC
-  const leaderboardList = [...results].sort((a, b) => {
-    if ((b.totalScore || 0) !== (a.totalScore || 0)) {
-      return (b.totalScore || 0) - (a.totalScore || 0);
+  const isHod = user?.role === 'hod';
+  const isCreatingTeacher =
+    user?.role === 'teacher' &&
+    String(assessment.teacherId?._id || assessment.teacherId) === String(user?._id);
+  const canUnterminateRole = isHod || isCreatingTeacher;
+  const nowMs = Date.now();
+  const isDuringExam =
+    Boolean(assessment.startTime && assessment.endTime) &&
+    nowMs >= new Date(assessment.startTime).getTime() &&
+    nowMs <= new Date(assessment.endTime).getTime();
+
+  const handleUnterminate = async (sessionId, studentName) => {
+    setUnterminatingId(sessionId);
+    try {
+      const res = await teacherService.unterminateSession(id, sessionId);
+      toast.success(res.data?.message || `${studentName || 'Student'} can now resume the exam.`);
+      await fetchResults();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to un-terminate student session.');
+    } finally {
+      setUnterminatingId(null);
     }
-    return (a.timeTakenSeconds || 0) - (b.timeTakenSeconds || 0);
-  });
+  };
+
+  // Sort leaderboard list (evaluated/finished sessions only): totalScore DESC, timeTakenSeconds ASC, submittedAt ASC
+  const leaderboardList = results
+    .filter((r) => r.status !== 'in_progress')
+    .sort((a, b) => {
+      if ((b.totalScore || 0) !== (a.totalScore || 0)) {
+        return (b.totalScore || 0) - (a.totalScore || 0);
+      }
+      if ((a.timeTakenSeconds || 0) !== (b.timeTakenSeconds || 0)) {
+        return (a.timeTakenSeconds || 0) - (b.timeTakenSeconds || 0);
+      }
+      return new Date(a.submittedAt || a.expiresAt || 0).getTime() - new Date(b.submittedAt || b.expiresAt || 0).getTime();
+    });
 
   const top1 = leaderboardList[0];
   const top2 = leaderboardList[1];
@@ -338,7 +370,12 @@ const TeacherAssessmentResultsPage = () => {
                           {r.totalScore} / {r.maxScore} pts
                         </td>
                         <td className="px-5 py-3.5 font-ibm-mono text-xs text-stone-600 dark:text-stone-300">
-                          {formatDuration(r.timeTakenSeconds)}
+                          <div>{formatDuration(r.timeTakenSeconds)}</div>
+                          {r.submittedAt && (
+                            <div className="text-[10px] text-stone-400">
+                              at {new Date(r.submittedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            </div>
+                          )}
                         </td>
                         <td className="px-5 py-3.5 font-ibm-mono text-xs">
                           {r.warningCount > 0 ? (
@@ -428,12 +465,26 @@ const TeacherAssessmentResultsPage = () => {
                         {r.submittedAt ? new Date(r.submittedAt).toLocaleTimeString() : 'In Progress'}
                       </td>
                       <td className="px-5 py-3.5 text-right">
-                        <button
-                          onClick={() => setSelectedStudent(r)}
-                          className="btn-secondary btn-sm inline-flex items-center gap-1 text-xs cursor-pointer"
-                        >
-                          <Eye size={13} /> Inspect Audit
-                        </button>
+                        <div className="inline-flex items-center justify-end gap-2">
+                          <button
+                            onClick={() => setSelectedStudent(r)}
+                            className="btn-secondary btn-sm inline-flex items-center gap-1 text-xs cursor-pointer"
+                          >
+                            <Eye size={13} /> Inspect Audit
+                          </button>
+                          {canUnterminateRole && isDuringExam && r.status === 'terminated_proctor' && (
+                            <button
+                              type="button"
+                              disabled={unterminatingId === r.sessionId}
+                              onClick={() => handleUnterminate(r.sessionId, r.student?.fullName)}
+                              className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors"
+                              title="Remove termination and allow this student to continue the active exam"
+                            >
+                              <RotateCcw size={12} className={unterminatingId === r.sessionId ? 'animate-spin' : ''} />
+                              <span>{unterminatingId === r.sessionId ? 'Restoring...' : 'Un-terminate'}</span>
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))

@@ -263,7 +263,12 @@ const AssessmentLeaderboardModal = ({ isOpen, onClose, assessmentId, assessmentT
                             </td>
 
                             <td className="py-3 px-3 text-center text-stone-600 dark:text-stone-300 text-xs">
-                              {formatDuration(entry.timeTakenSeconds)}
+                              <div>{formatDuration(entry.timeTakenSeconds)}</div>
+                              {entry.submittedAt && (
+                                <div className="text-[10px] text-stone-400 font-ibm-mono">
+                                  at {new Date(entry.submittedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                </div>
+                              )}
                             </td>
 
                             <td className="py-3 px-3 text-center">

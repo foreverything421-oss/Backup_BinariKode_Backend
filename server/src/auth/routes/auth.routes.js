@@ -40,19 +40,21 @@ const {
   forgotPasswordValidators,
   verifyResetOtpValidators,
   resetPasswordValidators,
+  otpVerifyValidators,
+  updateProfileValidators,
 } = require('../validators/auth.validator');
 
 // POST /api/v1/auth/register
 router.post('/register', registerLimiter, registerValidators, validate, register);
 
 // POST /api/v1/auth/register-teacher
-router.post('/register-teacher', registerLimiter, registerTeacher);
+router.post('/register-teacher', registerLimiter, registerValidators, validate, registerTeacher);
 
 // POST /api/v1/auth/verify-otp (Protected against brute forcing 6-digit OTPs)
-router.post('/verify-otp', otpVerifyLimiter, verifyOtp);
+router.post('/verify-otp', otpVerifyLimiter, otpVerifyValidators, validate, verifyOtp);
 
 // POST /api/v1/auth/resend-otp (Protected against Brevo 300/day email exhaustion)
-router.post('/resend-otp', otpResendLimiter, resendOtp);
+router.post('/resend-otp', otpResendLimiter, resendVerificationValidators, validate, resendOtp);
 
 // POST /api/v1/auth/login
 router.post('/login', loginLimiter, loginValidators, validate, login);
@@ -64,7 +66,7 @@ router.post('/logout', logout);
 router.get('/me', authenticate, me);
 
 // PATCH /api/v1/auth/profile (protected)
-router.patch('/profile', authenticate, updateProfile);
+router.patch('/profile', authenticate, updateProfileValidators, validate, updateProfile);
 
 // POST /api/v1/auth/complete-student-profile (protected)
 router.post('/complete-student-profile', authenticate, completeStudentProfile);

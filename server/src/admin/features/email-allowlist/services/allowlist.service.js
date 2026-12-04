@@ -100,8 +100,11 @@ const listAuthorizedEmails = async ({
   const parsedPage = parseInt(page, 10) || 1;
   const parsedLimit = Math.min(parseInt(limit, 10) || 20, 100);
   const skip = (parsedPage - 1) * parsedLimit;
+  const { getTenantId } = require('../../../../shared/context/tenantContext');
+  const { escapeRegExp } = require('../../../../shared/utils/regex');
+  const effectiveTenant = collegeId || getTenantId() || 'platform';
 
-  const cacheKey = `cache:admin:allowlist:${collegeId || 'all'}:${parsedPage}:${parsedLimit}:${role || 'all'}:${departmentId || 'all'}:${isActive !== undefined ? isActive : 'all'}:${search || ''}`;
+  const cacheKey = `cache:admin:allowlist:${effectiveTenant}:${parsedPage}:${parsedLimit}:${role || 'all'}:${departmentId || 'all'}:${isActive !== undefined ? isActive : 'all'}:${search || ''}`;
 
   return cacheService.remember(cacheKey, 60, async () => {
     const query = {};
@@ -123,12 +126,15 @@ const listAuthorizedEmails = async ({
     }
 
     if (search) {
-      const searchRegex = new RegExp(search.trim(), 'i');
-      query.$or = [
-        { email: searchRegex },
-        { fullName: searchRegex },
-        { rollNumber: searchRegex },
-      ];
+      const safeSearch = escapeRegExp(search);
+      if (safeSearch) {
+        const searchRegex = new RegExp(safeSearch, 'i');
+        query.$or = [
+          { email: searchRegex },
+          { fullName: searchRegex },
+          { rollNumber: searchRegex },
+        ];
+      }
     }
 
     const [authorizedEmails, total] = await Promise.all([
@@ -164,14 +170,20 @@ const updateAuthorizedEmailById = async (id, updateData) => {
 
   if (fullName !== undefined) authEntry.fullName = fullName.trim();
   if (rollNumber !== undefined) authEntry.rollNumber = rollNumber ? rollNumber.trim() : null;
-  if (role !== undefined) authEntry.role = role;
+  if (role !== undefined) {
+    if (role === 'super_admin') {
+      throw new ApiError(403, 'Cannot assign super_admin role inside a tenant allowlist.');
+    }
+    authEntry.role = role;
+  }
 
+  let affectedUser = null;
   if (isActive !== undefined) {
     authEntry.isActive = Boolean(isActive);
-    if (authEntry.isActive === false) {
-      await User.updateOne({ email: authEntry.email, role: { $ne: 'super_admin' } }, { isActive: false });
-    } else {
-      await User.updateOne({ email: authEntry.email }, { isActive: true });
+    affectedUser = await User.findOne({ email: authEntry.email, role: { $ne: 'super_admin' } }).select('_id');
+    if (affectedUser) {
+      await User.updateOne({ _id: affectedUser._id }, { isActive: authEntry.isActive });
+      await cacheService.del(`cache:user:${affectedUser._id}`);
     }
   }
 
@@ -189,7 +201,11 @@ const deleteAuthorizedEmailById = async (id) => {
   }
 
   if (authEntry.role !== 'super_admin') {
-    await User.updateOne({ email: authEntry.email, role: { $ne: 'super_admin' } }, { isActive: false });
+    const targetUser = await User.findOne({ email: authEntry.email, role: { $ne: 'super_admin' } }).select('_id');
+    if (targetUser) {
+      await User.updateOne({ _id: targetUser._id }, { isActive: false });
+      await cacheService.del(`cache:user:${targetUser._id}`);
+    }
   }
   await AuthorizedEmail.findByIdAndDelete(id);
   await cacheService.delPattern('cache:admin:allowlist:*');

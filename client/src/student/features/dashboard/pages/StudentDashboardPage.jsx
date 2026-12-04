@@ -104,13 +104,7 @@ const StudentDashboardPage = () => {
     catalog: { total: 0, easy: 0, medium: 0, hard: 0 },
   };
 
-  const ranking = metrics?.ranking || {
-    collegeRank: 1,
-    totalCollegeStudents: 1,
-    departmentRank: 1,
-    totalDepartmentStudents: 1,
-    rankPercentile: 'Top 100%',
-  };
+  const ranking = metrics?.ranking || null;
 
   const streak = metrics?.streak || {
     currentStreak: 0,
@@ -137,8 +131,8 @@ const StudentDashboardPage = () => {
   const studentName = metrics?.student?.fullName || user?.fullName || 'Student';
   const studentEmail = metrics?.student?.email || user?.email || '';
   const studentRoll = metrics?.student?.rollNumber || user?.rollNumber || '';
-  const collegeName = metrics?.student?.collegeName || user?.collegeName || 'Campus Coding Platform';
-  const departmentName = metrics?.student?.departmentName || user?.departmentName || 'Computer Science';
+  const collegeName = metrics?.student?.collegeName || user?.collegeName || '';
+  const departmentName = metrics?.student?.departmentName || user?.departmentName || '';
   const studentAvatar = metrics?.student?.avatar || user?.avatar || '';
 
   const initialLetter = studentName.charAt(0).toUpperCase() || 'S';
@@ -223,12 +217,14 @@ const StudentDashboardPage = () => {
                 <p className="text-xs text-stone-600 dark:text-stone-400 font-ibm-mono truncate mt-0.5">
                   {studentRoll ? `Roll No: ${studentRoll}` : studentEmail}
                 </p>
-                <div className="flex items-center gap-1.5 mt-2 flex-wrap text-[11px] font-ibm-sans">
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-stone-100/90 dark:bg-stone-800 text-stone-800 dark:text-stone-300 border border-stone-300 dark:border-stone-700">
-                    <Building2 size={11} className="text-amber-700 dark:text-amber-400" />
-                    <span className="truncate max-w-[140px]">{collegeName}</span>
-                  </span>
-                </div>
+                {collegeName && (
+                  <div className="flex items-center gap-1.5 mt-2 flex-wrap text-[11px] font-ibm-sans">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-stone-100/90 dark:bg-stone-800 text-stone-800 dark:text-stone-300 border border-stone-300 dark:border-stone-700">
+                      <Building2 size={11} className="text-amber-700 dark:text-amber-400" />
+                      <span className="truncate max-w-[140px]">{collegeName}</span>
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -263,10 +259,12 @@ const StudentDashboardPage = () => {
                 </div>
                 <div className="mt-2">
                   <div className="text-xl font-extrabold text-stone-900 dark:text-stone-100 font-ibm-mono">
-                    #{ranking.collegeRank}
+                    {ranking ? `#${ranking.collegeRank}` : '—'}
                   </div>
                   <div className="text-[10px] text-amber-900 dark:text-amber-400 font-ibm-mono font-semibold mt-0.5">
-                    of {ranking.totalCollegeStudents} students ({ranking.rankPercentile})
+                    {ranking
+                      ? `of ${ranking.totalCollegeStudents} students (${ranking.rankPercentile})`
+                      : 'Loading ranking...'}
                   </div>
                 </div>
               </div>
@@ -278,10 +276,10 @@ const StudentDashboardPage = () => {
                 </div>
                 <div className="mt-2">
                   <div className="text-xl font-extrabold text-stone-900 dark:text-stone-100 font-ibm-mono">
-                    #{ranking.departmentRank}
+                    {ranking ? `#${ranking.departmentRank}` : '—'}
                   </div>
                   <div className="text-[10px] text-blue-900 dark:text-blue-400 font-ibm-mono font-semibold mt-0.5">
-                    of {ranking.totalDepartmentStudents} in Dept
+                    {ranking ? `of ${ranking.totalDepartmentStudents} in Dept` : 'Loading ranking...'}
                   </div>
                 </div>
               </div>
@@ -755,7 +753,9 @@ const StudentDashboardPage = () => {
                       </p>
                     </div>
                     <div className="pt-2.5 border-t border-stone-300 dark:border-stone-800/80 mt-3 flex items-center justify-between text-xs font-ibm-mono">
-                      <span className="text-stone-600 dark:text-stone-400 font-medium text-[11px]">5.0s CPU</span>
+                      <span className="text-stone-600 dark:text-stone-400 font-medium text-[11px]">
+                        {q.timeLimitMs ? `${(q.timeLimitMs / 1000).toFixed(1)}s CPU` : 'Timed Judge'}
+                      </span>
                       <span className="text-amber-700 dark:text-amber-400 group-hover:text-amber-800 dark:hover:text-amber-300 font-semibold inline-flex items-center gap-1 text-[11px]">
                         Solve <ArrowRight size={11} className="group-hover:translate-x-0.5 transition-transform" />
                       </span>

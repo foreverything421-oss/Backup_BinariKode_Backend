@@ -22,6 +22,8 @@ export const teacherService = {
   updateAssessment: (id, data) => api.put(`/teacher/assessments/${id}`, data),
   deleteAssessment: (id) => api.delete(`/teacher/assessments/${id}`),
   getAssessmentResults: (id) => api.get(`/teacher/assessments/${id}/results`),
+  unterminateSession: (assessmentId, sessionId) =>
+    api.post(`/teacher/assessments/${assessmentId}/sessions/${sessionId}/unterminate`),
   // Department & Faculty Management (HOD)
   getDepartmentOverview: () => api.get('/department/overview'),
   getDepartmentTeachers: () => api.get('/department/teachers'),

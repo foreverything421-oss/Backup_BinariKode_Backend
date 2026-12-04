@@ -594,7 +594,9 @@ const resendHodCredentials = async ({ departmentId, actorUser, ip }) => {
  * List all departments in the current tenant with populated HOD info and student/teacher counts.
  */
 const listDepartments = async (query = {}) => {
-  const cacheKey = `cache:departments:list:${query.collegeId || 'tenant'}:${query.isActive !== undefined ? query.isActive : 'all'}`;
+  const { getTenantId } = require('../../../../shared/context/tenantContext');
+  const tenantScope = query.collegeId || getTenantId() || 'tenant';
+  const cacheKey = `cache:departments:list:${tenantScope}:${query.isActive !== undefined ? query.isActive : 'all'}`;
 
   return cacheService.remember(cacheKey, 60, async () => {
     const filter = {};

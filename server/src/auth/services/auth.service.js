@@ -425,10 +425,10 @@ const registerTeacher = async ({ fullName, email, password, confirmPassword }) =
 
     // 4. Generate 6-digit OTP for email verification (dispatched to both teachers and students)
     const rawOtp = crypto.randomInt(100000, 1000000).toString();
-    const otpSalt = process.env.OTP_SECRET || 'binarikode_otp_secure_salt_key';
+    const otpSecret = process.env.OTP_SECRET || process.env.JWT_SECRET;
     const otpHash = crypto
-      .createHash('sha256')
-      .update(rawOtp + otpSalt)
+      .createHmac('sha256', otpSecret)
+      .update(rawOtp)
       .digest('hex');
 
     const otpExpires = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
@@ -529,11 +529,11 @@ const verifyOtp = async ({ email, otp }) => {
       throw new ApiError(429, 'Maximum verification attempts exceeded. Please request a new code.');
     }
 
-    // Hash candidate OTP with salt
-    const otpSalt = process.env.OTP_SECRET || 'binarikode_otp_secure_salt_key';
+    // Hash candidate OTP with HMAC secret
+    const otpSecret = process.env.OTP_SECRET || process.env.JWT_SECRET;
     const candidateHash = crypto
-      .createHash('sha256')
-      .update(candidateOtp + otpSalt)
+      .createHmac('sha256', otpSecret)
+      .update(String(candidateOtp))
       .digest('hex');
 
     const storedHash = user.emailVerificationOtpHash || '';
@@ -643,10 +643,10 @@ const resendOtp = async ({ email }) => {
 
     // Generate fresh 6-digit OTP
     const rawOtp = crypto.randomInt(100000, 1000000).toString();
-    const otpSalt = process.env.OTP_SECRET || 'binarikode_otp_secure_salt_key';
+    const otpSecret = process.env.OTP_SECRET || process.env.JWT_SECRET;
     const otpHash = crypto
-      .createHash('sha256')
-      .update(rawOtp + otpSalt)
+      .createHmac('sha256', otpSecret)
+      .update(rawOtp)
       .digest('hex');
 
     user.emailVerificationOtpHash = otpHash;
@@ -774,8 +774,8 @@ const requestPasswordReset = async ({ email }) => {
     user.passwordResetExpires = undefined;
     await user.save();
 
-    if (process.env.NODE_ENV !== 'production') {
-      console.log(`\n🔐 [DEV] Password Reset OTP for ${user.email}: ${rawOtp}\n`);
+    if (process.env.NODE_ENV === 'development') {
+      console.log(`\n🔐 [DEV] Password Reset OTP generated for ${user.email}\n`);
     }
 
     await sendPasswordResetOtpEmail({
@@ -910,6 +910,11 @@ const updateUserProfile = async ({ userId, fullName, avatar }) => {
         const strAvatar = String(avatar).trim();
         if (strAvatar.length > 2.5 * 1024 * 1024) {
           throw new ApiError(400, 'Avatar image is too large. Maximum size is 2MB.');
+        }
+        const isSafeHttps = /^https:\/\/[^\s]+$/i.test(strAvatar);
+        const isSafeDataImage = /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(strAvatar);
+        if (!isSafeHttps && !isSafeDataImage) {
+          throw new ApiError(400, 'Avatar must be an https:// URL or a PNG/JPEG/WEBP/GIF base64 image.');
         }
         user.avatar = strAvatar;
       }
