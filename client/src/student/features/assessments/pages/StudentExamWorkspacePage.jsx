@@ -499,29 +499,23 @@ const StudentExamWorkspacePage = () => {
       return;
     }
     saveToExamClipboard(selectedText);
-    if (navigator.clipboard?.writeText) {
-      navigator.clipboard.writeText(selectedText).catch(() => {});
-    }
-    toast.success('Copied to exam clipboard. You can paste into any editor!');
+    toast.success('Copied to exam clipboard. Use the Paste button in any question editor.');
   }, [saveToExamClipboard]);
 
-  const handlePasteFromExamClipboard = useCallback(async () => {
+  const handlePasteFromExamClipboard = useCallback(() => {
     const editor = editorInstanceRef.current;
     if (!editor) return;
 
-    let textToPaste = '';
-    if (navigator.clipboard?.readText) {
+    let textToPaste = examClipboard;
+    if (!textToPaste) {
       try {
-        textToPaste = await navigator.clipboard.readText();
+        textToPaste = sessionStorage.getItem(`exam_clipboard_${id}`) || '';
       } catch {
-        // Browser may deny clipboard.readText inside fullscreen; fall back cleanly
+        textToPaste = '';
       }
     }
     if (!textToPaste) {
-      textToPaste = examClipboard;
-    }
-    if (!textToPaste) {
-      toast.error('Clipboard is empty. Copy code from an editor first.');
+      toast.error('Exam clipboard is empty. Select code and click Copy first.');
       return;
     }
 
@@ -536,47 +530,56 @@ const StudentExamWorkspacePage = () => {
       ]);
       editor.focus();
     }
-  }, [examClipboard]);
+  }, [examClipboard, id]);
 
-  const handleEditorDidMount = (editor) => {
+  const handleEditorDidMount = (editor, monaco) => {
     editorInstanceRef.current = editor;
 
-    // Sync copied/cut text to internal exam clipboard for cross-editor pasting,
-    // and block external pastes when disableCopyPaste is enabled while still allowing internal pastes.
+    // Disable Ctrl/Cmd+C, Ctrl/Cmd+V, Ctrl/Cmd+X; use toolbar Copy & Paste buttons only
+    editor.onKeyDown((e) => {
+      const isCtrlOrCmd = e.ctrlKey || e.metaKey;
+      const key = e.browserEvent?.key?.toLowerCase();
+      const isClipboardShortcut =
+        (isCtrlOrCmd &&
+          (key === 'c' ||
+            key === 'v' ||
+            key === 'x' ||
+            e.keyCode === monaco.KeyCode.KeyC ||
+            e.keyCode === monaco.KeyCode.KeyV ||
+            e.keyCode === monaco.KeyCode.KeyX)) ||
+        (e.shiftKey && e.keyCode === monaco.KeyCode.Insert) ||
+        (isCtrlOrCmd && e.keyCode === monaco.KeyCode.Insert);
+
+      if (isClipboardShortcut) {
+        e.preventDefault();
+        e.stopPropagation();
+        toast.error('Ctrl+C / Ctrl+V / Ctrl+X are disabled. Use the Copy & Paste buttons above.', {
+          id: 'exam-use-buttons',
+        });
+      }
+    });
+
     const domNode = editor.getDomNode();
     if (domNode) {
-      const syncSelectionOnCopy = () => {
-        const model = editor.getModel();
-        const selection = editor.getSelection();
-        if (model && selection && !selection.isEmpty()) {
-          saveToExamClipboard(model.getValueInRange(selection));
-        }
+      const blockSystemClipboard = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        toast.error('System clipboard is disabled. Use the Copy & Paste buttons above.', {
+          id: 'exam-use-buttons',
+        });
       };
 
-      const checkExternalPaste = (e) => {
-        if (sessionDataRef.current?.proctoringConfig?.disableCopyPaste === false) return;
-        const pasted = e.clipboardData?.getData('text/plain') ?? e.clipboardData?.getData('text') ?? '';
-        let internalClip = '';
-        try {
-          internalClip = sessionStorage.getItem(`exam_clipboard_${id}`) || '';
-        } catch {
-          // ignore
-        }
-        if (pasted && internalClip && pasted === internalClip) {
-          return; // Allow code copied from any exam editor
-        }
-        if (pasted) {
+      domNode.addEventListener('copy', blockSystemClipboard, true);
+      domNode.addEventListener('cut', blockSystemClipboard, true);
+      domNode.addEventListener('paste', blockSystemClipboard, true);
+      domNode.addEventListener(
+        'contextmenu',
+        (e) => {
           e.preventDefault();
           e.stopPropagation();
-          toast.error('External paste is disabled. Only code copied within exam editors is allowed.', {
-            id: 'exam-external-paste',
-          });
-        }
-      };
-
-      domNode.addEventListener('copy', syncSelectionOnCopy);
-      domNode.addEventListener('cut', syncSelectionOnCopy);
-      domNode.addEventListener('paste', checkExternalPaste, true);
+        },
+        true
+      );
     }
   };
 
@@ -818,8 +821,21 @@ const StudentExamWorkspacePage = () => {
 
       {/* Main Dual Workspace Pane */}
       <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
-        {/* Left Pane: Problem Description */}
-        <div className="w-full md:w-[45%] h-full overflow-y-auto p-6 border-r border-[#e0dbce] dark:border-[#292524] bg-white dark:bg-[#141210] space-y-6">
+        {/* Left Pane: Problem Description (Protected against copying) */}
+        <div
+          className="w-full md:w-[45%] h-full overflow-y-auto p-6 border-r border-[#e0dbce] dark:border-[#292524] bg-white dark:bg-[#141210] space-y-6 select-none"
+          onCopy={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            toast.error('Copying problem statements is disabled during the assessment.', {
+              id: 'exam-no-q-copy',
+            });
+          }}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+          }}
+        >
           <div>
             <div className="flex items-center justify-between gap-2 mb-2">
               <span
@@ -1026,8 +1042,26 @@ const StudentExamWorkspacePage = () => {
             </div>
           </div>
 
-          {/* Monaco Editor (Copy, Paste & Cut enabled within and between editors) */}
-          <div className="flex-1 relative overflow-hidden">
+          {/* Monaco Editor (Ctrl+C/V disabled; use Copy & Paste buttons for safe internal exam clipboard) */}
+          <div
+            className="flex-1 relative overflow-hidden"
+            onCopy={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+            }}
+            onCut={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+            }}
+            onPaste={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+            }}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+            }}
+          >
             <Editor
               height="100%"
               language={currentLang === 'java' ? 'java' : currentLang === 'python' ? 'python' : 'cpp'}
@@ -1043,8 +1077,8 @@ const StudentExamWorkspacePage = () => {
                 automaticLayout: true,
                 padding: { top: 12 },
                 fontFamily: "'IBM Plex Mono', 'JetBrains Mono', monospace",
-                contextmenu: true,
-                copyWithSyntaxHighlighting: true,
+                contextmenu: false,
+                copyWithSyntaxHighlighting: false,
               }}
             />
           </div>
