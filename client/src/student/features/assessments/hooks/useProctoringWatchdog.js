@@ -8,7 +8,7 @@ import { setExamNotificationSuppression } from '@/shared/utils/browserNotificati
  * - Acquires Screen Wake Lock (`navigator.wakeLock`) to reduce idle monitor sleep
  * - Suppresses app-originated native browser notifications during active exams
  * - Detects tab switching (`document.hidden === true`) IMMEDIATELY (0ms)
- * - Detects exiting fullscreen (`fullscreenchange`) IMMEDIATELY when `forceFullscreen` is enabled
+ * - Detects exiting fullscreen (`fullscreenchange`) with a 5s return countdown when `forceFullscreen` is enabled (no strike if returned within 5s; strike on timeout)
  * - Detects switching to side-by-side windows, DevTools, or other apps (`window.blur`)
  *   when focus remains lost past a 1.5s grace check (so transient focus blips don't false-strike)
  * - Awaits backend violation logging before triggering auto-submit on strike > maxWarnings
@@ -28,6 +28,7 @@ export function useProctoringWatchdog({
   );
   const [activeViolation, setActiveViolation] = useState(null);
   const [isTerminated, setIsTerminated] = useState(() => initialWarnings > maxWarnings && autoSubmitOnViolations);
+  const [fullscreenCountdown, setFullscreenCountdown] = useState(null);
   const [wakeLockActive, setWakeLockActive] = useState(false);
 
   const warningsRef = useRef(initialWarnings);
@@ -36,6 +37,8 @@ export function useProctoringWatchdog({
   const onAutoSubmitRef = useRef(onAutoSubmit);
   const violationLockRef = useRef(false);
   const blurGraceTimerRef = useRef(null);
+  const fullscreenTimerRef = useRef(null);
+  const fullscreenIntervalRef = useRef(null);
   const wakeLockRef = useRef(null);
 
   useEffect(() => {
@@ -73,19 +76,33 @@ export function useProctoringWatchdog({
     }
   }, []);
 
+  const clearFullscreenGrace = useCallback(() => {
+    if (fullscreenTimerRef.current) {
+      clearTimeout(fullscreenTimerRef.current);
+      fullscreenTimerRef.current = null;
+    }
+    if (fullscreenIntervalRef.current) {
+      clearInterval(fullscreenIntervalRef.current);
+      fullscreenIntervalRef.current = null;
+    }
+    setFullscreenCountdown(null);
+  }, []);
+
   const requestFullscreen = useCallback(async () => {
     if (typeof document === 'undefined') return;
     if (!document.fullscreenElement) {
       try {
         await document.documentElement.requestFullscreen();
         setIsFullscreen(true);
+        clearFullscreenGrace();
       } catch {
         // Browser may require a direct user gesture
       }
     } else {
       setIsFullscreen(true);
+      clearFullscreenGrace();
     }
-  }, []);
+  }, [clearFullscreenGrace]);
 
   const triggerViolation = useCallback(
     async (violationType, message) => {
@@ -212,16 +229,38 @@ export function useProctoringWatchdog({
       }
     };
 
-    // 3. Exiting fullscreen -> immediate blocker + strike
+    // 3. Exiting fullscreen -> immediate blocker with 5s grace countdown (strike only if not returned within 5s)
     const handleFullscreenChange = () => {
       const inFull = Boolean(document.fullscreenElement);
       setIsFullscreen(inFull);
 
-      if (!inFull && forceFullscreen && !isTerminatedRef.current) {
-        triggerViolation(
-          'left_fullscreen',
-          'Fullscreen mode was exited. Fullscreen is required during this assessment.'
-        );
+      if (inFull) {
+        clearFullscreenGrace();
+        return;
+      }
+
+      if (forceFullscreen && !isTerminatedRef.current && !fullscreenTimerRef.current) {
+        let secs = 5;
+        setFullscreenCountdown(secs);
+
+        fullscreenIntervalRef.current = setInterval(() => {
+          secs -= 1;
+          setFullscreenCountdown(Math.max(0, secs));
+          if (secs <= 0 && fullscreenIntervalRef.current) {
+            clearInterval(fullscreenIntervalRef.current);
+            fullscreenIntervalRef.current = null;
+          }
+        }, 1000);
+
+        fullscreenTimerRef.current = setTimeout(() => {
+          clearFullscreenGrace();
+          if (!document.fullscreenElement && !isTerminatedRef.current) {
+            triggerViolation(
+              'left_fullscreen',
+              'Fullscreen mode was exited for more than 5 seconds. Fullscreen is required during this assessment.'
+            );
+          }
+        }, 5000);
       }
     };
 
@@ -240,6 +279,7 @@ export function useProctoringWatchdog({
     return () => {
       setExamNotificationSuppression(false);
       if (blurGraceTimerRef.current) clearTimeout(blurGraceTimerRef.current);
+      clearFullscreenGrace();
       if (wakeLockRef.current) {
         wakeLockRef.current.release().catch(() => {});
         wakeLockRef.current = null;
@@ -250,7 +290,7 @@ export function useProctoringWatchdog({
       document.removeEventListener('fullscreenchange', handleFullscreenChange);
       window.removeEventListener('beforeunload', handleBeforeUnload);
     };
-  }, [enabled, isTerminated, forceFullscreen, acquireWakeLock, triggerViolation]);
+  }, [enabled, isTerminated, forceFullscreen, acquireWakeLock, triggerViolation, clearFullscreenGrace]);
 
   return {
     warnings,
@@ -258,6 +298,7 @@ export function useProctoringWatchdog({
     activeViolation,
     dismissViolation,
     isTerminated,
+    fullscreenCountdown,
     awayCountdown: null,
     wakeLockActive,
     requestFullscreen,

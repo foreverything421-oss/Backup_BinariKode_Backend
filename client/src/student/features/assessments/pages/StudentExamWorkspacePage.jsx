@@ -182,6 +182,7 @@ const StudentExamWorkspacePage = () => {
     activeViolation,
     dismissViolation,
     isTerminated,
+    fullscreenCountdown,
     requestFullscreen,
     wakeLockActive,
   } = useProctoringWatchdog({
@@ -1364,6 +1365,23 @@ const StudentExamWorkspacePage = () => {
                     {warnings} / {sessionData?.maxWarnings ?? 2}
                   </strong>
                 </p>
+                {fullscreenCountdown !== null && (
+                  <div className="mt-3 p-3 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-xs font-ibm-mono text-amber-900 dark:text-amber-300 space-y-1">
+                    <div className="font-bold flex items-center justify-center gap-1.5">
+                      <Clock size={14} className="text-rose-600 dark:text-rose-400 animate-pulse" />
+                      <span>
+                        Return to fullscreen within{' '}
+                        <span className="text-rose-600 dark:text-rose-400 text-sm font-extrabold">
+                          {fullscreenCountdown}s
+                        </span>{' '}
+                        for no strike
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-amber-800/90 dark:text-amber-300/80">
+                      Or stay out of fullscreen if you choose to leave — a warning strike will be recorded when the timer reaches 0.
+                    </p>
+                  </div>
+                )}
               </div>
               <button
                 type="button"
