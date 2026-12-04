@@ -2,13 +2,14 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Users, Search, RefreshCw, Terminal,
   UserPlus, Upload, Mail, Clock, CheckCircle2, AlertCircle, X,
-  Trash2, Shield, Send, Loader2, Edit2, Save
+  Trash2, Shield, Send, Loader2, Edit2, Save, Trophy
 } from 'lucide-react';
 import { teacherService } from '@/teacher/services/teacherService';
 import { useAuth } from '@/auth/hooks/useAuth';
 import BulkImportModal from '@/shared/components/BulkImportModal';
 import { TableRowsSkeleton } from '@/shared/components/DashboardSkeletons';
 import { useInfiniteScroll } from '@/shared/hooks/useInfiniteScroll';
+import StudentRankingsPanel from '@/shared/components/StudentRankingsPanel';
 import toast from 'react-hot-toast';
 
 const PAGE_SIZE = 25;
@@ -363,18 +364,18 @@ export default function TeacherStudentsPage() {
       {/* Tabs & Search Card */}
       <div className="card p-0 overflow-hidden shadow-sm border border-stone-200 dark:border-stone-800">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-stone-200 dark:border-stone-800 px-5 py-3.5 gap-3 bg-stone-50/50 dark:bg-stone-900/40">
-          {isHod ? (
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setActiveTab('enrolled')}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                  activeTab === 'enrolled'
-                    ? 'bg-amber-600 text-white shadow-sm'
-                    : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100'
-                }`}
-              >
-                Enrolled Students ({pagination.total})
-              </button>
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              onClick={() => setActiveTab('enrolled')}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                activeTab === 'enrolled'
+                  ? 'bg-amber-600 text-white shadow-sm'
+                  : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100'
+              }`}
+            >
+              {isHod ? `Enrolled Students (${pagination.total})` : `Student Directory (${pagination.total})`}
+            </button>
+            {isHod && (
               <button
                 onClick={() => {
                   setActiveTab('pending');
@@ -395,10 +396,18 @@ export default function TeacherStudentsPage() {
                   </span>
                 )}
               </button>
-            </div>
-          ) : (
-            <span className="text-xs font-bold font-ibm-mono uppercase text-stone-500">Student Directory</span>
-          )}
+            )}
+            <button
+              onClick={() => setActiveTab('rankings')}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
+                activeTab === 'rankings'
+                  ? 'bg-amber-600 text-white shadow-sm'
+                  : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100'
+              }`}
+            >
+              <Trophy size={13} /> Rankings
+            </button>
+          </div>
 
           <div className="flex items-center gap-2.5 flex-wrap">
             {activeTab === 'enrolled' && (
@@ -685,6 +694,17 @@ export default function TeacherStudentsPage() {
                 </tbody>
               </table>
             )}
+          </div>
+        )}
+
+        {activeTab === 'rankings' && (
+          <div className="p-5">
+            <StudentRankingsPanel
+              fetchRankings={(params) => teacherService.getStudentRankings(params)}
+              showDepartmentSummary={false}
+              title="Department Student Rankings"
+              subtitle="Students in your department ranked by Department Rank and overall College Rank."
+            />
           </div>
         )}
       </div>

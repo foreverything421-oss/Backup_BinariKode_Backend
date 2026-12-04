@@ -2,6 +2,7 @@ import api from '@/shared/services/api';
 
 export const teacherService = {
   getStudents: (params) => api.get('/teacher/students', { params }),
+  getStudentRankings: (params) => api.get('/teacher/students/rankings', { params }),
   createQuestion: (data) => api.post('/teacher/questions', data),
   getMyQuestions: (params) => api.get('/teacher/questions', { params }),
   getQuestionTags: () => api.get('/teacher/questions/tags'),

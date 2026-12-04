@@ -13,5 +13,15 @@ router.get('/seats', async (req, res, next) => {
   }
 });
 
+router.get('/rankings', async (req, res, next) => {
+  try {
+    const { getCollegeStudentRankings } = require('../../../../shared/services/rankingService');
+    const data = await getCollegeStudentRankings(req.user.collegeId, req.query);
+    res.status(200).json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+});
+
 module.exports = router;
 

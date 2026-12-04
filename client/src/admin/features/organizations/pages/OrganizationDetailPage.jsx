@@ -3,11 +3,12 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
   Building2, Users, Shield, ArrowLeft, Ban, CheckCircle2,
   Download, Terminal, Calendar, UserCheck, AlertTriangle,
-  RefreshCw, Pencil, Search, Filter, ShieldAlert, Key, Globe, Clock
+  RefreshCw, Pencil, Search, Filter, ShieldAlert, Key, Globe, Clock, Trophy
 } from 'lucide-react';
 import platformService from '@/admin/services/platformService';
 import toast from 'react-hot-toast';
 import PlanEditorCard from '../components/PlanEditorCard';
+import StudentRankingsPanel from '@/shared/components/StudentRankingsPanel';
 
 export const OrganizationDetailPage = () => {
   const { id } = useParams();
@@ -314,6 +315,16 @@ export const OrganizationDetailPage = () => {
         >
           <Clock size={14} /> Audit Trail
         </button>
+        <button
+          onClick={() => setActiveTab('rankings')}
+          className={`flex items-center gap-2 px-4 py-2.5 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap ${
+            activeTab === 'rankings'
+              ? 'border-amber-600 text-amber-700 dark:text-amber-400'
+              : 'border-transparent text-stone-500 hover:text-stone-900 dark:hover:text-stone-200'
+          }`}
+        >
+          <Trophy size={14} /> Student & Dept Rankings
+        </button>
       </div>
 
       {/* Tab 1: Organization Users Directory */}
@@ -490,6 +501,17 @@ export const OrganizationDetailPage = () => {
         </div>
       )}
 
+      {/* Tab 5: Student & Department Rankings */}
+      {activeTab === 'rankings' && (
+        <div className="bg-white dark:bg-[#141210] border border-[#e0dbce] dark:border-[#292524] rounded-xl p-5 shadow-2xs">
+          <StudentRankingsPanel
+            fetchRankings={(params) => platformService.getOrganizationRankings(id, params)}
+            showDepartmentSummary={true}
+            title={`${college.name} — Student & Department Rankings`}
+          />
+        </div>
+      )}
+
       {/* Tab 3: Plan & Quota Usage */}
       {activeTab === 'plan' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -551,6 +573,17 @@ export const OrganizationDetailPage = () => {
               </tbody>
             </table>
           )}
+        </div>
+      )}
+
+      {/* Tab 5: Student & Department Rankings */}
+      {activeTab === 'rankings' && (
+        <div className="bg-white dark:bg-[#141210] border border-[#e0dbce] dark:border-[#292524] rounded-xl p-5 shadow-2xs">
+          <StudentRankingsPanel
+            fetchRankings={(params) => platformService.getOrganizationRankings(id, params)}
+            showDepartmentSummary={true}
+            title={`${college.name} — Student & Department Rankings`}
+          />
         </div>
       )}
 

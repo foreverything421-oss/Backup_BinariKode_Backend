@@ -103,6 +103,12 @@ const getRecycleBin = asyncHandler(async (req, res) => {
   return res.status(200).json(new ApiResponse(200, result, 'Recycle bin retrieved successfully.'));
 });
 
+const getCollegeRankings = asyncHandler(async (req, res) => {
+  const { getCollegeStudentRankings } = require('../../shared/services/rankingService');
+  const result = await getCollegeStudentRankings(req.params.id, req.query);
+  return res.status(200).json(new ApiResponse(200, result, 'College student rankings retrieved successfully.'));
+});
+
 module.exports = {
   getSeats,
   updatePlan,
@@ -116,6 +122,7 @@ module.exports = {
   purgeCollege,
   getRecycleBin,
   getCollegeUsers,
+  getCollegeRankings,
   impersonate,
   exportData,
 };

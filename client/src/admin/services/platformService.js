@@ -71,6 +71,11 @@ export const platformService = {
     return res.data;
   },
 
+  getOrganizationRankings: async (id, params = {}) => {
+    const res = await api.get(`/platform/colleges/${id}/rankings`, { params });
+    return res.data;
+  },
+
   impersonateOrganization: async (id, { reason }) => {
     const res = await api.post(`/platform/colleges/${id}/impersonate`, { reason });
     return res.data;

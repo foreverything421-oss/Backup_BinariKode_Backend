@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Shield, Users, Upload, GraduationCap, UserCheck,
@@ -8,6 +8,7 @@ import { adminService } from '@/admin/services/adminService';
 import { useAuth } from '@/auth/hooks/useAuth';
 import SuperAdminDashboardHub from '../../organizations/pages/SuperAdminDashboardHub';
 import { StatValueSkeleton, TableRowsSkeleton } from '@/shared/components/DashboardSkeletons';
+import StudentRankingsPanel from '@/shared/components/StudentRankingsPanel';
 import toast from 'react-hot-toast';
 
 const AdminDashboardPage = () => {
@@ -25,6 +26,11 @@ const AdminDashboardPage = () => {
   const [loading, setLoading] = useState(true);
 
   const isSuperAdmin = user?.role === 'super_admin';
+
+  const fetchCampusRankings = useCallback(
+    (params) => adminService.getRankings(params),
+    []
+  );
 
   const loadDashboardData = async () => {
     setLoading(true);
@@ -329,6 +335,16 @@ const AdminDashboardPage = () => {
             </table>
           </div>
         </div>
+      </div>
+
+      {/* Campus & Department Rankings */}
+      <div className="card p-5">
+        <StudentRankingsPanel
+          fetchRankings={fetchCampusRankings}
+          showDepartmentSummary={true}
+          title="Campus & Department Rankings"
+          subtitle="Click any department card to inspect its students alongside their Department Rank and College Rank."
+        />
       </div>
     </div>
   );
