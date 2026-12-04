@@ -4,15 +4,14 @@ import { setExamNotificationSuppression } from '@/shared/utils/browserNotificati
 /**
  * useProctoringWatchdog
  *
- * Smart exam proctoring & Screen Wake Lock hook:
- * - Acquires Screen Wake Lock (`navigator.wakeLock`) to prevent idle monitor sleep
+ * Industry-standard exam proctoring & Screen Wake Lock hook:
+ * - Acquires Screen Wake Lock (`navigator.wakeLock`) to reduce idle monitor sleep
  * - Suppresses app-originated native browser notifications during active exams
- * - Ignores `window.blur` when `document.hidden === false` so OS/charging notifications
- *   and UI interactions cause ZERO false strikes or auto-submits
- * - Detects genuine tab switches (`document.hidden === true`) IMMEDIATELY (0ms delay) and
- *   exiting fullscreen (`fullscreenchange` -> not fullscreen past 2s grace when `forceFullscreen` is true)
- * - Logs strikes to backend and triggers auto-submit only when `strike > maxWarnings`
- *   and `autoSubmitOnViolations` is enabled
+ * - Detects tab switching (`document.hidden === true`) IMMEDIATELY (0ms)
+ * - Detects exiting fullscreen (`fullscreenchange`) IMMEDIATELY when `forceFullscreen` is enabled
+ * - Detects switching to side-by-side windows, DevTools, or other apps (`window.blur`)
+ *   when focus remains lost past a 1.5s grace check (so transient focus blips don't false-strike)
+ * - Awaits backend violation logging before triggering auto-submit on strike > maxWarnings
  */
 export function useProctoringWatchdog({
   enabled = true,
@@ -36,7 +35,7 @@ export function useProctoringWatchdog({
   const onViolationRef = useRef(onViolation);
   const onAutoSubmitRef = useRef(onAutoSubmit);
   const violationLockRef = useRef(false);
-  const fullscreenGraceTimerRef = useRef(null);
+  const blurGraceTimerRef = useRef(null);
   const wakeLockRef = useRef(null);
 
   useEffect(() => {
@@ -80,10 +79,6 @@ export function useProctoringWatchdog({
       try {
         await document.documentElement.requestFullscreen();
         setIsFullscreen(true);
-        if (fullscreenGraceTimerRef.current) {
-          clearTimeout(fullscreenGraceTimerRef.current);
-          fullscreenGraceTimerRef.current = null;
-        }
       } catch {
         // Browser may require a direct user gesture
       }
@@ -93,10 +88,10 @@ export function useProctoringWatchdog({
   }, []);
 
   const triggerViolation = useCallback(
-    (violationType, message) => {
+    async (violationType, message) => {
       if (!enabled || isTerminatedRef.current) return;
 
-      // 1.5s lock prevents double strikes when tab switch + fullscreen exit occur together
+      // 1.5s debounce prevents simultaneous tab_switch + window_blur + fullscreenchange from double-striking
       if (violationLockRef.current) return;
       violationLockRef.current = true;
       setTimeout(() => {
@@ -107,15 +102,9 @@ export function useProctoringWatchdog({
       warningsRef.current = nextStrike;
       setWarnings(nextStrike);
 
-      if (onViolationRef.current) {
-        onViolationRef.current({
-          type: violationType,
-          strike: nextStrike,
-          timestamp: new Date(),
-        });
-      }
+      const shouldTerminate = nextStrike > maxWarnings && autoSubmitOnViolations;
 
-      if (nextStrike > maxWarnings && autoSubmitOnViolations) {
+      if (shouldTerminate) {
         isTerminatedRef.current = true;
         setIsTerminated(true);
         setActiveViolation({
@@ -126,14 +115,6 @@ export function useProctoringWatchdog({
             `Maximum allowed warnings exceeded (${nextStrike}/${maxWarnings}). Your assessment has been locked and auto-submitted.`,
           isTerminated: true,
         });
-
-        if (onAutoSubmitRef.current) {
-          onAutoSubmitRef.current({
-            reason: 'proctoring_limit_reached',
-            lastViolation: violationType,
-            strike: nextStrike,
-          });
-        }
       } else {
         setActiveViolation({
           type: violationType,
@@ -141,9 +122,30 @@ export function useProctoringWatchdog({
           message:
             message ||
             (nextStrike === maxWarnings && autoSubmitOnViolations
-              ? `FINAL WARNING (${nextStrike}/${maxWarnings}): Tab switching or leaving fullscreen is prohibited. One more violation will auto-submit your test!`
-              : `PROCTORING WARNING (${nextStrike}/${maxWarnings}): Leaving the exam tab or fullscreen is not allowed. Please return immediately.`),
+              ? `FINAL WARNING (${nextStrike}/${maxWarnings}): Tab switching, opening other windows, or leaving fullscreen is prohibited. One more violation will auto-submit your test!`
+              : `PROCTORING WARNING (${nextStrike}/${maxWarnings}): Leaving the exam tab, switching windows, or exiting fullscreen is not allowed.`),
           isTerminated: false,
+        });
+      }
+
+      // Sync violation to backend BEFORE triggering auto-submit so status & violations never race
+      if (onViolationRef.current) {
+        try {
+          await onViolationRef.current({
+            type: violationType,
+            strike: nextStrike,
+            timestamp: new Date(),
+          });
+        } catch {
+          // Proceed even if violation log request failed
+        }
+      }
+
+      if (shouldTerminate && onAutoSubmitRef.current) {
+        onAutoSubmitRef.current({
+          reason: 'proctoring_limit_reached',
+          lastViolation: violationType,
+          strike: nextStrike,
         });
       }
     },
@@ -170,46 +172,56 @@ export function useProctoringWatchdog({
     setExamNotificationSuppression(true);
     acquireWakeLock();
 
-    // Detect tab/app switches IMMEDIATELY when document.hidden becomes true (0ms delay).
-    // Note: window.blur is intentionally NOT listened to so charging popups, OS toasts,
-    // and native controls never trigger false strikes.
+    // 1. Tab switch / browser minimized -> immediate strike
     const handleVisibilityChange = () => {
       if (document.hidden) {
-        if (!isTerminatedRef.current) {
-          triggerViolation(
-            'tab_switch',
-            'Tab switch or minimized window detected during the assessment.'
-          );
+        if (blurGraceTimerRef.current) {
+          clearTimeout(blurGraceTimerRef.current);
+          blurGraceTimerRef.current = null;
         }
+        triggerViolation(
+          'tab_switch',
+          'Tab switch or minimized window detected during the assessment.'
+        );
       } else {
         acquireWakeLock();
       }
     };
 
+    // 2. Switching to another app/window, side-by-side browser, or DevTools -> strike if focus stays lost > 1.5s
+    const handleBlur = () => {
+      if (document.hidden || isTerminatedRef.current || blurGraceTimerRef.current) return;
+      blurGraceTimerRef.current = setTimeout(() => {
+        blurGraceTimerRef.current = null;
+        if (!document.hasFocus() && !isTerminatedRef.current) {
+          triggerViolation(
+            document.hidden ? 'tab_switch' : 'window_blur',
+            'Window focus lost (switched to another application, window, or DevTools).'
+          );
+        }
+      }, 1500);
+    };
+
     const handleFocus = () => {
+      if (blurGraceTimerRef.current) {
+        clearTimeout(blurGraceTimerRef.current);
+        blurGraceTimerRef.current = null;
+      }
       if (document.visibilityState === 'visible') {
         acquireWakeLock();
       }
     };
 
+    // 3. Exiting fullscreen -> immediate blocker + strike
     const handleFullscreenChange = () => {
       const inFull = Boolean(document.fullscreenElement);
       setIsFullscreen(inFull);
 
       if (!inFull && forceFullscreen && !isTerminatedRef.current) {
-        if (fullscreenGraceTimerRef.current) return;
-        fullscreenGraceTimerRef.current = setTimeout(() => {
-          fullscreenGraceTimerRef.current = null;
-          if (!document.fullscreenElement && !isTerminatedRef.current) {
-            triggerViolation(
-              'left_fullscreen',
-              'Fullscreen mode was exited. Fullscreen is required during this assessment.'
-            );
-          }
-        }, 2000);
-      } else if (inFull && fullscreenGraceTimerRef.current) {
-        clearTimeout(fullscreenGraceTimerRef.current);
-        fullscreenGraceTimerRef.current = null;
+        triggerViolation(
+          'left_fullscreen',
+          'Fullscreen mode was exited. Fullscreen is required during this assessment.'
+        );
       }
     };
 
@@ -220,18 +232,20 @@ export function useProctoringWatchdog({
     };
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('blur', handleBlur);
     window.addEventListener('focus', handleFocus);
     document.addEventListener('fullscreenchange', handleFullscreenChange);
     window.addEventListener('beforeunload', handleBeforeUnload);
 
     return () => {
       setExamNotificationSuppression(false);
-      if (fullscreenGraceTimerRef.current) clearTimeout(fullscreenGraceTimerRef.current);
+      if (blurGraceTimerRef.current) clearTimeout(blurGraceTimerRef.current);
       if (wakeLockRef.current) {
         wakeLockRef.current.release().catch(() => {});
         wakeLockRef.current = null;
       }
       document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('blur', handleBlur);
       window.removeEventListener('focus', handleFocus);
       document.removeEventListener('fullscreenchange', handleFullscreenChange);
       window.removeEventListener('beforeunload', handleBeforeUnload);

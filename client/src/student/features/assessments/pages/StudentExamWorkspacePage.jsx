@@ -191,11 +191,7 @@ const StudentExamWorkspacePage = () => {
     forceFullscreen: sessionData?.proctoringConfig?.forceFullscreen !== false,
     autoSubmitOnViolations: sessionData?.proctoringConfig?.autoSubmitOnViolations !== false,
     onViolation: async (violation) => {
-      try {
-        await studentService.recordViolation(id, { type: violation.type });
-      } catch {
-        // Silent audit sync
-      }
+      return studentService.recordViolation(id, { type: violation.type });
     },
     onAutoSubmit: () => {
       executeFinalSubmit('proctoring_limit_reached');
