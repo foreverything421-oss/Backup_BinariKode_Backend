@@ -22,7 +22,8 @@ const redis = new Redis(REDIS_URL, {
 
 redis.on('connect', () => {
   isConnected = true;
-  console.log(`✅ Redis connected successfully: ${REDIS_URL}`);
+  const safeRedisUrl = String(REDIS_URL).replace(/:\/\/[^@]+@/, '://***@');
+  console.log(`✅ Redis connected successfully: ${safeRedisUrl}`);
 });
 
 redis.on('ready', () => {

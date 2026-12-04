@@ -189,8 +189,12 @@ userSchema.methods.toJSON = function () {
   delete obj.passwordHash;
   delete obj.emailVerificationTokenHash;
   delete obj.emailVerificationExpires;
+  delete obj.emailVerificationOtpHash;
+  delete obj.emailVerificationOtpExpires;
   delete obj.passwordResetTokenHash;
   delete obj.passwordResetExpires;
+  delete obj.passwordResetOtpHash;
+  delete obj.passwordResetOtpExpires;
   return obj;
 };
 

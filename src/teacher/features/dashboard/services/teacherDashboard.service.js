@@ -21,12 +21,15 @@ const getQuestionDashboardData = async (questionId, user) => {
     throw new ApiError(403, 'You do not have permission to view questions from another college.');
   }
 
-  // Permission logic: Question author, elevated leadership (HOD, College Admin, Admin), or shared college practice questions
+  // Permission logic: Question author, college admins, HOD (own dept / shared), or shared practice questions
   const isOwner = question.createdBy && question.createdBy.toString() === user._id.toString();
-  const isElevatedStaff = ['hod', 'college_admin', 'admin'].includes(user.role);
+  const isAdmin = ['college_admin', 'admin', 'super_admin'].includes(user.role);
+  const isHodForDept =
+    user.role === 'hod' &&
+    (!user.departmentId || !question.departmentId || question.departmentId.toString() === user.departmentId.toString());
   const isSharedQuestion = !question.createdBy;
 
-  if (!isOwner && !isElevatedStaff && !isSharedQuestion) {
+  if (!isOwner && !isAdmin && !isHodForDept && !isSharedQuestion) {
     throw new ApiError(403, 'You do not have permission to view this question dashboard.');
   }
 

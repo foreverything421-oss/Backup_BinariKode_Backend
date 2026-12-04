@@ -3,10 +3,33 @@ const AssessmentSession = require('../../../../models/AssessmentSession');
 const Question = require('../../../../models/Question');
 const Department = require('../../../../models/Department');
 const User = require('../../../../models/User');
+const AuditLog = require('../../../../models/AuditLog');
 require('../../../../models/College');
 const ApiError = require('../../../../shared/utils/ApiError');
 const cacheService = require('../../../../shared/services/cacheService');
-const { ASSESSMENT_STATUS, DIFFICULTY_POINTS } = require('../../../../shared/utils/constants');
+const { ASSESSMENT_STATUS, SESSION_STATUS, DIFFICULTY_POINTS } = require('../../../../shared/utils/constants');
+
+const buildScopedAssessmentQuery = (user, assessmentId) => {
+  const query = { _id: assessmentId };
+  if (user.role === 'super_admin') {
+    return query;
+  }
+  if (user.role === 'college_admin' || user.role === 'admin') {
+    if (user.collegeId) query.collegeId = user.collegeId;
+    return query;
+  }
+  if (user.role === 'hod') {
+    if (user.collegeId) query.collegeId = user.collegeId;
+    if (user.departmentId) {
+      query.$or = [{ departmentId: user.departmentId }, { teacherId: user._id }];
+    } else {
+      query.teacherId = user._id;
+    }
+    return query;
+  }
+  query.teacherId = user._id;
+  return query;
+};
 
 const { assessmentAssigned: notifyAssessmentAssigned } = require('../../../../shared/services/notificationEvents');
 
@@ -258,28 +281,15 @@ const getTeacherAssessmentById = async (userOrId, assessmentId) => {
       ? userOrId
       : { _id: userOrId, role: 'teacher' };
 
+  // Enforce authorization strictly BEFORE reading cache
+  const query = buildScopedAssessmentQuery(user, assessmentId);
+  const authorizedDoc = await Assessment.exists(query);
+  if (!authorizedDoc) {
+    throw new ApiError(404, 'Assessment not found.');
+  }
+
   const cacheKey = `cache:teacher:assessment:${assessmentId}`;
   return cacheService.remember(cacheKey, 30, async () => {
-    const query = { _id: assessmentId };
-
-    if (user.role === 'super_admin') {
-      // Unrestricted
-    } else if (user.role === 'college_admin' || user.role === 'admin') {
-      if (user.collegeId) query.collegeId = user.collegeId;
-    } else if (user.role === 'hod') {
-      if (user.collegeId) query.collegeId = user.collegeId;
-      if (user.departmentId) {
-        query.$or = [
-          { departmentId: user.departmentId },
-          { teacherId: user._id },
-        ];
-      } else {
-        query.teacherId = user._id;
-      }
-    } else {
-      query.teacherId = user._id;
-    }
-
     const assessment = await Assessment.findOne(query)
       .populate('questions.questionId', 'title difficulty tags createdBy')
       .populate('teacherId', 'fullName email role avatar')
@@ -412,6 +422,19 @@ const updateTeacherAssessment = async (userOrId, assessmentId, updateData) => {
     }
   }
 
+  // Re-validate timing consistency after any updates
+  const updatedStart = new Date(assessment.startTime);
+  const updatedEnd = new Date(assessment.endTime);
+  if (isNaN(updatedStart.getTime()) || isNaN(updatedEnd.getTime()) || updatedStart >= updatedEnd) {
+    throw new ApiError(400, 'End time must be after start time.');
+  }
+  if (!assessment.durationMinutes || assessment.durationMinutes < 5) {
+    throw new ApiError(400, 'Duration must be at least 5 minutes.');
+  }
+  if (assessment.durationMinutes * 60 * 1000 > updatedEnd.getTime() - updatedStart.getTime()) {
+    throw new ApiError(400, 'Test duration cannot exceed the scheduled time window.');
+  }
+
   await assessment.save();
   await cacheService.del(`cache:teacher:assessment:${assessmentId}`);
   await cacheService.del(`cache:assessment:${assessmentId}:results`);
@@ -468,28 +491,15 @@ const getAssessmentResults = async (userOrId, assessmentId) => {
       ? userOrId
       : { _id: userOrId, role: 'teacher' };
 
+  // Enforce authorization strictly BEFORE cache read
+  const query = buildScopedAssessmentQuery(user, assessmentId);
+  const authorizedDoc = await Assessment.exists(query);
+  if (!authorizedDoc) {
+    throw new ApiError(404, 'Assessment not found.');
+  }
+
   const cacheKey = `cache:assessment:${assessmentId}:results`;
-  return cacheService.remember(cacheKey, 30, async () => {
-    const query = { _id: assessmentId };
-
-    if (user.role === 'super_admin') {
-      // Unrestricted
-    } else if (user.role === 'college_admin' || user.role === 'admin') {
-      if (user.collegeId) query.collegeId = user.collegeId;
-    } else if (user.role === 'hod') {
-      if (user.collegeId) query.collegeId = user.collegeId;
-      if (user.departmentId) {
-        query.$or = [
-          { departmentId: user.departmentId },
-          { teacherId: user._id },
-        ];
-      } else {
-        query.teacherId = user._id;
-      }
-    } else {
-      query.teacherId = user._id;
-    }
-
+  const data = await cacheService.remember(cacheKey, 30, async () => {
     const assessment = await Assessment.findOne(query)
       .populate('questions.questionId', 'title difficulty')
       .populate('teacherId', 'fullName email role avatar')
@@ -505,18 +515,43 @@ const getAssessmentResults = async (userOrId, assessmentId) => {
       .sort({ totalScore: -1, submittedAt: 1 })
       .lean();
 
+    const finishedRanked = sessions
+      .filter((s) => s.status !== SESSION_STATUS.IN_PROGRESS)
+      .map((s) => {
+        const startTime = new Date(s.startedAt).getTime();
+        const expiresMs = new Date(s.expiresAt).getTime();
+        const rawEnd = new Date(s.submittedAt || s.expiresAt).getTime();
+        const endTime = Math.min(rawEnd, expiresMs);
+        return {
+          id: s._id.toString(),
+          totalScore: s.totalScore || 0,
+          timeTakenSeconds: Math.max(0, Math.floor((endTime - startTime) / 1000)),
+          endTime,
+        };
+      })
+      .sort((a, b) => {
+        if (b.totalScore !== a.totalScore) return b.totalScore - a.totalScore;
+        if (a.timeTakenSeconds !== b.timeTakenSeconds) return a.timeTakenSeconds - b.timeTakenSeconds;
+        return a.endTime - b.endTime;
+      });
+    const rankMap = new Map(finishedRanked.map((item, i) => [item.id, i + 1]));
+
     return {
       assessment,
       results: sessions.map((s, idx) => {
         const startTime = new Date(s.startedAt).getTime();
-        const endTime = new Date(s.submittedAt || s.expiresAt).getTime();
+        const expiresMs = new Date(s.expiresAt).getTime();
+        const rawEnd = new Date(s.submittedAt || s.expiresAt).getTime();
+        const endTime = Math.min(rawEnd, expiresMs);
         const timeTakenSeconds = Math.max(0, Math.floor((endTime - startTime) / 1000));
         return {
-          rank: idx + 1,
+          rank: rankMap.get(s._id.toString()) || null,
+          auditOrder: idx + 1,
           sessionId: s._id,
           student: s.studentId,
           startedAt: s.startedAt,
           submittedAt: s.submittedAt,
+          expiresAt: s.expiresAt,
           timeTakenSeconds,
           status: s.status,
           terminationReason: s.terminationReason,
@@ -530,6 +565,101 @@ const getAssessmentResults = async (userOrId, assessmentId) => {
       }),
     };
   });
+
+  return {
+    ...data,
+    serverTime: new Date().toISOString(),
+  };
+};
+
+/**
+ * Un-terminates a student's terminated assessment session during the active exam window.
+ * Strictly restricted to the HOD (of the department / test) or the teacher who created the assessment.
+ */
+const unterminateStudentSession = async (userOrId, assessmentId, sessionId) => {
+  const user =
+    typeof userOrId === 'object' && userOrId !== null
+      ? userOrId
+      : { _id: userOrId, role: 'teacher' };
+
+  if (!['hod', 'teacher'].includes(user.role)) {
+    throw new ApiError(403, 'Only the HOD or creating teacher can un-terminate a student attempt.');
+  }
+
+  const query = { _id: assessmentId };
+  if (user.collegeId) query.collegeId = user.collegeId;
+
+  if (user.role === 'hod') {
+    if (user.departmentId) {
+      query.$or = [{ departmentId: user.departmentId }, { teacherId: user._id }];
+    } else {
+      query.teacherId = user._id;
+    }
+  } else {
+    // Teacher: must be the creator of this assessment
+    query.teacherId = user._id;
+  }
+
+  const assessment = await Assessment.findOne(query).lean();
+  if (!assessment) {
+    throw new ApiError(403, 'Assessment not found or you do not have permission to un-terminate students for this assessment.');
+  }
+
+  const now = new Date();
+  const start = new Date(assessment.startTime);
+  const end = new Date(assessment.endTime);
+  if (now < start || now > end) {
+    throw new ApiError(400, 'Un-terminate is only available during the live assessment window.');
+  }
+
+  const session = await AssessmentSession.findOne({ _id: sessionId, assessmentId });
+  if (!session) {
+    throw new ApiError(404, 'Student assessment session not found.');
+  }
+
+  if (session.status !== SESSION_STATUS.TERMINATED_PROCTOR) {
+    throw new ApiError(400, 'Only proctoring-terminated sessions can be un-terminated.');
+  }
+
+  // Refund the duration spent terminated so the student receives their remaining exam time, capped at assessment.endTime
+  const pausedMs = session.submittedAt ? Math.max(0, now.getTime() - new Date(session.submittedAt).getTime()) : 0;
+  const candidateExpiresMs = Math.max(
+    now.getTime() + 60 * 1000, // ensure at least 1 minute to re-enter if still within exam window
+    new Date(session.expiresAt).getTime() + pausedMs
+  );
+  const newExpiresAt = new Date(Math.min(end.getTime(), candidateExpiresMs));
+
+  session.status = SESSION_STATUS.IN_PROGRESS;
+  session.terminationReason = null;
+  session.submittedAt = null;
+  session.warningCount = 0;
+  session.expiresAt = newExpiresAt;
+  await session.save();
+
+  await AuditLog.create({
+    collegeId: assessment.collegeId || user.collegeId || null,
+    actorId: user._id,
+    actorRole: user.role,
+    action: 'assessment_session_unterminated',
+    targetType: 'AssessmentSession',
+    targetId: session._id,
+    meta: {
+      assessmentId: assessment._id,
+      studentId: session.studentId,
+      newExpiresAt,
+    },
+  }).catch(() => {});
+
+  cacheService.del(`cache:assessment:${assessmentId}:results`).catch(() => {});
+  cacheService.del(`cache:assessment:${assessmentId}:leaderboard`).catch(() => {});
+  cacheService.delPattern(`cache:student:assessments:*:${session.studentId}`).catch(() => {});
+
+  return {
+    message: 'Student session un-terminated successfully. The student can now resume the assessment.',
+    sessionId: session._id,
+    status: session.status,
+    expiresAt: session.expiresAt,
+  };
 };
 
 const getAudienceOptions = async (userOrId) => {
@@ -628,4 +758,5 @@ module.exports = {
   updateTeacherAssessment,
   deleteTeacherAssessment,
   getAssessmentResults,
+  unterminateStudentSession,
 };

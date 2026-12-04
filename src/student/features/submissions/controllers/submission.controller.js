@@ -54,6 +54,7 @@ const submitCode = asyncHandler(async (req, res) => {
     const result = await submissionService.submitAndEvaluateCode(id, req.user, {
       sourceCode,
       language,
+      collegeSettings: req.tenant?.settings,
     });
 
     return res.status(200).json(

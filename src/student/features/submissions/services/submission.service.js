@@ -6,21 +6,46 @@ const cacheService = require('../../../../shared/services/cacheService');
 const { QUESTION_STATUS, SUBMISSION_STATUS } = require('../../../../shared/utils/constants');
 const { runCode } = require('../../../../shared/services/judgeService');
 const { checkAndIncrementJudgeRuns } = require('../../../../shared/services/usageMeter');
+const { canStudentSeeQuestion } = require('../../../../shared/policies/questionPolicy');
 
-const submitAndEvaluateCode = async (questionId, user, { sourceCode, language = 'java', questionOverride = null }) => {
+const sanitizeTestCaseResult = (tcResult) => {
+  if (!tcResult || !tcResult.isHidden) return tcResult;
+  return {
+    testCaseIndex: tcResult.testCaseIndex,
+    passed: Boolean(tcResult.passed),
+    isHidden: true,
+    status: tcResult.status,
+    error: tcResult.error || (tcResult.passed ? undefined : 'Failed'),
+    executionTimeMs: tcResult.executionTimeMs,
+  };
+};
+
+const submitAndEvaluateCode = async (
+  questionId,
+  user,
+  { sourceCode, language = 'java', questionOverride = null, collegeSettings = {} }
+) => {
   if (!sourceCode || !sourceCode.trim()) {
     throw new ApiError(400, 'Source code is required.');
   }
 
   const question = questionOverride
-    ? (questionOverride.frozenContent ? { ...questionOverride.frozenContent, ...questionOverride } : questionOverride)
-    : (await Question.findById(questionId));
+    ? questionOverride.frozenContent
+      ? { ...questionOverride.frozenContent, ...questionOverride }
+      : questionOverride
+    : await Question.findById(questionId);
   if (!question) {
     throw new ApiError(404, 'Question not found.');
   }
 
-  if (!questionOverride && question.status !== QUESTION_STATUS.PUBLISHED && user.role === 'student') {
-    throw new ApiError(403, 'This question is not currently open for submissions.');
+  // Practice route must block draft, assessment-only, or cross-dept private questions for students
+  if (!questionOverride && user.role === 'student') {
+    if (
+      question.status !== QUESTION_STATUS.PUBLISHED ||
+      !canStudentSeeQuestion(question, user, collegeSettings)
+    ) {
+      throw new ApiError(403, 'This question is not currently open for submissions.');
+    }
   }
 
   // 1. Immediately create submission record in DB as QUEUED
@@ -67,41 +92,53 @@ const submitAndEvaluateCode = async (questionId, user, { sourceCode, language = 
     if (execRes.status === SUBMISSION_STATUS.COMPILE_ERROR) {
       overallStatus = SUBMISSION_STATUS.COMPILE_ERROR;
       compileErrorOutput = execRes.compile_output;
-      testResults.push({
-        testCaseIndex: i + 1,
-        passed: false,
-        isHidden: tc.isHidden,
-        error: execRes.compile_output || 'Compilation Error',
-      });
+      testResults.push(
+        sanitizeTestCaseResult({
+          testCaseIndex: i + 1,
+          passed: false,
+          isHidden: Boolean(tc.isHidden),
+          status: SUBMISSION_STATUS.COMPILE_ERROR,
+          error: execRes.compile_output || 'Compilation Error',
+          executionTimeMs: execRes.executionTimeMs,
+        })
+      );
       break;
     }
 
     if (execRes.status === SUBMISSION_STATUS.TIME_LIMIT_EXCEEDED) {
       overallStatus = SUBMISSION_STATUS.TIME_LIMIT_EXCEEDED;
-      testResults.push({
-        testCaseIndex: i + 1,
-        passed: false,
-        isHidden: tc.isHidden,
-        input: tc.input,
-        expectedOutput: tc.expectedOutput,
-        actualOutput: execRes.stdout || '',
-        error: 'Time Limit Exceeded',
-      });
+      testResults.push(
+        sanitizeTestCaseResult({
+          testCaseIndex: i + 1,
+          passed: false,
+          isHidden: Boolean(tc.isHidden),
+          status: SUBMISSION_STATUS.TIME_LIMIT_EXCEEDED,
+          input: tc.input,
+          expectedOutput: tc.expectedOutput,
+          actualOutput: execRes.stdout || '',
+          error: 'Time Limit Exceeded',
+          executionTimeMs: execRes.executionTimeMs,
+        })
+      );
       break;
     }
 
     if (execRes.status === SUBMISSION_STATUS.RUNTIME_ERROR) {
       overallStatus = SUBMISSION_STATUS.RUNTIME_ERROR;
       runtimeErrorOutput = execRes.stderr || 'Runtime Error';
-      testResults.push({
-        testCaseIndex: i + 1,
-        passed: false,
-        isHidden: tc.isHidden,
-        input: tc.input,
-        expectedOutput: tc.expectedOutput,
-        actualOutput: execRes.stdout || '',
-        error: execRes.stderr || 'Runtime Error',
-      });
+      testResults.push(
+        sanitizeTestCaseResult({
+          testCaseIndex: i + 1,
+          passed: false,
+          isHidden: Boolean(tc.isHidden),
+          status: SUBMISSION_STATUS.RUNTIME_ERROR,
+          input: tc.input,
+          expectedOutput: tc.expectedOutput,
+          actualOutput: execRes.stdout || '',
+          error: execRes.stderr || 'Runtime Error',
+          executionTimeMs: execRes.executionTimeMs,
+        })
+      );
       break;
     }
 
@@ -114,18 +151,27 @@ const submitAndEvaluateCode = async (questionId, user, { sourceCode, language = 
       testResults.push({
         testCaseIndex: i + 1,
         passed: true,
-        isHidden: tc.isHidden,
+        isHidden: Boolean(tc.isHidden),
+        status: SUBMISSION_STATUS.ACCEPTED,
+        executionTimeMs: execRes.executionTimeMs,
       });
     } else {
-      overallStatus = SUBMISSION_STATUS.WRONG_ANSWER;
-      testResults.push({
-        testCaseIndex: i + 1,
-        passed: false,
-        isHidden: tc.isHidden,
-        input: tc.input,
-        expectedOutput: tc.expectedOutput,
-        actualOutput: execRes.stdout,
-      });
+      if (overallStatus === SUBMISSION_STATUS.ACCEPTED) {
+        overallStatus = SUBMISSION_STATUS.WRONG_ANSWER;
+      }
+      testResults.push(
+        sanitizeTestCaseResult({
+          testCaseIndex: i + 1,
+          passed: false,
+          isHidden: Boolean(tc.isHidden),
+          status: SUBMISSION_STATUS.WRONG_ANSWER,
+          input: tc.input,
+          expectedOutput: tc.expectedOutput,
+          actualOutput: execRes.stdout,
+          error: 'Wrong Answer',
+          executionTimeMs: execRes.executionTimeMs,
+        })
+      );
     }
   }
 
@@ -135,7 +181,7 @@ const submitAndEvaluateCode = async (questionId, user, { sourceCode, language = 
     totalTests: testCases.length,
     executionTimeMs: maxTimeMs,
     errorMessage: compileErrorOutput || runtimeErrorOutput || null,
-    publicOutput: testResults.length > 0 && !testResults[0].isHidden ? testResults[0].actualOutput : null,
+    publicOutput: testResults.length > 0 && !testResults[0].isHidden ? testResults[0].actualOutput || null : null,
   };
   submission.evaluatedAt = new Date();
   await submission.save();
@@ -173,6 +219,7 @@ const listUserSubmissions = async (userId, queryParams) => {
   const page = parseInt(queryParams.page, 10) || 1;
   const limit = Math.min(parseInt(queryParams.limit, 10) || 20, 100);
   const skip = (page - 1) * limit;
+
   const cacheKey = `cache:submissions:user:${userId}:${page}:${limit}`;
 
   return cacheService.remember(cacheKey, 30, async () => {
@@ -212,11 +259,32 @@ const listQuestionSubmissionsForUser = async (questionId, userId) => {
   });
 };
 
+const canAccessSubmission = async (submission, user) => {
+  if (!submission || !user) return false;
+  if (user.role === 'student') {
+    return submission.studentId.toString() === user._id.toString();
+  }
+  if (['super_admin', 'college_admin', 'admin'].includes(user.role)) {
+    return true;
+  }
+  const qId = submission.questionId?._id || submission.questionId;
+  const question = await Question.findById(qId).select('createdBy departmentId collegeId').lean();
+  if (!question) return false;
+  if (user.role === 'hod') {
+    return (
+      !user.departmentId ||
+      (question.departmentId && question.departmentId.toString() === user.departmentId.toString()) ||
+      (question.createdBy && question.createdBy.toString() === user._id.toString())
+    );
+  }
+  return Boolean(question.createdBy && question.createdBy.toString() === user._id.toString());
+};
+
 const getSubmissionDetail = async (submissionId, user) => {
   const cacheKey = `cache:submission:detail:${submissionId}`;
   const submission = await cacheService.remember(cacheKey, 60, async () => {
     return Submission.findById(submissionId)
-      .populate('questionId', 'title slug difficulty')
+      .populate('questionId', 'title slug difficulty createdBy departmentId')
       .lean();
   });
 
@@ -224,10 +292,8 @@ const getSubmissionDetail = async (submissionId, user) => {
     throw new ApiError(404, 'Submission not found.');
   }
 
-  if (
-    user.role === 'student' &&
-    submission.studentId.toString() !== user._id.toString()
-  ) {
+  const allowed = await canAccessSubmission(submission, user);
+  if (!allowed) {
     throw new ApiError(403, 'You do not have permission to view this submission.');
   }
 
@@ -236,17 +302,15 @@ const getSubmissionDetail = async (submissionId, user) => {
 
 const getSubmissionStatus = async (submissionId, user) => {
   const submission = await Submission.findById(submissionId)
-    .select('studentId status evaluation evaluatedAt')
+    .select('studentId questionId status evaluation evaluatedAt')
     .lean();
 
   if (!submission) {
     throw new ApiError(404, 'Submission not found.');
   }
 
-  if (
-    user.role === 'student' &&
-    submission.studentId.toString() !== user._id.toString()
-  ) {
+  const allowed = await canAccessSubmission(submission, user);
+  if (!allowed) {
     throw new ApiError(403, 'You do not have permission to view this submission.');
   }
 
@@ -265,4 +329,3 @@ module.exports = {
   getSubmissionDetail,
   getSubmissionStatus,
 };
-

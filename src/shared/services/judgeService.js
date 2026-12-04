@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const { exec, spawn } = require('child_process');
+const { execFile, spawn } = require('child_process');
 const { LANGUAGE_IDS, SUBMISSION_STATUS } = require('../utils/constants');
 const { enqueueJudgeExecution } = require('./judgeQueue');
 
@@ -113,11 +113,23 @@ const getExecutionEnv = () => {
     '/usr/bin',
     '/bin',
   ];
+  // Security: NEVER inherit full server process.env (prevents leaking JWT_SECRET, MONGODB_URI, API keys)
   return {
-    ...process.env,
     PATH: `${extraPaths.join(':')}:${currentPath}`,
+    HOME: '/tmp',
+    TMPDIR: '/tmp',
+    LANG: 'C.UTF-8',
+    LC_ALL: 'C.UTF-8',
   };
 };
+
+const runCompiler = (bin, args, cwd, timeoutMs = 8000, customEnv) =>
+  new Promise((resolve, reject) => {
+    execFile(bin, args, { cwd, timeout: timeoutMs, env: customEnv, maxBuffer: 512 * 1024 }, (err, _stdout, stderr) => {
+      if (err) return reject({ compile: true, stderr: stderr || err.message });
+      resolve();
+    });
+  });
 
 /**
  * Executes code via sandboxed local child process runner as fallback
@@ -128,25 +140,28 @@ const executeLocally = async (sourceCode, language, stdin = '', timeLimitMs = 50
   const execEnv = getExecutionEnv();
 
   try {
-    const lang = language.toLowerCase();
+    const lang = String(language || 'java').toLowerCase();
 
     if (lang === 'java') {
-      // Find public class name or default to Solution
+      // Find public class name (validated alphanumeric identifier) or default to Solution
       let className = 'Solution';
-      const match = sourceCode.match(/public\s+class\s+([A-Za-z0-9_]+)/);
+      const match = sourceCode.match(/public\s+class\s+([A-Za-z_][A-Za-z0-9_]*)/);
       if (match) className = match[1];
 
       const filePath = path.join(tmpDir, `${className}.java`);
       fs.writeFileSync(filePath, sourceCode);
 
-      // Compile (using --release 21 if available to match Java 21 runtime)
+      // Compile without shell interpolation
       try {
-        await new Promise((resolve, reject) => {
-          exec(`javac --release 21 ${className}.java 2>/dev/null || javac ${className}.java`, { cwd: tmpDir, timeout: 8000, env: execEnv }, (err, stdout, stderr) => {
-            if (err) return reject({ compile: true, stderr: stderr || err.message });
-            resolve();
-          });
-        });
+        try {
+          await runCompiler('javac', ['--release', '21', `${className}.java`], tmpDir, 8000, execEnv);
+        } catch (releaseErr) {
+          if (String(releaseErr.stderr || '').includes('invalid flag')) {
+            await runCompiler('javac', [`${className}.java`], tmpDir, 8000, execEnv);
+          } else {
+            throw releaseErr;
+          }
+        }
       } catch (err) {
         return {
           status: SUBMISSION_STATUS.COMPILE_ERROR,
@@ -159,7 +174,7 @@ const executeLocally = async (sourceCode, language, stdin = '', timeLimitMs = 50
       }
 
       // Run
-      const runResult = await runProcessWithStdin('java', ['-cp', '.', className], tmpDir, stdin, timeLimitMs, execEnv);
+      const runResult = await runProcessWithStdin('java', ['-Xmx256m', '-cp', '.', className], tmpDir, stdin, timeLimitMs, execEnv);
       return {
         ...runResult,
         compile_output: '',
@@ -168,7 +183,7 @@ const executeLocally = async (sourceCode, language, stdin = '', timeLimitMs = 50
     } else if (lang === 'python') {
       const filePath = path.join(tmpDir, 'solution.py');
       fs.writeFileSync(filePath, sourceCode);
-      const runResult = await runProcessWithStdin('python3', ['solution.py'], tmpDir, stdin, timeLimitMs, execEnv);
+      const runResult = await runProcessWithStdin('python3', ['-I', 'solution.py'], tmpDir, stdin, timeLimitMs, execEnv);
       return {
         ...runResult,
         compile_output: '',
@@ -179,12 +194,30 @@ const executeLocally = async (sourceCode, language, stdin = '', timeLimitMs = 50
       fs.writeFileSync(filePath, sourceCode);
 
       try {
-        await new Promise((resolve, reject) => {
-          exec(`g++ -O2 solution.cpp -o solution`, { cwd: tmpDir, timeout: 8000, env: execEnv }, (err, stdout, stderr) => {
-            if (err) return reject({ compile: true, stderr: stderr || err.message });
-            resolve();
-          });
-        });
+        await runCompiler('g++', ['-O2', 'solution.cpp', '-o', 'solution'], tmpDir, 8000, execEnv);
+      } catch (err) {
+        return {
+          status: SUBMISSION_STATUS.COMPILE_ERROR,
+          stdout: '',
+          stderr: '',
+          compile_output: err.stderr || 'Compilation failed.',
+          executionTimeMs: Date.now() - startTime,
+          memoryKb: null,
+        };
+      }
+
+      const runResult = await runProcessWithStdin('./solution', [], tmpDir, stdin, timeLimitMs, execEnv);
+      return {
+        ...runResult,
+        compile_output: '',
+        executionTimeMs: Date.now() - startTime,
+      };
+    } else if (lang === 'c') {
+      const filePath = path.join(tmpDir, 'solution.c');
+      fs.writeFileSync(filePath, sourceCode);
+
+      try {
+        await runCompiler('gcc', ['-O2', 'solution.c', '-o', 'solution'], tmpDir, 8000, execEnv);
       } catch (err) {
         return {
           status: SUBMISSION_STATUS.COMPILE_ERROR,
@@ -215,19 +248,37 @@ const executeLocally = async (sourceCode, language, stdin = '', timeLimitMs = 50
 };
 
 /**
- * Runs a child process with stdin piping and strict timeout
+ * Runs a child process with stdin piping, bounded output size, and process-group timeout kill
  */
+const MAX_OUTPUT_BYTES = 256 * 1024;
 const runProcessWithStdin = (command, args, cwd, stdin, timeoutMs, customEnv) => {
   return new Promise((resolve) => {
     let stdout = '';
     let stderr = '';
     let timedOut = false;
+    let outputExceeded = false;
 
-    const child = spawn(command, args, { cwd, env: customEnv || getExecutionEnv() });
+    const child = spawn(command, args, {
+      cwd,
+      env: customEnv || getExecutionEnv(),
+      detached: true,
+    });
+
+    const killChildGroup = () => {
+      try {
+        if (child.pid) process.kill(-child.pid, 'SIGKILL');
+      } catch {
+        try {
+          child.kill('SIGKILL');
+        } catch {
+          // ignore
+        }
+      }
+    };
 
     const timer = setTimeout(() => {
       timedOut = true;
-      child.kill('SIGKILL');
+      killChildGroup();
     }, timeoutMs);
 
     if (stdin) {
@@ -236,11 +287,19 @@ const runProcessWithStdin = (command, args, cwd, stdin, timeoutMs, customEnv) =>
     child.stdin.end();
 
     child.stdout.on('data', (data) => {
-      stdout += data.toString();
+      if (stdout.length < MAX_OUTPUT_BYTES) {
+        stdout += data.toString().slice(0, MAX_OUTPUT_BYTES - stdout.length);
+      } else if (!outputExceeded) {
+        outputExceeded = true;
+        stdout += '\n...[output truncated]';
+        killChildGroup();
+      }
     });
 
     child.stderr.on('data', (data) => {
-      stderr += data.toString();
+      if (stderr.length < MAX_OUTPUT_BYTES) {
+        stderr += data.toString().slice(0, MAX_OUTPUT_BYTES - stderr.length);
+      }
     });
 
     child.on('close', (code, signal) => {

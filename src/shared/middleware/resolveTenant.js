@@ -6,6 +6,15 @@ const ApiError = require('../utils/ApiError');
 const asyncHandler = require('../utils/asyncHandler');
 const cacheService = require('../services/cacheService');
 
+const verifyTokenSafe = (rawToken) => {
+  if (!rawToken || !process.env.JWT_SECRET) return null;
+  try {
+    return jwt.verify(rawToken, process.env.JWT_SECRET);
+  } catch {
+    return null;
+  }
+};
+
 // Reserved subdomains that do not represent a college tenant
 const RESERVED_SUBDOMAINS = new Set([
   'www',
@@ -53,24 +62,22 @@ function extractTenantIdentifier(req) {
       : null);
 
   if (rawToken) {
-    try {
-      const decoded = jwt.decode(rawToken);
-      if (decoded && (decoded.role === 'super_admin' || decoded.isPlatform)) {
-        // Platform Super Admin: only bind to a specific tenant if explicitly requested
-        const explicitTenant =
-          req.headers['x-college-code'] ||
-          req.headers['x-tenant-slug'] ||
-          req.headers['x-tenant-id'] ||
-          (req.query && (req.query.tenant || req.query.college || req.query.collegeId));
-        if (explicitTenant) {
-          return explicitTenant.toString().trim();
-        }
-        return 'PLATFORM';
+    const decoded = verifyTokenSafe(rawToken);
+    if (decoded && (decoded.role === 'super_admin' || decoded.isPlatform)) {
+      // Platform Super Admin: only bind to a specific tenant if explicitly requested
+      const explicitTenant =
+        req.headers['x-college-code'] ||
+        req.headers['x-tenant-slug'] ||
+        req.headers['x-tenant-id'] ||
+        (req.query && (req.query.tenant || req.query.college || req.query.collegeId));
+      if (explicitTenant) {
+        return explicitTenant.toString().trim();
       }
-      if (decoded && decoded.collegeId) {
-        return decoded.collegeId.toString();
-      }
-    } catch (_) {}
+      return 'PLATFORM';
+    }
+    if (decoded && decoded.collegeId) {
+      return decoded.collegeId.toString();
+    }
   }
 
   // 2. Explicit headers (useful for mobile apps, frontend clients, API callers)
@@ -162,7 +169,7 @@ const resolveTenant = asyncHandler(async (req, res, next) => {
     const raw =
       req.cookies?.token ||
       (req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.split(' ')[1] : null);
-    const d = raw ? jwt.decode(raw) : null;
+    const d = raw ? verifyTokenSafe(raw) : null;
     if (d && (d.isPlatform || d.role === 'super_admin')) {
       return runWithTenantContext({ isPlatform: true }, () => next());
     }
@@ -215,7 +222,7 @@ const resolveTenant = asyncHandler(async (req, res, next) => {
       const cookieToken = req.cookies?.token || req.cookies?.platformToken;
       const rawToken = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : cookieToken;
       if (rawToken) {
-        const decoded = jwt.decode(rawToken);
+        const decoded = verifyTokenSafe(rawToken);
         if (decoded && (decoded.role === 'super_admin' || decoded.isPlatform)) {
           isSuperAdmin = true;
         }

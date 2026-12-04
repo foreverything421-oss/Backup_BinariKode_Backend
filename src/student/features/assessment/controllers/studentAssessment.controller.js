@@ -55,8 +55,29 @@ const getSession = asyncHandler(async (req, res) => {
 });
 
 const getAssessmentLeaderboard = asyncHandler(async (req, res) => {
-  const result = await assessmentService.getAssessmentLeaderboard(req.params.id, req.user._id);
+  const result = await assessmentService.getAssessmentLeaderboard(req.params.id, req.user);
   return res.status(200).json(new ApiResponse(200, result, 'Leaderboard retrieved successfully.'));
+});
+
+const runQuestionSample = asyncHandler(async (req, res) => {
+  const result = await assessmentService.runAssessmentQuestionSample(
+    req.user._id,
+    req.params.id,
+    req.params.questionId,
+    req.body
+  );
+  return res.status(200).json(new ApiResponse(200, result, 'Sample tests executed.'));
+});
+
+const submitQuestionCode = asyncHandler(async (req, res) => {
+  const result = await assessmentService.submitAssessmentQuestionCode(
+    req.user._id,
+    req.params.id,
+    req.params.questionId,
+    req.user,
+    req.body
+  );
+  return res.status(200).json(new ApiResponse(200, result, 'Question code evaluated.'));
 });
 
 module.exports = {
@@ -68,4 +89,6 @@ module.exports = {
   submitAssessment,
   getSession,
   getAssessmentLeaderboard,
+  runQuestionSample,
+  submitQuestionCode,
 };

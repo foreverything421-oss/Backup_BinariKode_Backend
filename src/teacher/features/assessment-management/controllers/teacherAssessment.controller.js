@@ -53,6 +53,15 @@ const getAudienceOptions = asyncHandler(async (req, res) => {
     .json(new ApiResponse(200, options, 'Audience options retrieved successfully.'));
 });
 
+const unterminateStudentSession = asyncHandler(async (req, res) => {
+  const result = await assessmentService.unterminateStudentSession(
+    req.user,
+    req.params.id,
+    req.params.sessionId
+  );
+  return res.status(200).json(new ApiResponse(200, result, result.message));
+});
+
 module.exports = {
   getAudienceOptions,
   createAssessment,
@@ -61,4 +70,5 @@ module.exports = {
   updateAssessment,
   deleteAssessment,
   getAssessmentResults,
+  unterminateStudentSession,
 };

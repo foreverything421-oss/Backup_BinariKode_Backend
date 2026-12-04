@@ -4,6 +4,21 @@ const Question = require('../../../../models/Question');
 const User = require('../../../../models/User');
 const ApiError = require('../../../../shared/utils/ApiError');
 const cacheService = require('../../../../shared/services/cacheService');
+const { escapeRegExp } = require('../../../../shared/utils/regex');
+
+const canAccessQuestionReview = (question, user) => {
+  if (!user) return false;
+  if (!question || !question.createdBy) return true; // Shared question
+  const ownerId = question.createdBy?._id ? question.createdBy._id.toString() : question.createdBy.toString();
+  const isOwner = ownerId === user._id.toString();
+  if (isOwner) return true;
+  if (['college_admin', 'admin', 'super_admin'].includes(user.role)) return true;
+  if (user.role === 'hod') {
+    if (!user.departmentId || !question.departmentId) return true;
+    return question.departmentId.toString() === user.departmentId.toString();
+  }
+  return false;
+};
 
 const listQuestionSubmissions = async (questionId, user, queryParams) => {
   const page = parseInt(queryParams.page, 10) || 1;
@@ -17,11 +32,7 @@ const listQuestionSubmissions = async (questionId, user, queryParams) => {
     throw new ApiError(404, 'Question not found.');
   }
 
-  const isOwner = question.createdBy && question.createdBy.toString() === user._id.toString();
-  const isElevatedStaff = ['hod', 'college_admin', 'admin'].includes(user.role);
-  const isSharedQuestion = !question.createdBy;
-
-  if (!isOwner && !isElevatedStaff && !isSharedQuestion) {
+  if (!canAccessQuestionReview(question, user)) {
     throw new ApiError(403, 'You do not have permission to view submissions for this question.');
   }
 
@@ -34,17 +45,20 @@ const listQuestionSubmissions = async (questionId, user, queryParams) => {
 
     let studentIds = null;
     if (search) {
-      const searchRegex = new RegExp(search.trim(), 'i');
-      const matchedStudents = await User.find({
-        role: 'student',
-        $or: [
-          { fullName: searchRegex },
-          { email: searchRegex },
-          { rollNumber: searchRegex },
-        ],
-      }).select('_id');
-      studentIds = matchedStudents.map((s) => s._id);
-      query.studentId = { $in: studentIds };
+      const safeSearch = escapeRegExp(search);
+      if (safeSearch) {
+        const searchRegex = new RegExp(safeSearch, 'i');
+        const matchedStudents = await User.find({
+          role: 'student',
+          $or: [
+            { fullName: searchRegex },
+            { email: searchRegex },
+            { rollNumber: searchRegex },
+          ],
+        }).select('_id');
+        studentIds = matchedStudents.map((s) => s._id);
+        query.studentId = { $in: studentIds };
+      }
     }
 
     const [submissions, total] = await Promise.all([
@@ -71,38 +85,32 @@ const listQuestionSubmissions = async (questionId, user, queryParams) => {
 const getSubmissionDetailsForReview = async (id, user) => {
   const cacheKey = `cache:submission:review:${id}`;
 
-  return cacheService.remember(cacheKey, 60, async () => {
-    const submission = await Submission.findById(id)
-      .populate('questionId', 'title slug difficulty createdBy starterCode testCases')
+  const submission = await cacheService.remember(cacheKey, 60, async () => {
+    const doc = await Submission.findById(id)
+      .populate('questionId', 'title slug difficulty createdBy departmentId starterCode testCases')
       .populate('studentId', 'fullName email rollNumber');
 
-    if (!submission) {
+    if (!doc) {
       throw new ApiError(404, 'Submission not found.');
     }
-
-    const qOwner = submission.questionId?.createdBy && submission.questionId.createdBy.toString() === user._id.toString();
-    const isElevatedStaff = ['hod', 'college_admin', 'admin'].includes(user.role);
-    const isSharedQuestion = !submission.questionId?.createdBy;
-
-    if (!qOwner && !isElevatedStaff && !isSharedQuestion) {
-      throw new ApiError(403, 'You do not have permission to review this submission.');
-    }
-
-    return submission;
+    return doc.toObject ? doc.toObject() : doc;
   });
+
+  // Enforce authorization strictly outside cache so unauthorized teachers cannot hit another teacher's cache
+  if (!canAccessQuestionReview(submission.questionId, user)) {
+    throw new ApiError(403, 'You do not have permission to review this submission.');
+  }
+
+  return submission;
 };
 
 const submitReview = async (id, user, { feedback, status = 'reviewed' }) => {
-  const submission = await Submission.findById(id).populate('questionId', 'createdBy');
+  const submission = await Submission.findById(id).populate('questionId', 'createdBy departmentId');
   if (!submission) {
     throw new ApiError(404, 'Submission not found.');
   }
 
-  const qOwner = submission.questionId?.createdBy && submission.questionId.createdBy.toString() === user._id.toString();
-  const isElevatedStaff = ['hod', 'college_admin', 'admin'].includes(user.role);
-  const isSharedQuestion = !submission.questionId?.createdBy;
-
-  if (!qOwner && !isElevatedStaff && !isSharedQuestion) {
+  if (!canAccessQuestionReview(submission.questionId, user)) {
     throw new ApiError(403, 'You do not have permission to review this submission.');
   }
 

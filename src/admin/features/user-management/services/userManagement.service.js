@@ -6,14 +6,17 @@ require('../../../../models/Department');
 const ApiError = require('../../../../shared/utils/ApiError');
 const cacheService = require('../../../../shared/services/cacheService');
 const { getOnlineUsers } = require('../../../../shared/services/activityTracker');
+const { getTenantId } = require('../../../../shared/context/tenantContext');
+const { escapeRegExp } = require('../../../../shared/utils/regex');
 
 const listUsers = async ({ page = 1, limit = 20, search, role, departmentId, isActive, collegeId, onlineOnly }) => {
   const parsedPage = parseInt(page, 10) || 1;
   const parsedLimit = Math.min(parseInt(limit, 10) || 20, 100);
   const skip = (parsedPage - 1) * parsedLimit;
   const isOnlineOnly = onlineOnly === 'true' || onlineOnly === true;
+  const effectiveTenant = collegeId || getTenantId() || 'platform';
 
-  const cacheKey = `cache:admin:users:${collegeId || 'all'}:${parsedPage}:${parsedLimit}:${role || 'all'}:${departmentId || 'all'}:${isActive !== undefined ? isActive : 'all'}:${isOnlineOnly ? 'online' : 'all'}:${search || ''}`;
+  const cacheKey = `cache:admin:users:${effectiveTenant}:${parsedPage}:${parsedLimit}:${role || 'all'}:${departmentId || 'all'}:${isActive !== undefined ? isActive : 'all'}:${isOnlineOnly ? 'online' : 'all'}:${search || ''}`;
 
   return cacheService.remember(cacheKey, 10, async () => {
     const query = {};
@@ -34,12 +37,15 @@ const listUsers = async ({ page = 1, limit = 20, search, role, departmentId, isA
     }
 
     if (search) {
-      const searchRegex = new RegExp(search.trim(), 'i');
-      query.$or = [
-        { email: searchRegex },
-        { fullName: searchRegex },
-        { rollNumber: searchRegex },
-      ];
+      const safeSearch = escapeRegExp(search);
+      if (safeSearch) {
+        const searchRegex = new RegExp(safeSearch, 'i');
+        query.$or = [
+          { email: searchRegex },
+          { fullName: searchRegex },
+          { rollNumber: searchRegex },
+        ];
+      }
     }
 
     const [users, total] = await Promise.all([

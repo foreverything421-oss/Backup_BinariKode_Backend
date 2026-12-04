@@ -236,11 +236,11 @@ const globalApiLimiter = createIpLimiter({
   max: 1500,
   message: 'Too many requests from this network. Please try again later.',
   skip: (req) => {
-    const url = req.originalUrl || req.url || '';
+    const cleanPath = (req.originalUrl || req.url || '').split('?')[0];
     // Skip health checks
-    if (url.includes('/health')) return true;
+    if (cleanPath === '/health' || cleanPath === '/api/health') return true;
     // Skip live exam autosaves and violation heartbeats to ensure zero exam disruption
-    if (url.includes('/assessments/') && (url.includes('/autosave') || url.includes('/violation'))) {
+    if (/^\/api\/v1\/(student\/)?assessments\/[a-fA-F0-9]{24}\/(autosave|violation)$/.test(cleanPath)) {
       return true;
     }
     return false;

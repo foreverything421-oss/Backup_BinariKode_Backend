@@ -10,7 +10,9 @@ const {
   SESSION_STATUS,
   VIOLATION_TYPES,
   DIFFICULTY_POINTS,
+  RESULTS_VISIBILITY,
 } = require('../../../../shared/utils/constants');
+const { executeCustomCode } = require('../../code-workspace/services/execution.service');
 const { submitAndEvaluateCode } = require('../../submissions/services/submission.service');
 const {
   isStudentEligibleForAssessment,
@@ -386,11 +388,189 @@ const startAssessment = async (studentId, assessmentId, user) => {
     creatorName: teacherName,
     startedAt: session.startedAt,
     expiresAt: session.expiresAt,
+    serverTime: new Date().toISOString(),
     timeRemainingSeconds: Math.max(0, Math.floor((new Date(session.expiresAt).getTime() - Date.now()) / 1000)),
     warningCount: session.warningCount,
     maxWarnings: assessment.proctoringConfig?.maxWarnings ?? 2,
     proctoringConfig: assessment.proctoringConfig,
     questions: questionsPayload,
+    questionSubmissions: (session.submissions || []).map((sub) => ({
+      questionId: sub.questionId,
+      submissionId: sub.submissionId,
+      language: sub.language,
+      passedTests: sub.passedTests,
+      totalTests: sub.totalTests,
+      score: sub.score,
+      allPassed: (sub.totalTests || 0) > 0 && sub.passedTests === sub.totalTests,
+    })),
+  };
+};
+
+const getAssessmentQuestionPool = async (assessment) => {
+  const hasSnapshots = assessment.questionSnapshots && assessment.questionSnapshots.length > 0;
+  if (hasSnapshots) {
+    return assessment.questionSnapshots.map((s) => ({
+      ...(s.frozenContent || {}),
+      questionId: s.questionId,
+      points: s.points,
+      difficulty: s.frozenContent?.difficulty || s.difficulty,
+      testCases: s.frozenContent?.testCases || s.testCases,
+    }));
+  }
+  return (assessment.questions || []).map((item) => ({
+    ...(item.questionId?.toObject ? item.questionId.toObject() : item.questionId),
+    questionId: item.questionId?._id || item.questionId,
+    points: item.points,
+  }));
+};
+
+const resolveAssessmentTargetQuestion = async (assessment, questionId) => {
+  const pool = await getAssessmentQuestionPool(assessment);
+  const found = pool.find((q) => String(q.questionId || q._id) === String(questionId));
+  if (!found) {
+    throw new ApiError(404, 'Question does not belong to this assessment.');
+  }
+  if (!found.testCases || found.testCases.length === 0) {
+    const dbQ = await Question.findById(questionId).lean();
+    if (dbQ) {
+      return { ...dbQ, ...found, testCases: dbQ.testCases, examples: dbQ.examples };
+    }
+  }
+  return found;
+};
+
+const runAssessmentQuestionSample = async (
+  studentId,
+  assessmentId,
+  questionId,
+  { sourceCode, language = 'java', customInput = '' }
+) => {
+  const session = await AssessmentSession.findOne({ assessmentId, studentId });
+  if (!session) {
+    throw new ApiError(404, 'Active assessment session not found.');
+  }
+  if (session.status !== SESSION_STATUS.IN_PROGRESS) {
+    throw new ApiError(403, 'Session is no longer active.');
+  }
+  if (new Date() > new Date(session.expiresAt)) {
+    throw new ApiError(403, 'Assessment time has expired.');
+  }
+
+  const assessment = await Assessment.findById(assessmentId).populate('questions.questionId').lean();
+  if (!assessment) {
+    throw new ApiError(404, 'Assessment not found.');
+  }
+
+  const targetQuestion = await resolveAssessmentTargetQuestion(assessment, questionId);
+
+  return executeCustomCode(questionId, {
+    sourceCode,
+    language,
+    customInput,
+    questionOverride: targetQuestion,
+    sampleOnly: true,
+  });
+};
+
+const submitAssessmentQuestionCode = async (
+  studentId,
+  assessmentId,
+  questionId,
+  user,
+  { sourceCode, language = 'java' }
+) => {
+  if (!sourceCode || !sourceCode.trim()) {
+    throw new ApiError(400, 'Source code cannot be empty.');
+  }
+
+  const session = await AssessmentSession.findOne({ assessmentId, studentId });
+  if (!session) {
+    throw new ApiError(404, 'Active assessment session not found.');
+  }
+  if (session.status !== SESSION_STATUS.IN_PROGRESS) {
+    throw new ApiError(403, 'Session is no longer active.');
+  }
+  const now = new Date();
+  if (now > new Date(session.expiresAt)) {
+    throw new ApiError(403, 'Assessment time has expired.');
+  }
+
+  const assessment = await Assessment.findById(assessmentId).populate('questions.questionId').lean();
+  if (!assessment) {
+    throw new ApiError(404, 'Assessment not found.');
+  }
+
+  const targetQuestion = await resolveAssessmentTargetQuestion(assessment, questionId);
+
+  // Persist latest draft for this question cleanly
+  const draftIdx = session.drafts.findIndex(
+    (d) => d.questionId.toString() === questionId.toString()
+  );
+  if (draftIdx >= 0) {
+    session.drafts[draftIdx].code = sourceCode;
+    session.drafts[draftIdx].language = language || session.drafts[draftIdx].language || 'java';
+    session.drafts[draftIdx].lastSavedAt = now;
+  } else {
+    session.drafts.push({
+      questionId,
+      code: sourceCode,
+      language: language || 'java',
+      lastSavedAt: now,
+    });
+  }
+
+  // Evaluate against all test cases (hidden I/O is stripped by submitAndEvaluateCode)
+  const evalRes = await submitAndEvaluateCode(questionId, user, {
+    sourceCode,
+    language,
+    questionOverride: targetQuestion,
+  });
+
+  const maxQuestionPoints =
+    targetQuestion.points || DIFFICULTY_POINTS[targetQuestion.difficulty] || 50;
+  const passed = evalRes.passedTests ?? evalRes.evaluation?.passedTests ?? 0;
+  const total =
+    evalRes.totalTests ??
+    evalRes.evaluation?.totalTests ??
+    (targetQuestion.testCases ? targetQuestion.testCases.length : 0);
+  const questionScore = total > 0 ? Math.round((passed / total) * maxQuestionPoints) : 0;
+
+  const entry = {
+    questionId,
+    submissionId: evalRes.submissionId || evalRes._id || null,
+    sourceCode,
+    language,
+    passedTests: passed,
+    totalTests: total,
+    score: questionScore,
+  };
+
+  const existingSubIdx = (session.submissions || []).findIndex(
+    (s) => s.questionId.toString() === questionId.toString()
+  );
+  if (existingSubIdx >= 0) {
+    session.submissions[existingSubIdx] = entry;
+  } else {
+    session.submissions.push(entry);
+  }
+
+  session.totalScore = (session.submissions || []).reduce((sum, s) => sum + (s.score || 0), 0);
+  await session.save();
+
+  cacheService.del(`cache:assessment:${assessmentId}:results`).catch(() => {});
+
+  return {
+    submissionId: entry.submissionId,
+    questionId,
+    status: evalRes.status,
+    passedTests: passed,
+    totalTests: total,
+    allPassed: total > 0 && passed === total,
+    score: questionScore,
+    maxQuestionPoints,
+    executionTimeMs: evalRes.executionTimeMs,
+    testResults: evalRes.testResults || [],
+    errorMessage: evalRes.errorMessage || null,
   };
 };
 
@@ -520,21 +700,55 @@ const submitAssessment = async (studentId, assessmentId, user, { finalCodes, rea
   }
 
   const now = new Date();
+  const expiresAtMs = new Date(session.expiresAt).getTime();
+  const graceWindowMs = 15000; // 15s network clock tolerance only
 
-  // Merge final codes into drafts if passed
-  if (Array.isArray(finalCodes)) {
+  // Already evaluated terminated session guard (prevent duplicate evaluation runs)
+  if (
+    session.status === SESSION_STATUS.TERMINATED_PROCTOR &&
+    session.submissions &&
+    session.submissions.length > 0 &&
+    session.submittedAt
+  ) {
+    return {
+      message: 'Assessment already evaluated.',
+      status: session.status,
+      terminationReason: session.terminationReason,
+      totalScore: session.totalScore,
+      maxScore: session.maxScore,
+      submittedAt: session.submittedAt,
+      submissions: session.submissions,
+    };
+  }
+
+  // Build valid question ID allowlist for this assessment
+  const validQuestionIds = new Set(
+    (assessment.questionSnapshots && assessment.questionSnapshots.length > 0
+      ? assessment.questionSnapshots.map((s) => s.questionId.toString())
+      : (assessment.questions || []).map((q) => (q.questionId?._id || q.questionId).toString()))
+  );
+
+  // Merge finalCodes ONLY if session was active and within expiry + short network grace
+  if (
+    Array.isArray(finalCodes) &&
+    session.status === SESSION_STATUS.IN_PROGRESS &&
+    now.getTime() <= expiresAtMs + graceWindowMs
+  ) {
     finalCodes.forEach((fc) => {
+      if (!fc?.questionId || !validQuestionIds.has(fc.questionId.toString())) return;
       const idx = session.drafts.findIndex(
         (d) => d.questionId.toString() === fc.questionId.toString()
       );
       if (idx >= 0) {
-        session.drafts[idx].code = fc.sourceCode || session.drafts[idx].code;
+        if (fc.sourceCode !== undefined) {
+          session.drafts[idx].code = fc.sourceCode;
+        }
         session.drafts[idx].language = fc.language || session.drafts[idx].language;
         session.drafts[idx].lastSavedAt = now;
       } else {
         session.drafts.push({
           questionId: fc.questionId,
-          code: fc.sourceCode || '',
+          code: fc.sourceCode !== undefined ? fc.sourceCode : '',
           language: fc.language || 'java',
           lastSavedAt: now,
         });
@@ -542,19 +756,25 @@ const submitAssessment = async (studentId, assessmentId, user, { finalCodes, rea
     });
   }
 
-  // Set termination status
+  // Clamp effective submission timestamp so late/reopen submissions never inflate duration
+  const clampedSubmittedAt = now.getTime() > expiresAtMs ? new Date(expiresAtMs) : now;
+
+  // Set termination status & timestamp
   if (reason === 'proctoring_limit_reached' || session.status === SESSION_STATUS.TERMINATED_PROCTOR) {
     session.status = SESSION_STATUS.TERMINATED_PROCTOR;
     session.terminationReason = session.terminationReason || 'proctoring_limit_reached';
-  } else if (now > new Date(session.expiresAt) || reason === 'timed_out') {
+    session.submittedAt = session.submittedAt
+      ? new Date(Math.min(new Date(session.submittedAt).getTime(), expiresAtMs))
+      : clampedSubmittedAt;
+  } else if (now.getTime() > expiresAtMs || reason === 'timed_out') {
     session.status = SESSION_STATUS.TIMED_OUT;
     session.terminationReason = 'timed_out';
+    session.submittedAt = new Date(expiresAtMs);
   } else {
     session.status = SESSION_STATUS.SUBMITTED;
     session.terminationReason = 'voluntary_submit';
+    session.submittedAt = clampedSubmittedAt;
   }
-
-  session.submittedAt = now;
 
   // Evaluate each question draft
   let totalScore = 0;
@@ -658,7 +878,31 @@ const submitAssessment = async (studentId, assessmentId, user, { finalCodes, rea
   };
 };
 
-const getAssessmentLeaderboard = async (assessmentId, currentUserId) => {
+const getAssessmentLeaderboard = async (assessmentId, userOrId) => {
+  const currentUserId = userOrId?._id || userOrId;
+  const caller = typeof userOrId === 'object' && userOrId !== null ? userOrId : null;
+
+  // Enforce resultsVisibility & student eligibility outside cache
+  const visibilityDoc = await Assessment.findById(assessmentId)
+    .select('collegeId resultsVisibility endTime audience departmentId')
+    .lean();
+  if (!visibilityDoc) {
+    throw new ApiError(404, 'Assessment not found.');
+  }
+
+  if (caller && caller.role === 'student') {
+    if (!isStudentEligibleForAssessment(visibilityDoc, caller)) {
+      throw new ApiError(403, 'You do not have permission to view this leaderboard.');
+    }
+    const vis = visibilityDoc.resultsVisibility || RESULTS_VISIBILITY.IMMEDIATE;
+    if (vis === RESULTS_VISIBILITY.MANUAL) {
+      throw new ApiError(403, 'Leaderboard results have not been released yet.');
+    }
+    if (vis === RESULTS_VISIBILITY.AFTER_END && new Date() < new Date(visibilityDoc.endTime)) {
+      throw new ApiError(403, 'Leaderboard will be available once the assessment window ends.');
+    }
+  }
+
   const cacheKey = `cache:assessment:${assessmentId}:leaderboard`;
 
   const rawData = await cacheService.remember(cacheKey, 15, async () => {
@@ -686,7 +930,9 @@ const getAssessmentLeaderboard = async (assessmentId, currentUserId) => {
       .map((s) => {
         const student = s.studentId || {};
         const startTime = new Date(s.startedAt).getTime();
-        const endTime = new Date(s.submittedAt || s.expiresAt).getTime();
+        const expiresMs = new Date(s.expiresAt).getTime();
+        const rawEnd = new Date(s.submittedAt || s.expiresAt).getTime();
+        const endTime = Math.min(rawEnd, expiresMs);
         const timeTakenSeconds = Math.max(0, Math.floor((endTime - startTime) / 1000));
         const questionsSolved = (s.submissions || []).filter((sub) => (sub.score || 0) > 0).length;
         const totalQuestions = (s.submissions || []).length || (assessment.questions || []).length;
@@ -769,6 +1015,7 @@ const getStudentSession = async (studentId, assessmentId) => {
 
   return {
     ...session,
+    serverTime: now.toISOString(),
     timeRemainingSeconds,
   };
 };
@@ -778,6 +1025,8 @@ module.exports = {
   registerForAssessment,
   startAssessment,
   autosaveDraft,
+  runAssessmentQuestionSample,
+  submitAssessmentQuestionCode,
   recordViolation,
   submitAssessment,
   getStudentSession,
