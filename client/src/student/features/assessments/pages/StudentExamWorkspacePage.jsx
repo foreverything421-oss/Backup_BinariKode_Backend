@@ -4,7 +4,7 @@ import Editor from '@monaco-editor/react';
 import {
   Terminal, Clock, Play, Send, CheckCircle2, XCircle,
   ChevronRight, Maximize2, RotateCcw, Check,
-  Sun, Moon, Trophy, Copy, ClipboardPaste, ShieldCheck, UploadCloud
+  Sun, Moon, Trophy, Copy, ClipboardPaste, ShieldCheck, ShieldAlert, UploadCloud
 } from 'lucide-react';
 import studentService from '@/student/services/studentService';
 import { useTheme } from '@/shared/context/ThemeContext';
@@ -12,6 +12,10 @@ import { LogoBadge } from '@/shared/components/Logo';
 import useProctoringWatchdog from '../hooks/useProctoringWatchdog';
 import AssessmentLeaderboardModal from '../components/AssessmentLeaderboardModal';
 import toast from 'react-hot-toast';
+
+const VALID_LANGUAGES = ['java', 'python', 'cpp'];
+const normalizeLang = (lang) =>
+  typeof lang === 'string' && VALID_LANGUAGES.includes(lang.toLowerCase()) ? lang.toLowerCase() : 'java';
 
 const DEFAULT_STARTER_CODE = {
   java: `import java.util.*;
@@ -142,7 +146,7 @@ const StudentExamWorkspacePage = () => {
         return {
           questionId: q._id,
           sourceCode: source,
-          language: currentLangsMap[q._id] || 'java',
+          language: normalizeLang(currentLangsMap[q._id]),
         };
       });
 
@@ -153,7 +157,9 @@ const StudentExamWorkspacePage = () => {
         });
         submittedOverviewRef.current = res.data.data;
         setSubmittedOverview(res.data.data);
-        if (reason === 'timed_out') {
+        if (reason === 'proctoring_limit_reached') {
+          toast.error('Exam locked and auto-submitted due to proctoring violations.');
+        } else if (reason === 'timed_out') {
           toast.error('Time expired! Your exam was automatically submitted.');
         } else {
           toast.success('Assessment submitted successfully!');
@@ -169,10 +175,31 @@ const StudentExamWorkspacePage = () => {
     [id]
   );
 
-  // 2. Non-punitive Proctoring & Wake-Lock Hook (graceful on notifications / screen wake)
-  const { isFullscreen, requestFullscreen, wakeLockActive } = useProctoringWatchdog({
+  // 2. Smart Proctoring Watchdog Hook (detects real tab switches & fullscreen exits, ignores OS/charging notifications)
+  const {
+    warnings,
+    isFullscreen,
+    activeViolation,
+    dismissViolation,
+    isTerminated,
+    requestFullscreen,
+    wakeLockActive,
+  } = useProctoringWatchdog({
     enabled: Boolean(sessionData && !submittedOverview),
+    maxWarnings: sessionData?.maxWarnings ?? 2,
     initialWarnings: sessionData?.warningCount ?? 0,
+    forceFullscreen: sessionData?.proctoringConfig?.forceFullscreen !== false,
+    autoSubmitOnViolations: sessionData?.proctoringConfig?.autoSubmitOnViolations !== false,
+    onViolation: async (violation) => {
+      try {
+        await studentService.recordViolation(id, { type: violation.type });
+      } catch {
+        // Silent audit sync
+      }
+    },
+    onAutoSubmit: () => {
+      executeFinalSubmit('proctoring_limit_reached');
+    },
   });
 
   // 3. Initialize Session & Load Drafts
@@ -192,8 +219,17 @@ const StudentExamWorkspacePage = () => {
         const initialLangs = {};
 
         data.questions.forEach((q) => {
-          const cachedLang = localStorage.getItem(`assessment_${id}_${q._id}_language`);
-          const lang = cachedLang || q.savedLanguage || 'java';
+          const rawCachedLang = localStorage.getItem(`assessment_${id}_${q._id}_language`);
+          const lang = VALID_LANGUAGES.includes(rawCachedLang)
+            ? rawCachedLang
+            : normalizeLang(q.savedLanguage);
+          if (rawCachedLang && rawCachedLang !== lang) {
+            try {
+              localStorage.setItem(`assessment_${id}_${q._id}_language`, lang);
+            } catch {
+              // ignore
+            }
+          }
           initialLangs[q._id] = lang;
 
           const cachedCodeForLang = localStorage.getItem(`assessment_${id}_${q._id}_code_${lang}`);
@@ -284,7 +320,7 @@ const StudentExamWorkspacePage = () => {
     if (!qId) return;
 
     const updated = newVal !== undefined ? newVal : '';
-    const activeLang = overrideLang || languagesRef.current[qId] || 'java';
+    const activeLang = normalizeLang(overrideLang || languagesRef.current[qId]);
 
     setCodes((prev) => ({ ...prev, [qId]: updated }));
     try {
@@ -359,7 +395,7 @@ const StudentExamWorkspacePage = () => {
 
     const targetQId = currentQ._id;
     const sourceCode = codesRef.current[targetQId] || '';
-    const language = languagesRef.current[targetQId] || 'java';
+    const language = normalizeLang(languagesRef.current[targetQId]);
 
     if (!sourceCode.trim()) {
       toast.error('Write some code before testing.');
@@ -402,7 +438,7 @@ const StudentExamWorkspacePage = () => {
 
     const targetQId = currentQ._id;
     const sourceCode = codesRef.current[targetQId] || '';
-    const language = languagesRef.current[targetQId] || 'java';
+    const language = normalizeLang(languagesRef.current[targetQId]);
 
     if (!sourceCode.trim()) {
       toast.error('Write some code before submitting.');
@@ -509,7 +545,8 @@ const StudentExamWorkspacePage = () => {
   const handleEditorDidMount = (editor) => {
     editorInstanceRef.current = editor;
 
-    // Sync copied/cut text to internal exam clipboard for seamless cross-editor pasting
+    // Sync copied/cut text to internal exam clipboard for cross-editor pasting,
+    // and block external pastes when disableCopyPaste is enabled while still allowing internal pastes.
     const domNode = editor.getDomNode();
     if (domNode) {
       const syncSelectionOnCopy = () => {
@@ -519,8 +556,31 @@ const StudentExamWorkspacePage = () => {
           saveToExamClipboard(model.getValueInRange(selection));
         }
       };
+
+      const checkExternalPaste = (e) => {
+        if (sessionDataRef.current?.proctoringConfig?.disableCopyPaste === false) return;
+        const pasted = e.clipboardData?.getData('text/plain') ?? e.clipboardData?.getData('text') ?? '';
+        let internalClip = '';
+        try {
+          internalClip = sessionStorage.getItem(`exam_clipboard_${id}`) || '';
+        } catch {
+          // ignore
+        }
+        if (pasted && internalClip && pasted === internalClip) {
+          return; // Allow code copied from any exam editor
+        }
+        if (pasted) {
+          e.preventDefault();
+          e.stopPropagation();
+          toast.error('External paste is disabled. Only code copied within exam editors is allowed.', {
+            id: 'exam-external-paste',
+          });
+        }
+      };
+
       domNode.addEventListener('copy', syncSelectionOnCopy);
       domNode.addEventListener('cut', syncSelectionOnCopy);
+      domNode.addEventListener('paste', checkExternalPaste, true);
     }
   };
 
@@ -620,7 +680,7 @@ const StudentExamWorkspacePage = () => {
 
   const qId = currentQ._id;
   const currentCode = codes[qId] !== undefined ? codes[qId] : '';
-  const currentLang = languages[qId] || 'java';
+  const currentLang = normalizeLang(languages[qId]);
   const currentRunResult = runResultsByQ[qId] || null;
   const currentSubmitResult = submitResultsByQ[qId] || null;
   const currentRunning = runningByQ[qId] || null;
@@ -706,11 +766,28 @@ const StudentExamWorkspacePage = () => {
               type="button"
               onClick={requestFullscreen}
               className="px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-300 text-[11px] font-semibold flex items-center gap-1 hover:bg-amber-100 cursor-pointer"
-              title="Fullscreen paused (e.g., due to a system notification). Click to re-enter fullscreen."
+              title="Re-enter Fullscreen"
             >
               <Maximize2 size={12} /> Resume Fullscreen
             </button>
           )}
+
+          {/* Proctoring Strike Counter Badge */}
+          <div
+            className={`px-2.5 py-1 rounded-lg border flex items-center gap-1 font-bold ${
+              warnings > 1
+                ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-400 animate-pulse'
+                : warnings === 1
+                ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-400'
+                : 'bg-stone-100 dark:bg-stone-800 border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-400'
+            }`}
+            title="Proctoring Warning Counter"
+          >
+            <ShieldAlert size={14} />
+            <span>
+              {warnings} / {sessionData.maxWarnings ?? 2} Strikes
+            </span>
+          </div>
 
           {/* Countdown Clock */}
           <div
@@ -1235,6 +1312,99 @@ const StudentExamWorkspacePage = () => {
           )}
         </div>
       </div>
+
+      {/* Proctoring Fullscreen Blocking Overlay (when forceFullscreen is active) */}
+      {sessionData?.proctoringConfig?.forceFullscreen !== false &&
+        !isFullscreen &&
+        !activeViolation?.isTerminated &&
+        !isTerminated &&
+        !submittedOverview && (
+          <div className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/90 backdrop-blur-md animate-fade-in font-ibm-sans">
+            <div className="card max-w-md w-full bg-white dark:bg-[#141210] border-2 border-amber-600 dark:border-amber-500 text-center p-7 space-y-4 shadow-2xl">
+              <div className="w-14 h-14 rounded-full mx-auto flex items-center justify-center bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-400 border border-amber-300 dark:border-amber-800">
+                <Maximize2 size={30} />
+              </div>
+              <div>
+                <h2 className="text-lg font-extrabold text-stone-900 dark:text-stone-100">
+                  Fullscreen Mode Required
+                </h2>
+                <p className="text-xs text-stone-600 dark:text-stone-300 mt-1.5 leading-relaxed">
+                  Please remain in fullscreen during the assessment. Current strikes:{' '}
+                  <strong>
+                    {warnings} / {sessionData?.maxWarnings ?? 2}
+                  </strong>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={requestFullscreen}
+                className="btn-primary btn-lg w-full font-bold cursor-pointer flex items-center justify-center gap-2"
+              >
+                <Maximize2 size={16} /> Re-enter Fullscreen & Continue
+              </button>
+            </div>
+          </div>
+        )}
+
+      {/* Proctoring Warning Modal (Strikes 1..maxWarnings) */}
+      {activeViolation && !activeViolation.isTerminated && !isTerminated && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-fade-in font-ibm-sans">
+          <div className="card max-w-md w-full bg-white dark:bg-[#141210] border-2 border-red-500 text-center p-6 space-y-4 shadow-2xl">
+            <div className="w-12 h-12 rounded-full mx-auto flex items-center justify-center bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-400 border border-red-300 dark:border-red-800">
+              <ShieldAlert size={28} />
+            </div>
+            <div>
+              <span className="text-xs font-ibm-mono font-bold text-red-600 uppercase tracking-widest block mb-1">
+                PROCTORING WARNING
+              </span>
+              <h3 className="text-lg font-extrabold text-stone-900 dark:text-stone-100">
+                Warning Strike {activeViolation.strike} of {sessionData?.maxWarnings ?? 2}
+              </h3>
+              <p className="text-xs text-stone-600 dark:text-stone-300 mt-2 leading-relaxed">
+                {activeViolation.message}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={dismissViolation}
+              className="btn-danger btn-md w-full font-bold cursor-pointer flex items-center justify-center gap-2"
+            >
+              <Maximize2 size={15} /> Return to Assessment
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Proctoring Termination Overlay */}
+      {(activeViolation?.isTerminated || isTerminated) && !submittedOverview && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/95 backdrop-blur-lg animate-fade-in font-ibm-sans">
+          <div className="card max-w-md w-full bg-white dark:bg-[#141210] border-2 border-red-600 text-center p-7 space-y-4 shadow-2xl">
+            <div className="w-14 h-14 rounded-full mx-auto flex items-center justify-center bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-400 border border-red-300 dark:border-red-800">
+              <ShieldAlert size={32} />
+            </div>
+            <h2 className="text-xl font-extrabold text-stone-900 dark:text-stone-100">
+              Exam Terminated & Auto-Submitted
+            </h2>
+            <p className="text-xs text-stone-600 dark:text-stone-300 leading-relaxed">
+              You exceeded the maximum allowed proctoring strikes ({warnings}). Your solutions are being evaluated and saved.
+            </p>
+            {isSubmitting ? (
+              <div className="py-2 text-xs font-ibm-mono text-stone-400 flex items-center justify-center gap-2">
+                <div className="spinner w-4 h-4 border-t-red-600" />
+                Evaluating & saving assessment...
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => executeFinalSubmit('proctoring_limit_reached')}
+                className="btn-danger btn-md w-full font-bold cursor-pointer"
+              >
+                Confirm & View Results
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Assessment Submission Confirmation Modal */}
       {showSubmitConfirm && (
