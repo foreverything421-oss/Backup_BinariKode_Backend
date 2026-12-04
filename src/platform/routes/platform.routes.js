@@ -45,6 +45,7 @@ router.patch('/colleges/:id/plan', platformCollegeController.updatePlan);
 router.get('/colleges/:id/seats', platformCollegeController.getSeats);
 router.patch('/colleges/:id/suspend', platformCollegeController.suspendCollege);
 router.get('/colleges/:id/users', platformCollegeController.getCollegeUsers);
+router.get('/colleges/:id/rankings', platformCollegeController.getCollegeRankings);
 router.get('/colleges/:id/usage', platformAnalyticsController.getCollegeUsage);
 router.post('/colleges/:id/impersonate', platformCollegeController.impersonate);
 router.get('/colleges/:id/export', platformCollegeController.exportData);
