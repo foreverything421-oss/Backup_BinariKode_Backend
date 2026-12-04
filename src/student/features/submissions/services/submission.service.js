@@ -29,6 +29,12 @@ const submitAndEvaluateCode = async (
     throw new ApiError(400, 'Source code is required.');
   }
 
+  const normalizedLang = typeof language === 'string' ? language.toLowerCase().trim() : 'java';
+  if (!['java', 'cpp', 'c', 'python'].includes(normalizedLang)) {
+    throw new ApiError(400, `Unsupported language: ${language}. Supported: java, cpp, c, python.`);
+  }
+  language = normalizedLang;
+
   const question = questionOverride
     ? questionOverride.frozenContent
       ? { ...questionOverride.frozenContent, ...questionOverride }

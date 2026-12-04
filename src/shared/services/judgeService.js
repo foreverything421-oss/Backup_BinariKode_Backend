@@ -4,6 +4,7 @@ const os = require('os');
 const { execFile, spawn } = require('child_process');
 const { LANGUAGE_IDS, SUBMISSION_STATUS } = require('../utils/constants');
 const { enqueueJudgeExecution } = require('./judgeQueue');
+const ApiError = require('../utils/ApiError');
 
 const JUDGE0_API_URL = process.env.JUDGE0_API_URL || 'http://localhost:2358';
 const JUDGE0_API_KEY = process.env.JUDGE0_API_KEY || '';
@@ -236,7 +237,7 @@ const executeLocally = async (sourceCode, language, stdin = '', timeLimitMs = 50
         executionTimeMs: Date.now() - startTime,
       };
     } else {
-      throw new Error(`Unsupported execution language: ${language}`);
+      throw new ApiError(400, `Unsupported execution language: ${language}`);
     }
   } finally {
     try {
