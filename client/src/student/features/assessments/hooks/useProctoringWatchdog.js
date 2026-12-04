@@ -9,7 +9,7 @@ import { setExamNotificationSuppression } from '@/shared/utils/browserNotificati
  * - Suppresses app-originated native browser notifications during active exams
  * - Ignores `window.blur` when `document.hidden === false` so OS/charging notifications
  *   and UI interactions cause ZERO false strikes or auto-submits
- * - Detects genuine tab switches (`document.hidden === true` past 1.2s grace) and
+ * - Detects genuine tab switches (`document.hidden === true`) IMMEDIATELY (0ms delay) and
  *   exiting fullscreen (`fullscreenchange` -> not fullscreen past 2s grace when `forceFullscreen` is true)
  * - Logs strikes to backend and triggers auto-submit only when `strike > maxWarnings`
  *   and `autoSubmitOnViolations` is enabled
@@ -36,7 +36,6 @@ export function useProctoringWatchdog({
   const onViolationRef = useRef(onViolation);
   const onAutoSubmitRef = useRef(onAutoSubmit);
   const violationLockRef = useRef(false);
-  const tabGraceTimerRef = useRef(null);
   const fullscreenGraceTimerRef = useRef(null);
   const wakeLockRef = useRef(null);
 
@@ -171,26 +170,18 @@ export function useProctoringWatchdog({
     setExamNotificationSuppression(true);
     acquireWakeLock();
 
-    // Detect genuine tab/app switches (only when document.hidden stays true past 1.2s grace).
+    // Detect tab/app switches IMMEDIATELY when document.hidden becomes true (0ms delay).
     // Note: window.blur is intentionally NOT listened to so charging popups, OS toasts,
     // and native controls never trigger false strikes.
     const handleVisibilityChange = () => {
       if (document.hidden) {
-        if (tabGraceTimerRef.current || isTerminatedRef.current) return;
-        tabGraceTimerRef.current = setTimeout(() => {
-          tabGraceTimerRef.current = null;
-          if (document.hidden && !isTerminatedRef.current) {
-            triggerViolation(
-              'tab_switch',
-              'Tab switch or minimized window detected during the assessment.'
-            );
-          }
-        }, 1200);
-      } else {
-        if (tabGraceTimerRef.current) {
-          clearTimeout(tabGraceTimerRef.current);
-          tabGraceTimerRef.current = null;
+        if (!isTerminatedRef.current) {
+          triggerViolation(
+            'tab_switch',
+            'Tab switch or minimized window detected during the assessment.'
+          );
         }
+      } else {
         acquireWakeLock();
       }
     };
@@ -235,7 +226,6 @@ export function useProctoringWatchdog({
 
     return () => {
       setExamNotificationSuppression(false);
-      if (tabGraceTimerRef.current) clearTimeout(tabGraceTimerRef.current);
       if (fullscreenGraceTimerRef.current) clearTimeout(fullscreenGraceTimerRef.current);
       if (wakeLockRef.current) {
         wakeLockRef.current.release().catch(() => {});
