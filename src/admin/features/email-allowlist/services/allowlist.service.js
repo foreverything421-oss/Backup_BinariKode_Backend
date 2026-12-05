@@ -1,7 +1,7 @@
 const AuthorizedEmail = require('../../../../models/AuthorizedEmail');
 const User = require('../../../../models/User');
 require('../../../../models/College');
-require('../../../../models/Department');
+const Department = require('../../../../models/Department');
 const ApiError = require('../../../../shared/utils/ApiError');
 const cacheService = require('../../../../shared/services/cacheService');
 const { parseAuthorizedEmailsCsv } = require('../../../../shared/services/csvParser');
@@ -23,6 +23,11 @@ const importCsvEmails = async (fileBuffer, userId) => {
   }).select('email');
 
   const existingDbEmails = new Set(existingDocs.map((doc) => doc.email));
+
+  // Resolve the CSV "department" column (department code) to this college's department ids
+  const deptCodes = [...new Set(validRows.map((r) => r.department && r.department.toUpperCase()).filter(Boolean))];
+  const depts = deptCodes.length ? await Department.find({ code: { $in: deptCodes } }).select('code').lean() : [];
+  const deptIdByCode = new Map(depts.map((d) => [d.code, d._id]));
   const duplicatesInDb = [];
   const rowsToInsert = [];
 
@@ -32,6 +37,7 @@ const importCsvEmails = async (fileBuffer, userId) => {
     } else {
       rowsToInsert.push({
         ...row,
+        departmentId: (row.department && deptIdByCode.get(row.department.toUpperCase())) || null,
         invitedBy: userId,
         isActive: true,
       });
@@ -70,6 +76,10 @@ const createAuthorizedEmail = async ({
   const existing = await AuthorizedEmail.findOne({ email: normalizedEmail });
   if (existing) {
     throw new ApiError(409, `Email ${normalizedEmail} is already on the authorized list.`);
+  }
+
+  if (departmentId && !(await Department.exists({ _id: departmentId }))) {
+    throw new ApiError(400, 'Department not found in your college.');
   }
 
   const created = await AuthorizedEmail.create({

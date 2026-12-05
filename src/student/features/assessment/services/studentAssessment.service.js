@@ -31,7 +31,7 @@ const listStudentAssessments = async (studentOrId, queryParams = {}) => {
 
     const assessments = await Assessment.find(filter)
       .select(
-        'title description startTime endTime durationMinutes teacherId createdBy questions.points questionSnapshots.points proctoringConfig registration registeredStudents'
+        'title description startTime endTime durationMinutes teacherId createdBy questions.points questionSnapshots.points proctoringConfig registration registeredStudents audience'
       )
       .populate('teacherId', 'fullName email')
       .populate('createdBy', 'fullName email')
@@ -630,15 +630,20 @@ const recordViolation = async (studentId, assessmentId, { type }) => {
     throw new ApiError(400, `Invalid violation type: ${type}`);
   }
 
-  const session = await AssessmentSession.findOne({ assessmentId, studentId });
+  // Atomic $inc: parallel violation requests each get their own strike instead of overwriting one another
+  const session = await AssessmentSession.findOneAndUpdate(
+    { assessmentId, studentId, status: SESSION_STATUS.IN_PROGRESS },
+    { $inc: { warningCount: 1 } },
+    { returnDocument: 'after' }
+  );
   if (!session) {
-    throw new ApiError(404, 'Session not found.');
-  }
-
-  if (session.status !== SESSION_STATUS.IN_PROGRESS) {
+    const finished = await AssessmentSession.findOne({ assessmentId, studentId }).select('status warningCount').lean();
+    if (!finished) {
+      throw new ApiError(404, 'Session not found.');
+    }
     return {
-      status: session.status,
-      warningCount: session.warningCount,
+      status: finished.status,
+      warningCount: finished.warningCount,
       isTerminated: true,
     };
   }
@@ -646,8 +651,7 @@ const recordViolation = async (studentId, assessmentId, { type }) => {
   const assessment = await Assessment.findById(assessmentId);
   const maxWarnings = assessment?.proctoringConfig?.maxWarnings ?? 2;
 
-  const strikeNumber = session.warningCount + 1;
-  session.warningCount = strikeNumber;
+  const strikeNumber = session.warningCount;
   session.violations.push({
     type,
     timestamp: new Date(),
@@ -681,7 +685,21 @@ const recordViolation = async (studentId, assessmentId, { type }) => {
   };
 };
 
-const submitAssessment = async (studentId, assessmentId, user, { finalCodes, reason }) => {
+// One final submission at a time per student: parallel requests would evaluate and score the exam twice
+const submitAssessment = async (studentId, assessmentId, user, payload) => {
+  const lockKey = `lock:assessment:submit:${assessmentId}:${studentId}`;
+  const lockToken = await cacheService.acquireLock(lockKey, 300);
+  if (!lockToken) {
+    throw new ApiError(409, 'Your submission is already being processed.');
+  }
+  try {
+    return await evaluateAndSubmitAssessment(studentId, assessmentId, user, payload || {});
+  } finally {
+    await cacheService.releaseLock(lockKey, lockToken);
+  }
+};
+
+const evaluateAndSubmitAssessment = async (studentId, assessmentId, user, { finalCodes, reason }) => {
   const session = await AssessmentSession.findOne({ assessmentId, studentId });
   if (!session) {
     throw new ApiError(404, 'Assessment session not found.');
@@ -760,13 +778,14 @@ const submitAssessment = async (studentId, assessmentId, user, { finalCodes, rea
   const clampedSubmittedAt = now.getTime() > expiresAtMs ? new Date(expiresAtMs) : now;
 
   // Set termination status & timestamp
-  if (reason === 'proctoring_limit_reached' || session.status === SESSION_STATUS.TERMINATED_PROCTOR) {
+  const strikesExceeded = session.warningCount > (assessment.proctoringConfig?.maxWarnings ?? 2);
+  if ((reason === 'proctoring_limit_reached' && strikesExceeded) || session.status === SESSION_STATUS.TERMINATED_PROCTOR) {
     session.status = SESSION_STATUS.TERMINATED_PROCTOR;
     session.terminationReason = session.terminationReason || 'proctoring_limit_reached';
     session.submittedAt = session.submittedAt
       ? new Date(Math.min(new Date(session.submittedAt).getTime(), expiresAtMs))
       : clampedSubmittedAt;
-  } else if (now.getTime() > expiresAtMs || reason === 'timed_out') {
+  } else if (now.getTime() > expiresAtMs || (reason === 'timed_out' && now.getTime() >= expiresAtMs - graceWindowMs)) {
     session.status = SESSION_STATUS.TIMED_OUT;
     session.terminationReason = 'timed_out';
     session.submittedAt = new Date(expiresAtMs);
@@ -808,8 +827,14 @@ const submitAssessment = async (studentId, assessmentId, user, { finalCodes, rea
     const draft = session.drafts.find((d) => d.questionId.toString() === qId.toString());
     const sourceCode = draft?.code || '';
     const language = draft?.language || 'java';
+    const previous = (session.submissions || []).find((s) => s.questionId.toString() === qId.toString());
+    const previousEntry = previous?.toObject ? previous.toObject() : previous;
 
-    if (sourceCode.trim()) {
+    if (previousEntry && previousEntry.sourceCode === sourceCode && previousEntry.language === language) {
+      // Same code was already judged during the exam: reuse that result instead of running it again
+      totalScore += previousEntry.score || 0;
+      submissionsList.push(previousEntry);
+    } else if (sourceCode.trim()) {
       try {
         const evalRes = await submitAndEvaluateCode(qId, user, {
           sourceCode,
@@ -832,14 +857,18 @@ const submitAssessment = async (studentId, assessmentId, user, { finalCodes, rea
           score: questionScore,
         });
       } catch (err) {
-        submissionsList.push({
-          questionId: qId,
-          sourceCode,
-          language,
-          passedTests: 0,
-          totalTests: targetQuestion.testCases?.length || 0,
-          score: 0,
-        });
+        // Judge/quota failure: keep the score the student already earned for this question, if any
+        totalScore += previousEntry?.score || 0;
+        submissionsList.push(
+          previousEntry || {
+            questionId: qId,
+            sourceCode,
+            language,
+            passedTests: 0,
+            totalTests: targetQuestion.testCases?.length || 0,
+            score: 0,
+          }
+        );
       }
     } else {
       submissionsList.push({

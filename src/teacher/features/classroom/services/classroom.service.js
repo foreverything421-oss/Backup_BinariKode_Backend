@@ -3,6 +3,7 @@ const User = require('../../../../models/User');
 require('../../../../models/Department');
 const cacheService = require('../../../../shared/services/cacheService');
 const { getOnlineUsers } = require('../../../../shared/services/activityTracker');
+const { escapeRegExp } = require('../../../../shared/utils/regex');
 
 const listStudents = async (queryParams, actorUser) => {
   const page = parseInt(queryParams.page, 10) || 1;
@@ -40,7 +41,7 @@ const listStudents = async (queryParams, actorUser) => {
     }
 
     if (search) {
-      const regex = new RegExp(search.trim(), 'i');
+      const regex = new RegExp(escapeRegExp(String(search)), 'i');
       query.$or = [{ fullName: regex }, { email: regex }, { rollNumber: regex }];
     }
 

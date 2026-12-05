@@ -344,7 +344,10 @@ async function runTests() {
   } finally {
     if (server) server.close();
     await mongoose.disconnect();
+    const { redis } = require('../src/shared/config/redis');
+    await redis.quit().catch(() => {});
   }
+  process.exit(0);
 }
 
 runTests();

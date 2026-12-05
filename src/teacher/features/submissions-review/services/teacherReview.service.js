@@ -87,7 +87,7 @@ const getSubmissionDetailsForReview = async (id, user) => {
 
   const submission = await cacheService.remember(cacheKey, 60, async () => {
     const doc = await Submission.findById(id)
-      .populate('questionId', 'title slug difficulty createdBy departmentId starterCode testCases')
+      .populate('questionId', 'title slug difficulty createdBy departmentId starterCode')
       .populate('studentId', 'fullName email rollNumber');
 
     if (!doc) {

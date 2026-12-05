@@ -14,6 +14,13 @@ const { sendHodCredentialsEmail } = require('../../../../shared/services/emailSe
 /**
  * Legacy / simple department creation (optional existing user as HOD)
  */
+// Only an active teacher/HOD may head a department (never a student, admin, or deactivated account)
+const assertEligibleHod = (user) => {
+  if (!user.isActive || !['teacher', 'hod'].includes(user.role)) {
+    throw new ApiError(400, 'Only an active teacher can be assigned as HOD.');
+  }
+};
+
 const createDepartment = async ({ name, code, hodId }) => {
   const normalizedCode = (code || '').toUpperCase().trim();
   const normalizedName = (name || '').trim();
@@ -40,6 +47,7 @@ const createDepartment = async ({ name, code, hodId }) => {
     if (!hodUser) {
       throw new ApiError(404, 'Designated HOD user not found.');
     }
+    assertEligibleHod(hodUser);
   }
 
   const department = await Department.create({
@@ -55,6 +63,7 @@ const createDepartment = async ({ name, code, hodId }) => {
     hodUser.departmentId = department._id;
     hodUser.tokenVersion = (hodUser.tokenVersion || 0) + 1;
     await hodUser.save({ validateBeforeSave: false });
+    await cacheService.del(`cache:user:${hodUser._id}`);
   }
 
   const currentYear = new Date().getFullYear();
@@ -275,6 +284,7 @@ const createDepartmentWithHod = async ({ name, code, hodFullName, hodEmail, acto
     // Commit transaction
     await session.commitTransaction();
     session.endSession();
+    await cacheService.delPattern('cache:departments:*');
   } catch (err) {
     if (session.inTransaction()) {
       await session.abortTransaction();
@@ -498,6 +508,7 @@ const createDepartmentsBatch = async ({ departments, actorUser, ip }) => {
 
     await session.commitTransaction();
     session.endSession();
+    await cacheService.delPattern('cache:departments:*');
   } catch (err) {
     if (session.inTransaction()) {
       await session.abortTransaction();
@@ -553,6 +564,7 @@ const resendHodCredentials = async ({ departmentId, actorUser, ip }) => {
   hodUser.lockUntil = null;
   hodUser.tokenVersion = (hodUser.tokenVersion || 0) + 1;
   await hodUser.save({ validateBeforeSave: false });
+  await cacheService.del(`cache:user:${hodUser._id}`);
 
   // Send credentials email
   await sendHodCredentialsEmail({
@@ -616,21 +628,31 @@ const listDepartments = async (query = {}) => {
       .sort({ name: 1 })
       .lean();
 
-    const enriched = await Promise.all(
-      departments.map(async (dept) => {
-        const [teacherCount, studentCount] = await Promise.all([
-          User.countDocuments({ departmentId: dept._id, role: { $in: ['teacher', 'hod'] }, isActive: true }),
-          User.countDocuments({ departmentId: dept._id, role: 'student', isActive: true }),
-        ]);
-        return {
-          ...dept,
-          teacherCount,
-          studentCount,
-        };
-      })
-    );
+    const deptIds = departments.map((d) => d._id);
+    const roleCounts = deptIds.length
+      ? await User.aggregate([
+          { $match: { departmentId: { $in: deptIds }, isActive: true, role: { $in: ['teacher', 'hod', 'student'] } } },
+          { $group: { _id: { departmentId: '$departmentId', role: '$role' }, count: { $sum: 1 } } },
+        ])
+      : [];
 
-    return enriched;
+    const countMap = new Map();
+    for (const row of roleCounts) {
+      const deptKey = String(row._id.departmentId);
+      if (!countMap.has(deptKey)) countMap.set(deptKey, { teacherCount: 0, studentCount: 0 });
+      const entry = countMap.get(deptKey);
+      if (row._id.role === 'student') entry.studentCount += row.count;
+      else entry.teacherCount += row.count;
+    }
+
+    return departments.map((dept) => {
+      const counts = countMap.get(String(dept._id)) || { teacherCount: 0, studentCount: 0 };
+      return {
+        ...dept,
+        teacherCount: counts.teacherCount,
+        studentCount: counts.studentCount,
+      };
+    });
   });
 };
 
@@ -694,20 +716,24 @@ const updateDepartment = async (deptId, { name, code, hodId, isActive }) => {
     const newHodId = hodId ? hodId.toString() : null;
 
     if (oldHodId !== newHodId) {
+      // Validate the new HOD before touching the old one, so a rejected request changes nothing
+      const newHod = newHodId ? await User.findById(newHodId) : null;
+      if (newHodId && !newHod) {
+        throw new ApiError(404, 'New HOD user not found.');
+      }
+      if (newHod) assertEligibleHod(newHod);
+
       if (oldHodId) {
         const oldHod = await User.findById(oldHodId);
-        if (oldHod) {
+        if (oldHod && oldHod.role === 'hod') {
           oldHod.role = 'teacher';
           oldHod.tokenVersion = (oldHod.tokenVersion || 0) + 1;
           await oldHod.save({ validateBeforeSave: false });
         }
       }
+      await cacheService.del([oldHodId, newHodId].filter(Boolean).map((id) => `cache:user:${id}`));
 
-      if (newHodId) {
-        const newHod = await User.findById(newHodId);
-        if (!newHod) {
-          throw new ApiError(404, 'New HOD user not found.');
-        }
+      if (newHod) {
         newHod.role = 'hod';
         newHod.departmentId = department._id;
         newHod.tokenVersion = (newHod.tokenVersion || 0) + 1;

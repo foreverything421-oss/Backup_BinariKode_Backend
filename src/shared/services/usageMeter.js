@@ -85,23 +85,21 @@ const checkAndIncrementJudgeRuns = async (collegeId, runsCount = 1) => {
     const month = getCurrentMonthKey();
     const maxRuns = college.plan?.judgeRunsPerMonth ?? 5000;
 
-    // Fetch current runs
-    const currentUsage = await UsageCounter.findOne({ collegeId, month }).lean();
-    const currentRuns = currentUsage?.judgeRuns || 0;
+    // Atomic increment first, roll back if it went over: a read-then-write check lets parallel requests overshoot
+    const usage = await UsageCounter.findOneAndUpdate(
+      { collegeId, month },
+      { $inc: { judgeRuns: runsCount } },
+      { upsert: true, returnDocument: 'after' }
+    );
+    const currentRuns = usage.judgeRuns - runsCount;
 
-    if (currentRuns + runsCount > maxRuns) {
+    if (usage.judgeRuns > maxRuns) {
+      await UsageCounter.updateOne({ collegeId, month }, { $inc: { judgeRuns: -runsCount } });
       throw new ApiError(
         429,
         `Monthly code execution quota of ${maxRuns.toLocaleString()} runs has been reached for this college plan. Please upgrade.`
       );
     }
-
-    // Atomic increment
-    await UsageCounter.findOneAndUpdate(
-      { collegeId, month },
-      { $inc: { judgeRuns: runsCount } },
-      { upsert: true, returnDocument: 'after' }
-    );
 
     return {
       allowed: true,

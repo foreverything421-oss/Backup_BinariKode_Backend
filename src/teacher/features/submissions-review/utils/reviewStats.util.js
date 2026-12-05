@@ -3,9 +3,9 @@ const calculateSubmissionStats = (submissions = []) => {
     return { total: 0, accepted: 0, pendingReview: 0, acceptanceRate: 0 };
   }
 
-  const accepted = submissions.filter((s) => s.status === 'ACCEPTED').length;
+  const accepted = submissions.filter((s) => s.status === 'accepted').length;
   const pendingReview = submissions.filter(
-    (s) => !s.teacherReview || s.teacherReview.status === 'PENDING'
+    (s) => !s.teacherReview || s.teacherReview.status === 'pending'
   ).length;
 
   return {

@@ -28,18 +28,8 @@ const createAdmin = asyncHandler(async (req, res) => {
   return res.status(201).json(new ApiResponse(201, newAdmin, 'New Platform Admin created.'));
 });
 
-const logout = asyncHandler(async (req, res) => {
-  const isProd = process.env.NODE_ENV === 'production';
-  const cookieOpts = {
-    httpOnly: true,
-    secure: isProd,
-    sameSite: isProd ? 'none' : 'lax',
-    path: '/',
-  };
-  res.clearCookie('platformToken', cookieOpts);
-  res.clearCookie('token', cookieOpts);
-  return res.status(200).json(new ApiResponse(200, null, 'Logged out successfully.'));
-});
+// Shared with tenant logout: clears both cookies and revokes the presented token
+const { logout } = require('../../auth/controllers/auth.controller');
 
 module.exports = {
   login,

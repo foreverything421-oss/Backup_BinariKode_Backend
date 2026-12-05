@@ -25,6 +25,7 @@ function tenantScopePlugin(schema) {
   // List of query operations to hook
   const queryOps = [
     'countDocuments',
+    'distinct',
     'find',
     'findOne',
     'findOneAndDelete',
@@ -70,6 +71,41 @@ function tenantScopePlugin(schema) {
         // Automatically inject collegeId into filter
         this.where({ collegeId: tenantId });
       }
+
+      // An update must never move a document to another tenant or detach it from its tenant
+      // (covers plain updates and aggregation-pipeline updates, including $unset / $rename)
+      const update = (typeof this.getUpdate === 'function' && this.getUpdate()) || {};
+      for (const stage of Array.isArray(update) ? update : [update]) {
+        const newCollegeId = stage.collegeId ?? stage.$set?.collegeId ?? stage.$setOnInsert?.collegeId;
+        const removesCollegeId = [].concat(stage.$unset || [], stage.$rename || []).some(
+          (f) => f === 'collegeId' || (typeof f === 'object' && ('collegeId' in f || Object.values(f).includes('collegeId')))
+        );
+        if (removesCollegeId || (newCollegeId != null && String(newCollegeId._id || newCollegeId) !== tenantId.toString())) {
+          throw new Error('TenantCrossAccessViolation: Update attempts to change collegeId outside the current tenant context.');
+        }
+      }
+    });
+  });
+
+  // insertMany: stamp / verify every document here too, so it holds even with validateBeforeSave: false
+  schema.pre('insertMany', function (...args) {
+    const tenantId = getTenantId();
+    if (isPlatformContext() || !tenantId) return;
+    for (const doc of [].concat(args.find((a) => a && typeof a === 'object') || [])) {
+      if (!doc.collegeId) {
+        doc.collegeId = tenantId;
+      } else if (String(doc.collegeId._id || doc.collegeId) !== tenantId.toString()) {
+        throw new Error(`TenantCrossAccessViolation: Document collegeId (${doc.collegeId}) does not match current tenant context (${tenantId}).`);
+      }
+    }
+  });
+
+  // Operations that cannot be tenant-filtered are refused outside platform context (none are used by tenant code)
+  ['estimatedDocumentCount', 'bulkWrite'].forEach((op) => {
+    schema.pre(op, function () {
+      if (!isPlatformContext()) {
+        throw new Error(`TenantIsolationError: "${op}" is not allowed on tenant-scoped models outside platform context.`);
+      }
     });
   });
 
@@ -80,8 +116,14 @@ function tenantScopePlugin(schema) {
     }
 
     const tenantId = getTenantId();
-    if (tenantId && !this.collegeId) {
+    if (!tenantId) return;
+    if (!this.collegeId) {
       this.collegeId = tenantId;
+    } else if (String(this.collegeId._id || this.collegeId) !== tenantId.toString()) {
+      // Also covers insertMany(), which validates documents but never runs the save hook
+      throw new Error(
+        `TenantCrossAccessViolation: Document collegeId (${this.collegeId._id || this.collegeId}) does not match current tenant context (${tenantId}).`
+      );
     }
   });
 

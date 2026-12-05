@@ -43,6 +43,8 @@ const normalizeHeader = (header) => {
  * @param {Buffer|string} csvBuffer
  * @returns {{ validRows: Array, errors: Array, duplicatesInCsv: Array }}
  */
+const MAX_CSV_ROWS = 5000;
+
 const parseAuthorizedEmailsCsv = (csvBuffer) => {
   let records;
   try {
@@ -55,6 +57,9 @@ const parseAuthorizedEmailsCsv = (csvBuffer) => {
   } catch (err) {
     throw new Error(`CSV Parsing failed: ${err.message}`);
   }
+  if (records.length > MAX_CSV_ROWS) {
+    throw new Error(`CSV exceeds maximum allowed limit of ${MAX_CSV_ROWS} rows.`);
+  }
 
   const validRows = [];
   const errors = [];
@@ -65,11 +70,11 @@ const parseAuthorizedEmailsCsv = (csvBuffer) => {
     const rowNum = index + 2; // +1 for 0-index, +1 for header line
     const email = (row.email || '').toLowerCase().trim();
     const role = (row.role || '').toLowerCase().trim();
-    const fullName = (row.fullName || '').trim();
-    const rollNumber = (row.rollNumber || '').trim() || null;
-    const department = (row.department || '').trim() || null;
+    const fullName = sanitizeCell(row.fullName || '');
+    const rollNumber = sanitizeCell(row.rollNumber || '') || null;
+    const department = sanitizeCell(row.department || '') || null;
     const passingYear = row.passingYear ? parseInt(row.passingYear, 10) : null;
-    const section = (row.section || '').trim().toUpperCase() || null;
+    const section = sanitizeCell(row.section || '').toUpperCase() || null;
 
     // Missing email
     if (!email) {
@@ -148,6 +153,9 @@ const parseHodCsv = (csvBuffer, expectedRole = 'student') => {
     });
   } catch (err) {
     throw new Error(`CSV Parsing failed: ${err.message}`);
+  }
+  if (records.length > MAX_CSV_ROWS) {
+    throw new Error(`CSV exceeds maximum allowed limit of ${MAX_CSV_ROWS} rows.`);
   }
 
   const validRows = [];

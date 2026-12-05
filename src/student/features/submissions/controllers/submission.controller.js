@@ -2,35 +2,7 @@ const submissionService = require('../services/submission.service');
 const ApiResponse = require('../../../../shared/utils/ApiResponse');
 const ApiError = require('../../../../shared/utils/ApiError');
 const asyncHandler = require('../../../../shared/utils/asyncHandler');
-const { redis, isRedisConnected } = require('../../../../shared/config/redis');
-
-// In-memory fallback lock when Redis is offline
-const activeSubmissions = new Set();
-
-const acquireSubmitLock = async (userKey) => {
-  if (isRedisConnected()) {
-    try {
-      const ok = await redis.set(`lock:submit:${userKey}`, '1', 'EX', 60, 'NX');
-      return ok === 'OK';
-    } catch {
-      // fall through to local lock
-    }
-  }
-  if (activeSubmissions.has(userKey)) return false;
-  activeSubmissions.add(userKey);
-  return true;
-};
-
-const releaseSubmitLock = async (userKey) => {
-  activeSubmissions.delete(userKey);
-  if (isRedisConnected()) {
-    try {
-      await redis.del(`lock:submit:${userKey}`);
-    } catch {
-      // ignore
-    }
-  }
-};
+const cacheService = require('../../../../shared/services/cacheService');
 
 /**
  * POST /api/v1/questions/:id/submissions
@@ -41,9 +13,10 @@ const submitCode = asyncHandler(async (req, res) => {
   const { language = 'java' } = req.body;
 
   const userKey = req.user?._id ? req.user._id.toString() : req.ip;
+  const lockKey = `lock:submit:${userKey}`;
 
-  const locked = await acquireSubmitLock(userKey);
-  if (!locked) {
+  const lockToken = await cacheService.acquireLock(lockKey, 60);
+  if (!lockToken) {
     throw new ApiError(
       409,
       'A code submission is already being evaluated. Please wait for test cases to complete.'
@@ -65,7 +38,7 @@ const submitCode = asyncHandler(async (req, res) => {
       )
     );
   } finally {
-    await releaseSubmitLock(userKey);
+    await cacheService.releaseLock(lockKey, lockToken);
   }
 });
 

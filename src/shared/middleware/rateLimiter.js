@@ -1,4 +1,5 @@
 const rateLimit = require('express-rate-limit');
+const { ipKeyGenerator } = rateLimit;
 const ApiError = require('../utils/ApiError');
 
 /**
@@ -33,7 +34,7 @@ const createUserKeyLimiter = ({ windowMs, max, message, skipFailedRequests = fal
       if (req.user && req.user._id) {
         return `user:${req.user._id}`;
       }
-      return `ip:${req.ip}`;
+      return `ip:${ipKeyGenerator(req.ip)}`;
     },
     handler: rateLimitHandler(message),
   });
@@ -60,7 +61,7 @@ const createCompositeAuthLimiter = ({ windowMs, max, message, keyField = 'email'
         .toString()
         .toLowerCase()
         .trim();
-      return `${req.ip}:${email || 'anonymous'}`;
+      return `${ipKeyGenerator(req.ip)}:${email || 'anonymous'}`;
     },
     handler: rateLimitHandler(message),
   });
@@ -77,7 +78,7 @@ const createIpLimiter = ({ windowMs, max, message, skip }) =>
     legacyHeaders: false,
     skip,
     validate: false,
-    keyGenerator: (req) => req.ip,
+    keyGenerator: (req) => ipKeyGenerator(req.ip),
     handler: rateLimitHandler(message),
   });
 

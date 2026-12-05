@@ -97,6 +97,7 @@ submissionSchema.index({ collegeId: 1, questionId: 1, studentId: 1, createdAt: -
 submissionSchema.index({ collegeId: 1, studentId: 1, createdAt: -1 });
 submissionSchema.index({ collegeId: 1, questionId: 1, createdAt: -1 });
 submissionSchema.index({ collegeId: 1, 'teacherReview.status': 1 });
+submissionSchema.index({ collegeId: 1, status: 1, studentId: 1, questionId: 1, createdAt: 1 });
 submissionSchema.index({ studentId: 1, questionId: 1, status: 1 });
 submissionSchema.index({ studentId: 1, createdAt: -1 });
 submissionSchema.index({ questionId: 1, studentId: 1, createdAt: -1 });

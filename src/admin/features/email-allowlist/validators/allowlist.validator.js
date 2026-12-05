@@ -25,6 +25,10 @@ const addEmailValidators = [
   body('rollNumber')
     .optional({ nullable: true })
     .trim(),
+  body('departmentId')
+    .optional({ values: 'falsy' })
+    .isMongoId()
+    .withMessage('Invalid department ID.'),
 ];
 
 const updateEmailValidators = [

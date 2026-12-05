@@ -2,11 +2,17 @@ const assessmentService = require('../services/teacherAssessment.service');
 const ApiResponse = require('../../../../shared/utils/ApiResponse');
 const asyncHandler = require('../../../../shared/utils/asyncHandler');
 
+// questionSnapshots embed hidden test cases (possibly a colleague's question): never send them to the browser
+const withoutSnapshots = (assessment) => {
+  const { questionSnapshots, ...rest } = assessment.toObject();
+  return rest;
+};
+
 const createAssessment = asyncHandler(async (req, res) => {
   const assessment = await assessmentService.createAssessment(req.user, req.body);
   return res
     .status(201)
-    .json(new ApiResponse(201, assessment, 'Assessment created successfully.'));
+    .json(new ApiResponse(201, withoutSnapshots(assessment), 'Assessment created successfully.'));
 });
 
 const getMyAssessments = asyncHandler(async (req, res) => {
@@ -31,7 +37,7 @@ const updateAssessment = asyncHandler(async (req, res) => {
   );
   return res
     .status(200)
-    .json(new ApiResponse(200, assessment, 'Assessment updated successfully.'));
+    .json(new ApiResponse(200, withoutSnapshots(assessment), 'Assessment updated successfully.'));
 });
 
 const deleteAssessment = asyncHandler(async (req, res) => {

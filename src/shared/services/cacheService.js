@@ -1,5 +1,19 @@
 const { redis, isRedisConnected } = require('../config/redis');
 
+// In-process locks used only while Redis is unreachable, so locking never silently turns off
+const localLocks = new Map();
+const acquireLocalLock = (lockKey, ttlSeconds) => {
+  if (localLocks.has(lockKey)) return null;
+  const token = `local_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+  const timer = setTimeout(() => {
+    const entry = localLocks.get(lockKey);
+    if (entry && entry.token === token) localLocks.delete(lockKey);
+  }, ttlSeconds * 1000);
+  if (typeof timer.unref === 'function') timer.unref();
+  localLocks.set(lockKey, { token, timer });
+  return token;
+};
+
 /**
  * High-Performance In-Memory Cache Service (Cache-Aside Pattern)
  * Features graceful fail-open degradation: if Redis is unreachable or throws,
@@ -69,10 +83,11 @@ class CacheService {
     try {
       let cursor = '0';
       do {
-        const [nextCursor, keys] = await redis.scan(cursor, 'MATCH', pattern, 'COUNT', 100);
+        // COUNT 1000 = 10x fewer round trips per sweep; UNLINK frees memory off Redis' main thread
+        const [nextCursor, keys] = await redis.scan(cursor, 'MATCH', pattern, 'COUNT', 1000);
         cursor = nextCursor;
         if (keys && keys.length > 0) {
-          await redis.del(...keys);
+          await redis.unlink(...keys);
         }
       } while (cursor !== '0');
       return true;
@@ -119,14 +134,14 @@ class CacheService {
    */
   async acquireLock(lockKey, ttlSeconds = 15) {
     if (!isRedisConnected()) {
-      return 'fallback_local_token'; // If Redis offline, allow request through
+      return acquireLocalLock(lockKey, ttlSeconds);
     }
     try {
       const token = `${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
       const result = await redis.set(lockKey, token, 'EX', ttlSeconds, 'NX');
       return result === 'OK' ? token : null;
     } catch (err) {
-      return 'fallback_local_token';
+      return acquireLocalLock(lockKey, ttlSeconds);
     }
   }
 
@@ -138,7 +153,16 @@ class CacheService {
    * @param {string} token
    */
   async releaseLock(lockKey, token) {
-    if (!isRedisConnected() || !token || token === 'fallback_local_token') return;
+    if (!token) return;
+    if (token.startsWith('local_')) {
+      const entry = localLocks.get(lockKey);
+      if (entry && entry.token === token) {
+        clearTimeout(entry.timer);
+        localLocks.delete(lockKey);
+      }
+      return;
+    }
+    if (!isRedisConnected()) return;
     try {
       const luaScript = `
         if redis.call("get", KEYS[1]) == ARGV[1] then

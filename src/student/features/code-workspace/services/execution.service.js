@@ -184,7 +184,7 @@ const executeCustomCode = async (
         input: tc.input,
         expectedOutput: tc.expectedOutput,
         actualOutput: execRes.stdout || '',
-        error: execRes.stderr || 'Runtime Error',
+        error: tc.isHidden ? 'Runtime Error on a hidden test case' : execRes.stderr || 'Runtime Error',
       });
       if (!firstFailed) firstFailed = entry;
       testResults.push(entry);

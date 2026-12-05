@@ -132,6 +132,7 @@ const questionSchema = new mongoose.Schema(
 // Compound indexes for tenant isolation
 questionSchema.index({ collegeId: 1, slug: 1 }, { unique: true });
 questionSchema.index({ collegeId: 1, status: 1, createdAt: -1 });
+questionSchema.index({ collegeId: 1, status: 1, isAssessmentOnly: 1, 'visibility.scope': 1 });
 questionSchema.index({ collegeId: 1, createdBy: 1, status: 1 });
 questionSchema.index({ collegeId: 1, departmentId: 1, status: 1 });
 questionSchema.index({ collegeId: 1, difficulty: 1, createdAt: -1 });

@@ -7,6 +7,7 @@ const AuditLog = require('../../../../models/AuditLog');
 require('../../../../models/College');
 const ApiError = require('../../../../shared/utils/ApiError');
 const cacheService = require('../../../../shared/services/cacheService');
+const { escapeRegExp } = require('../../../../shared/utils/regex');
 const { ASSESSMENT_STATUS, SESSION_STATUS, DIFFICULTY_POINTS } = require('../../../../shared/utils/constants');
 
 const buildScopedAssessmentQuery = (user, assessmentId) => {
@@ -74,8 +75,14 @@ const createAssessment = async (userOrId, data) => {
     throw new ApiError(400, 'Test duration cannot exceed the scheduled time window.');
   }
 
-  // Validate audience rules based on creator role
+  // Validate audience rules based on creator role and normalize sections
   let audienceConfig = audience || { scope: 'college' };
+  if (Array.isArray(audienceConfig.sections)) {
+    audienceConfig = {
+      ...audienceConfig,
+      sections: audienceConfig.sections.map((s) => String(s).trim().toUpperCase()).filter(Boolean),
+    };
+  }
   if (userRole === 'teacher' && audienceConfig.scope === 'departments') {
     const allowed = [userDept ? userDept.toString() : null, ...teachingDepts].filter(Boolean);
     const requestedDepts = (audienceConfig.departmentIds || []).map((d) => d.toString());
@@ -184,7 +191,7 @@ const listTeacherAssessments = async (userOrId, queryParams = {}) => {
       } else {
         query.teacherId = user._id;
       }
-      if (teacherId) {
+      if (teacherId && user.departmentId) {
         query.teacherId = teacherId;
       }
     } else {
@@ -199,11 +206,12 @@ const listTeacherAssessments = async (userOrId, queryParams = {}) => {
     }
 
     if (search) {
-      query.title = { $regex: search, $options: 'i' };
+      query.title = { $regex: escapeRegExp(String(search)), $options: 'i' };
     }
 
     const [assessments, total] = await Promise.all([
       Assessment.find(query)
+        .select('-questionSnapshots') // hidden test cases stay server-side; also keeps the cached list small
         .populate('questions.questionId', 'title difficulty')
         .populate('teacherId', 'fullName email role avatar')
         .populate('departmentId', 'name code')
@@ -291,6 +299,7 @@ const getTeacherAssessmentById = async (userOrId, assessmentId) => {
   const cacheKey = `cache:teacher:assessment:${assessmentId}`;
   return cacheService.remember(cacheKey, 30, async () => {
     const assessment = await Assessment.findOne(query)
+      .select('-questionSnapshots')
       .populate('questions.questionId', 'title difficulty tags createdBy')
       .populate('teacherId', 'fullName email role avatar')
       .populate('departmentId', 'name code')
@@ -411,11 +420,20 @@ const updateTeacherAssessment = async (userOrId, assessmentId, updateData) => {
         }
         assessment.questions = qList;
         assessment.questionSnapshots = snapshots;
-      } else if (field === 'proctoringConfig' && typeof updateData.proctoringConfig === 'object') {
+      } else if (field === 'proctoringConfig' && typeof updateData.proctoringConfig === 'object' && updateData.proctoringConfig !== null) {
+        const existingConfig = assessment.proctoringConfig?.toObject
+          ? assessment.proctoringConfig.toObject()
+          : assessment.proctoringConfig || {};
         assessment.proctoringConfig = {
-          ...assessment.proctoringConfig,
+          ...existingConfig,
           ...updateData.proctoringConfig,
         };
+      } else if (field === 'audience' && typeof updateData.audience === 'object' && updateData.audience !== null) {
+        const nextAudience = { ...updateData.audience };
+        if (Array.isArray(nextAudience.sections)) {
+          nextAudience.sections = nextAudience.sections.map((s) => String(s).trim().toUpperCase()).filter(Boolean);
+        }
+        assessment.audience = nextAudience;
       } else {
         assessment[field] = updateData[field];
       }
@@ -501,6 +519,7 @@ const getAssessmentResults = async (userOrId, assessmentId) => {
   const cacheKey = `cache:assessment:${assessmentId}:results`;
   const data = await cacheService.remember(cacheKey, 30, async () => {
     const assessment = await Assessment.findOne(query)
+      .select('-questionSnapshots')
       .populate('questions.questionId', 'title difficulty')
       .populate('teacherId', 'fullName email role avatar')
       .populate('departmentId', 'name code')
