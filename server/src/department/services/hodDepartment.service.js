@@ -8,6 +8,7 @@ const Assessment = require('../../models/Assessment');
 const AuthorizedEmail = require('../../models/AuthorizedEmail');
 const ApiError = require('../../shared/utils/ApiError');
 const cacheService = require('../../shared/services/cacheService');
+const { escapeRegExp } = require('../../shared/utils/regex');
 const { parseAuthorizedEmailsCsv, parseHodCsv } = require('../../shared/services/csvParser');
 const { sendTeacherInvitationEmail, sendStudentInvitationEmail } = require('../../shared/services/emailService');
 const { checkStudentBatchQuota, notifySeatThresholds } = require('../../shared/services/usageMeter');
@@ -100,7 +101,7 @@ const listDepartmentStudents = async (departmentId, query = {}) => {
     }
 
     if (query.search) {
-      const searchRegex = new RegExp(query.search.trim(), 'i');
+      const searchRegex = new RegExp(escapeRegExp(String(query.search)), 'i');
       filter.$or = [
         { fullName: searchRegex },
         { email: searchRegex },
@@ -841,6 +842,7 @@ const updateDepartmentStudent = async ({
   );
 
   await invalidateDeptCaches(departmentId);
+  await cacheService.del(`cache:user:${student._id}`); // deactivation must take effect immediately
   await cacheService.delPattern(`cache:student:dash:*:${student._id}*`);
 
   return student.toSafeObject ? student.toSafeObject() : student;

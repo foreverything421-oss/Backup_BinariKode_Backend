@@ -23,8 +23,11 @@ const signAuthToken = (
         }
       : { userId: payload ? payload.toString() : null };
 
-  return jwt.sign(jwtPayload, secret, { expiresIn });
+  return jwt.sign(jwtPayload, secret, { expiresIn, jwtid: crypto.randomUUID() });
 };
+
+// Redis key marking one specific token as logged out (stored until the token's own expiry)
+const revokedTokenKey = (token) => `auth:revoked:${crypto.createHash('sha256').update(token).digest('hex')}`;
 
 const verifyAuthToken = (token, secret = process.env.JWT_SECRET) => {
   return jwt.verify(token, secret);
@@ -33,5 +36,6 @@ const verifyAuthToken = (token, secret = process.env.JWT_SECRET) => {
 module.exports = {
   generateRandomToken,
   signAuthToken,
+  revokedTokenKey,
   verifyAuthToken,
 };

@@ -1,7 +1,9 @@
 const authService = require('../services/auth.service');
 const ApiResponse = require('../../shared/utils/ApiResponse');
 const asyncHandler = require('../../shared/utils/asyncHandler');
+const jwt = require('jsonwebtoken');
 const cacheService = require('../../shared/services/cacheService');
+const { revokedTokenKey } = require('../utils/token.util');
 
 const setAuthCookie = (res, token) => {
   const isProd = process.env.NODE_ENV === 'production';
@@ -45,6 +47,13 @@ const login = asyncHandler(async (req, res) => {
  * POST /auth/logout
  */
 const logout = asyncHandler(async (req, res) => {
+  // Make the token itself unusable (not just the cookie) for the rest of its lifetime
+  const bearer = req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.split(' ')[1] : null;
+  for (const token of new Set([req.cookies?.token, req.cookies?.platformToken, bearer].filter(Boolean))) {
+    const ttl = (jwt.decode(token)?.exp || 0) - Math.floor(Date.now() / 1000);
+    if (ttl > 0) await cacheService.set(revokedTokenKey(token), 1, ttl);
+  }
+
   const isProd = process.env.NODE_ENV === 'production';
   const cookieOpts = {
     httpOnly: true,
@@ -62,9 +71,14 @@ const logout = asyncHandler(async (req, res) => {
  */
 const me = asyncHandler(async (req, res) => {
   let userObj = typeof req.user.toJSON === 'function' ? req.user.toJSON() : { ...req.user };
+  if (req.user.collegeId) {
+    const User = require('../../models/User');
+    userObj.avatar = (await User.findById(req.user._id).select('avatar').lean())?.avatar || null;
+  }
   if (req.user.collegeId && !userObj.collegeCode) {
-    const college = await cacheService.remember(
-      `tenant:college:${req.user.collegeId}`,
+    // Own key: sharing `tenant:college:<id>` let this partial document replace the full tenant record
+    const college = req.tenant || await cacheService.remember(
+      `tenant:college:brief:${req.user.collegeId}`,
       3600,
       async () => {
         const College = require('../../models/College');
@@ -103,10 +117,11 @@ const resendVerification = asyncHandler(async (req, res) => {
  * POST /auth/first-time-password
  */
 const setFirstTimePassword = asyncHandler(async (req, res) => {
-  const { newPassword } = req.body;
+  const { newPassword, currentPassword } = req.body;
   const { user, token } = await authService.setFirstTimePassword({
     userId: req.user._id,
     newPassword,
+    currentPassword,
   });
   setAuthCookie(res, token);
   const userData = typeof user.toJSON === 'function' ? user.toJSON() : user;

@@ -261,7 +261,7 @@ const updateTeacherQuestion = async (id, user, data) => {
   }
 
   await question.save();
-  await cacheService.del(`cache:question:public:${id}`);
+  await cacheService.delPattern(`cache:question:public:*:${id}`);
   await cacheService.delPattern('cache:questions:catalog:*');
   await cacheService.delPattern('cache:teacher:questions:*');
   await cacheService.delPattern('cache:teacher:question-tags:*');
@@ -282,7 +282,7 @@ const deleteTeacherQuestion = async (id, user) => {
 
   const submissionCount = await Submission.countDocuments({ questionId: id });
 
-  await cacheService.del(`cache:question:public:${id}`);
+  await cacheService.delPattern(`cache:question:public:*:${id}`);
   await cacheService.delPattern('cache:questions:catalog:*');
   await cacheService.delPattern('cache:teacher:questions:*');
   await cacheService.delPattern('cache:teacher:question-tags:*');

@@ -9,10 +9,11 @@ const signPlatformToken = (platformUser) => {
       platformUserId: platformUser._id,
       email: platformUser.email,
       role: 'super_admin',
+      tokenVersion: platformUser.tokenVersion || 0,
       isPlatform: true,
     },
     process.env.JWT_SECRET,
-    { expiresIn: process.env.JWT_EXPIRES_IN || '24h' }
+    { expiresIn: process.env.JWT_EXPIRES_IN || '24h', jwtid: require('crypto').randomUUID() }
   );
 };
 
@@ -31,11 +32,21 @@ const loginSuperAdmin = async (email, password) => {
       throw new ApiError(403, 'Account is deactivated. Contact platform owner.');
     }
 
+    if (user.lockUntil && user.lockUntil > Date.now()) {
+      throw new ApiError(429, 'Account is temporarily locked due to failed login attempts. Try again in 15 minutes.');
+    }
+
     const isMatch = await user.comparePassword(password);
     if (!isMatch) {
+      // Same rule as college users: 5 consecutive failures lock the account for 15 minutes
+      user.failedLoginAttempts = (user.failedLoginAttempts || 0) + 1;
+      if (user.failedLoginAttempts >= 5) user.lockUntil = new Date(Date.now() + 15 * 60 * 1000);
+      await user.save();
       throw new ApiError(401, 'Invalid credentials.');
     }
 
+    user.failedLoginAttempts = 0;
+    user.lockUntil = null;
     user.lastLoginAt = new Date();
     await user.save();
 

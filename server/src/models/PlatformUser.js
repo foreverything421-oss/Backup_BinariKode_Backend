@@ -38,6 +38,10 @@ const platformUserSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    tokenVersion: { type: Number, default: 0 },
+    failedLoginAttempts: { type: Number, default: 0 },
+    lockUntil: { type: Date, default: null },
+    tempPasswordExpiresAt: { type: Date, default: null },
   },
   {
     timestamps: true,

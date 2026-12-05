@@ -54,6 +54,7 @@ const executeViaJudge0 = async (sourceCode, language, stdin = '', timeLimitMs = 
   const response = await fetch(`${JUDGE0_API_URL}/submissions?base64_encoded=false&wait=true`, {
     method: 'POST',
     headers,
+    signal: AbortSignal.timeout(timeLimitMs + 30000),
     body: JSON.stringify({
       source_code: sourceCode,
       language_id: languageId,
@@ -282,6 +283,7 @@ const runProcessWithStdin = (command, args, cwd, stdin, timeoutMs, customEnv) =>
       killChildGroup();
     }, timeoutMs);
 
+    child.stdin.on('error', () => {}); // EPIPE when the program exits without reading its input
     if (stdin) {
       child.stdin.write(stdin);
     }
@@ -360,7 +362,12 @@ const runCodeDirect = async (sourceCode, language = 'java', stdin = '', timeLimi
     return executeViaJudge0(sourceCode, language, stdin, safeTimeLimit, memoryLimitKb);
   }
 
-  // Graceful fallback: sandbox local execution
+  // The local runner executes student code directly on this host (no container, no network isolation).
+  // Set REQUIRE_JUDGE0=true wherever a Judge0 sandbox is deployed so code never runs on the API server.
+  if (process.env.REQUIRE_JUDGE0 === 'true') {
+    throw new ApiError(503, 'Code execution is temporarily unavailable. Please try again shortly.');
+  }
+
   return executeLocally(sourceCode, language, stdin, safeTimeLimit);
 };
 

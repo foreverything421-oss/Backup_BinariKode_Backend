@@ -5,6 +5,8 @@ const ApiError = require('../../shared/utils/ApiError');
 const asyncHandler = require('../../shared/utils/asyncHandler');
 const { runAsPlatform } = require('../../shared/context/tenantContext');
 const { recordUserActivity } = require('../../shared/services/activityTracker');
+const cacheService = require('../../shared/services/cacheService');
+const { revokedTokenKey } = require('../../auth/utils/token.util');
 
 /**
  * Middleware that verifies Super Admin Platform JWT and runs request in Platform Context.
@@ -35,6 +37,10 @@ const authenticatePlatform = asyncHandler(async (req, res, next) => {
     throw new ApiError(401, 'Invalid platform token.');
   }
 
+  if (await cacheService.get(revokedTokenKey(token))) {
+    throw new ApiError(401, 'Session has been logged out. Please log in again.');
+  }
+
   if (decoded.role !== 'super_admin') {
     throw new ApiError(403, 'Forbidden: Super Admin platform privileges required.');
   }
@@ -55,6 +61,11 @@ const authenticatePlatform = asyncHandler(async (req, res, next) => {
 
   if (platformUser.isActive === false) {
     throw new ApiError(403, 'Platform user account has been deactivated.');
+  }
+
+  // Password change revokes older platform tokens (tokens issued before this field existed stay valid)
+  if (decoded.tokenVersion !== undefined && decoded.tokenVersion !== (platformUser.tokenVersion || 0)) {
+    throw new ApiError(401, 'Platform session was revoked. Please log in again.');
   }
 
   req.platformUser = platformUser;

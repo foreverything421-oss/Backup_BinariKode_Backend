@@ -8,10 +8,9 @@ const BASE_URL = process.env.CLIENT_URL || 'http://localhost:5173';
 const EMAIL_FROM = process.env.EMAIL_FROM || 'BinariKode <binarikode@gmail.com>';
 const SKIP_EMAIL = process.env.DEV_SKIP_EMAIL_VERIFY === 'true';
 
-// Logo PNG path for inline email attachment
+// Logo PNG cached once at startup to avoid synchronous disk I/O on every email
 const LOGO_PATH = path.join(__dirname, '../assets/logo.png');
-
-function getLogoBase64() {
+const CACHED_LOGO_BASE64 = (() => {
   try {
     if (fs.existsSync(LOGO_PATH)) {
       return fs.readFileSync(LOGO_PATH).toString('base64');
@@ -20,6 +19,10 @@ function getLogoBase64() {
     console.warn('Could not read logo.png for email embedding:', err.message);
   }
   return '';
+})();
+
+function getLogoBase64() {
+  return CACHED_LOGO_BASE64;
 }
 
 /**
@@ -69,6 +72,7 @@ function sendViaBrevoApi({ toEmail, toName, subject, htmlContent }) {
       path: '/v3/smtp/email',
       method: 'POST',
       family: 4, // Enforce IPv4
+      timeout: 15000,
       headers: {
         'api-key': process.env.BREVO_API_KEY,
         'Content-Type': 'application/json',
@@ -96,6 +100,7 @@ function sendViaBrevoApi({ toEmail, toName, subject, htmlContent }) {
       });
     });
 
+    req.on('timeout', () => req.destroy(new Error('Brevo API request timed out')));
     req.on('error', (err) => reject(err));
     req.write(payload);
     req.end();
@@ -137,7 +142,7 @@ const sendVerificationEmail = async (user, rawToken) => {
       ${getEmailHeaderHtml('Identity &amp; Account Verification')}
       <h3 style="color: #ffffff; margin-bottom: 12px;">Verify your email</h3>
       <p style="color: #d6d3d1; font-size: 14px; line-height: 1.6; margin-bottom: 24px;">Hi ${escapeHtml(user.fullName)}, click the button below to verify your account.</p>
-      <a href="${verifyUrl}" style="display: inline-block; background: #d97706; color: #ffffff; padding: 12px 28px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 14px;">Verify Email</a>
+      <a href="${escapeHtml(verifyUrl)}" style="display: inline-block; background: #d97706; color: #ffffff; padding: 12px 28px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 14px;">Verify Email</a>
       <p style="color: #71717a; font-size: 12px; margin-top: 24px;">This link expires in 24 hours. If you did not register, please ignore this email.</p>
     </div>
   `;
@@ -176,7 +181,7 @@ const sendPasswordResetEmail = async (user, rawToken) => {
       ${getEmailHeaderHtml('Security &amp; Password Recovery')}
       <h3 style="color: #f59e0b; margin-bottom: 8px;">Reset your password</h3>
       <p style="color: #a8a29e; margin-bottom: 24px;">Hi ${escapeHtml(user.fullName)}, click below to reset your password.</p>
-      <a href="${resetUrl}" style="display: inline-block; background: #d97706; color: #ffffff; padding: 12px 28px; border-radius: 8px; text-decoration: none; font-weight: 600;">Reset Password</a>
+      <a href="${escapeHtml(resetUrl)}" style="display: inline-block; background: #d97706; color: #ffffff; padding: 12px 28px; border-radius: 8px; text-decoration: none; font-weight: 600;">Reset Password</a>
       <p style="color: #71717a; font-size: 12px; margin-top: 24px;">This link expires in 1 hour.</p>
     </div>
   `;
@@ -211,7 +216,7 @@ const sendOrganizationWelcomeEmail = async ({
   collegeName,
   collegeCode,
   password,
-  loginUrl = `${BASE_URL}/login?college=${collegeCode}`,
+  loginUrl = `${BASE_URL}/login?college=${encodeURIComponent(collegeCode)}`,
 }) => {
   const isBrevoConfigured = Boolean(
     process.env.BREVO_API_KEY ||
@@ -233,7 +238,7 @@ const sendOrganizationWelcomeEmail = async ({
         <p style="margin: 4px 0; font-size: 14px; color: #fafafa;"><strong>Initial Password:</strong> <code style="background: #292524; padding: 2px 6px; border-radius: 4px; color: #fbbf24;">${escapeHtml(password)}</code></p>
       </div>
       <div style="margin-top: 24px;">
-        <a href="${loginUrl}" style="display: inline-block; background: #d97706; color: #ffffff; padding: 12px 28px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 14px;">Log In to Admin Portal</a>
+        <a href="${escapeHtml(loginUrl)}" style="display: inline-block; background: #d97706; color: #ffffff; padding: 12px 28px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 14px;">Log In to Admin Portal</a>
       </div>
       <p style="color: #78716c; font-size: 12px; margin-top: 28px; border-top: 1px solid #292524; padding-top: 16px;">
         For institutional security, please log in and change your temporary password immediately.
@@ -319,7 +324,7 @@ const sendHodCredentialsEmail = async ({
   collegeCode,
   password,
   tempPasswordExpiresAt,
-  loginUrl = `${BASE_URL}/login?college=${collegeCode}`,
+  loginUrl = `${BASE_URL}/login?college=${encodeURIComponent(collegeCode)}`,
 }) => {
   const isBrevoConfigured = Boolean(
     process.env.BREVO_API_KEY ||
@@ -332,7 +337,8 @@ const sendHodCredentialsEmail = async ({
   const safeCollegeCode = escapeHtml(collegeCode || 'default');
   const safePassword = escapeHtml(password);
 
-  const emailSubject = `Welcome to BinariKode - HOD Access Credentials for ${safeDeptName}`;
+  const plainDeptName = String(departmentName || 'Academic Department').replace(/[\r\n]+/g, ' ').trim();
+  const emailSubject = `Welcome to BinariKode - HOD Access Credentials for ${plainDeptName}`;
   const expiryFormatted = tempPasswordExpiresAt
     ? new Date(tempPasswordExpiresAt).toLocaleString('en-US', {
         timeZone: 'Asia/Kolkata',
@@ -357,7 +363,7 @@ const sendHodCredentialsEmail = async ({
         <p style="margin: 8px 0 0; font-size: 12px; color: #ef4444;"><strong>Expires:</strong> Within 72 hours (${expiryFormatted})</p>
       </div>
       <div style="margin-top: 24px;">
-        <a href="${loginUrl}" style="display: inline-block; background: #d97706; color: #ffffff; padding: 12px 28px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 14px;">Log In to HOD Portal</a>
+        <a href="${escapeHtml(loginUrl)}" style="display: inline-block; background: #d97706; color: #ffffff; padding: 12px 28px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 14px;">Log In to HOD Portal</a>
       </div>
       <p style="color: #78716c; font-size: 12px; margin-top: 28px; border-top: 1px solid #292524; padding-top: 16px;">
         For institutional security, this temporary password must be changed immediately upon first login. Do not share these credentials with anyone.
@@ -445,7 +451,8 @@ const sendTeacherInvitationEmail = async ({
   const safeCollegeCode = escapeHtml(collegeCode || 'default');
   const safeRegisterUrl = registerUrl || `${BASE_URL}/register?email=${encodeURIComponent(teacherEmail)}`;
 
-  const emailSubject = `Faculty Invitation - Join ${safeDeptName} on BinariKode`;
+  const plainDeptName = String(departmentName || 'Academic Department').replace(/[\r\n]+/g, ' ').trim();
+  const emailSubject = `Faculty Invitation - Join ${plainDeptName} on BinariKode`;
   const htmlContent = `
     <div style="font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 580px; margin: auto; background: #141210; color: #fafafa; border-radius: 12px; padding: 40px; border: 1px solid #292524;">
       ${getEmailHeaderHtml('Faculty &amp; Academic Onboarding')}
@@ -463,7 +470,7 @@ const sendTeacherInvitationEmail = async ({
         To activate your faculty account, complete your registration by setting your password and verifying your email.
       </p>
       <div style="margin-top: 24px;">
-        <a href="${safeRegisterUrl}" style="display: inline-block; background: #d97706; color: #ffffff; padding: 12px 28px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 14px;">Complete Teacher Registration</a>
+        <a href="${escapeHtml(safeRegisterUrl)}" style="display: inline-block; background: #d97706; color: #ffffff; padding: 12px 28px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 14px;">Complete Teacher Registration</a>
       </div>
       <p style="color: #78716c; font-size: 12px; margin-top: 28px; border-top: 1px solid #292524; padding-top: 16px;">
         This invitation link is valid for 7 days. If you did not anticipate this invite, please disregard this email.
@@ -565,7 +572,8 @@ const sendStudentInvitationEmail = async ({
   const safeCollegeCode = escapeHtml(collegeCode || 'default');
   const safeRegisterUrl = registerUrl || `${BASE_URL}/register?email=${encodeURIComponent(studentEmail)}`;
 
-  const emailSubject = `Student Invitation - Join ${safeDeptName} on BinariKode`;
+  const plainDeptName = String(departmentName || 'Academic Department').replace(/[\r\n]+/g, ' ').trim();
+  const emailSubject = `Student Invitation - Join ${plainDeptName} on BinariKode`;
   const htmlContent = `
     <div style="font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 580px; margin: auto; background: #141210; color: #fafafa; border-radius: 12px; padding: 40px; border: 1px solid #292524;">
       ${getEmailHeaderHtml('Student &amp; Academic Onboarding')}
@@ -583,7 +591,7 @@ const sendStudentInvitationEmail = async ({
         To activate your student account, complete your registration by setting your password and verifying your email with a 6-digit code.
       </p>
       <div style="margin-top: 24px;">
-        <a href="${safeRegisterUrl}" style="display: inline-block; background: #d97706; color: #ffffff; padding: 12px 28px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 14px;">Complete Student Registration</a>
+        <a href="${escapeHtml(safeRegisterUrl)}" style="display: inline-block; background: #d97706; color: #ffffff; padding: 12px 28px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 14px;">Complete Student Registration</a>
       </div>
       <p style="color: #78716c; font-size: 12px; margin-top: 28px; border-top: 1px solid #292524; padding-top: 16px;">
         This invitation link is valid for 7 days. If you did not anticipate this invite, please disregard this email.
@@ -768,14 +776,14 @@ const sendVerificationOtpEmail = async ({ email, fullName, otpCode }) => {
  */
 const sendNotificationEmail = async ({ toEmail, toName, title, body, link }) => {
   if (SKIP_EMAIL) return;
-  const url = link && link.startsWith('/') ? `${BASE_URL}${link}` : BASE_URL;
+  const url = link && link.startsWith('/') && !link.startsWith('//') ? `${BASE_URL}${link}` : BASE_URL;
   const subject = title;
   const htmlContent = `
     <div style="font-family: Inter, sans-serif; max-width: 560px; margin: auto; background: #141210; color: #fafafa; border-radius: 12px; padding: 40px; border: 1px solid #292524;">
       ${getEmailHeaderHtml('Notification')}
       <h3 style="color: #ffffff; margin-bottom: 12px;">${escapeHtml(title)}</h3>
       <p style="color: #d6d3d1; font-size: 14px; line-height: 1.6; margin-bottom: 24px;">${escapeHtml(body || '')}</p>
-      <a href="${url}" style="display: inline-block; background: #d97706; color: #ffffff; padding: 12px 28px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 14px;">Open BinariKode</a>
+      <a href="${escapeHtml(url)}" style="display: inline-block; background: #d97706; color: #ffffff; padding: 12px 28px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 14px;">Open BinariKode</a>
       <p style="color: #71717a; font-size: 12px; margin-top: 24px;">You can turn off email notifications in your Notifications settings.</p>
     </div>
   `;

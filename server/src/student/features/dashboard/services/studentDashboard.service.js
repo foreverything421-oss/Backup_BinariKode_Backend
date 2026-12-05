@@ -80,8 +80,8 @@ const getStudentDashboardMetrics = async (userOrId) => {
     const collegeId = user.collegeId;
     const departmentId = user.departmentId;
 
-    // 1. Fetch catalog stats (total published questions visible to college)
-    const catalogQuestionQuery = { status: QUESTION_STATUS.PUBLISHED };
+    // 1. Fetch catalog stats (total published practice questions visible to college)
+    const catalogQuestionQuery = { status: QUESTION_STATUS.PUBLISHED, isAssessmentOnly: { $ne: true } };
     if (collegeId) {
       catalogQuestionQuery.$or = [
         { collegeId },
@@ -99,7 +99,7 @@ const getStudentDashboardMetrics = async (userOrId) => {
           .lean(),
         AssessmentSession.find({
           studentId: userObjectId,
-          status: { $in: ['submitted', 'completed'] },
+          status: { $in: ['submitted', 'timed_out', 'terminated_proctor'] },
         })
           .populate('assessmentId', 'title')
           .sort({ submittedAt: -1, createdAt: -1 })
@@ -127,7 +127,7 @@ const getStudentDashboardMetrics = async (userOrId) => {
     const solvedMap = new Map(); // questionId -> { questionId, title, slug, difficulty, tags, language, source, assessmentTitle, solvedAt }
     const attemptedSet = new Set();
     const activeDatesSet = new Set();
-    const languagesCount = { java: 0, cpp: 0, python: 0 };
+    const languagesCount = { java: 0, cpp: 0, python: 0, c: 0 };
     const allRecentList = [];
 
     // A) Process Practice Submissions
@@ -143,7 +143,7 @@ const getStudentDashboardMetrics = async (userOrId) => {
         }
 
         const lang = (sub.language || 'java').toLowerCase();
-        const normLang = lang.includes('c++') || lang.includes('cpp') ? 'cpp' : lang.includes('python') ? 'python' : 'java';
+        const normLang = lang.includes('c++') || lang.includes('cpp') ? 'cpp' : lang === 'c' ? 'c' : lang.includes('python') ? 'python' : 'java';
 
         if (!solvedMap.has(qId)) {
           solvedMap.set(qId, {
@@ -221,7 +221,7 @@ const getStudentDashboardMetrics = async (userOrId) => {
             const qDetail = qDetailMap.get(qId);
             if (qDetail && !solvedMap.has(qId)) {
               const lang = (item.language || 'java').toLowerCase();
-              const normLang = lang.includes('c++') || lang.includes('cpp') ? 'cpp' : lang.includes('python') ? 'python' : 'java';
+              const normLang = lang.includes('c++') || lang.includes('cpp') ? 'cpp' : lang === 'c' ? 'c' : lang.includes('python') ? 'python' : 'java';
 
               solvedMap.set(qId, {
                 id: qId,
@@ -470,7 +470,7 @@ const getStudentDashboardMetrics = async (userOrId) => {
       student: {
         id: userId,
         fullName: user.fullName,
-        avatar: user.avatar || null,
+        avatar: user.avatar ?? (await User.findById(userId).select('avatar').lean())?.avatar ?? null,
         email: user.email,
         rollNumber: user.rollNumber,
         section: user.section,

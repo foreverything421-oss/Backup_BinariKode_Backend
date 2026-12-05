@@ -90,6 +90,9 @@ const registerUser = async ({ email, password, fullName }) => {
   return { user, requiresVerification: false, token };
 };
 
+// Compared against when the email is unknown, so "no such user" takes as long as "wrong password"
+const dummyPasswordHash = User.hashPassword('timing-equalizer-not-a-real-password');
+
 const authenticateUser = async ({ email, password }) => {
   const normalizedEmail = email.toLowerCase().trim();
   
@@ -107,11 +110,8 @@ const authenticateUser = async ({ email, password }) => {
   });
 
   if (!user) {
+    await require('bcryptjs').compare(String(password), await dummyPasswordHash);
     throw new ApiError(401, 'Invalid email or password.');
-  }
-
-  if (!user.isActive) {
-    throw new ApiError(403, 'Your account has been deactivated or suspended. Contact platform administration.');
   }
 
   // Brute-force lockout check (15 minutes after 5 consecutive failures)
@@ -121,6 +121,36 @@ const authenticateUser = async ({ email, password }) => {
       429,
       `Account is temporarily locked due to consecutive failed login attempts. Try again in ${remainingMins} minute(s).`
     );
+  }
+
+  const isMatch = await user.comparePassword(password);
+  if (!isMatch) {
+    // Increment failed login counter
+    user.failedLoginAttempts = (user.failedLoginAttempts || 0) + 1;
+    if (user.failedLoginAttempts >= 5) {
+      user.lockUntil = new Date(Date.now() + 15 * 60 * 1000); // 15-minute lock
+      await runAsPlatform(async () => {
+        const AuditLog = require('../../models/AuditLog');
+        await AuditLog.create({
+          collegeId: user.collegeId,
+          actorId: user._id,
+          actorRole: user.role,
+          action: 'ACCOUNT_LOCKED_FAILED_LOGINS',
+          targetType: 'User',
+          targetId: user._id,
+          meta: { failedAttempts: user.failedLoginAttempts },
+        });
+      });
+    }
+    await runAsPlatform(async () => {
+      await user.save({ validateBeforeSave: false });
+    });
+    throw new ApiError(401, 'Invalid email or password.');
+  }
+
+  // Account-state checks run only after the password is proven, so they reveal nothing to a guesser
+  if (!user.isActive) {
+    throw new ApiError(403, 'Your account has been deactivated or suspended. Contact platform administration.');
   }
 
   // Temporary password 72-hour expiry check
@@ -151,31 +181,6 @@ const authenticateUser = async ({ email, password }) => {
     throw new ApiError(403, 'Please verify your email before logging in.');
   }
 
-  const isMatch = await user.comparePassword(password);
-  if (!isMatch) {
-    // Increment failed login counter
-    user.failedLoginAttempts = (user.failedLoginAttempts || 0) + 1;
-    if (user.failedLoginAttempts >= 5) {
-      user.lockUntil = new Date(Date.now() + 15 * 60 * 1000); // 15-minute lock
-      await runAsPlatform(async () => {
-        const AuditLog = require('../../models/AuditLog');
-        await AuditLog.create({
-          collegeId: user.collegeId,
-          actorId: user._id,
-          actorRole: user.role,
-          action: 'ACCOUNT_LOCKED_FAILED_LOGINS',
-          targetType: 'User',
-          targetId: user._id,
-          meta: { failedAttempts: user.failedLoginAttempts },
-        });
-      });
-    }
-    await runAsPlatform(async () => {
-      await user.save({ validateBeforeSave: false });
-    });
-    throw new ApiError(401, 'Invalid email or password.');
-  }
-
   // Reset failed login counter upon successful authentication
   user.failedLoginAttempts = 0;
   user.lockUntil = null;
@@ -193,6 +198,7 @@ const authenticateUser = async ({ email, password }) => {
       userId: user._id,
       email: user.email,
       role: 'super_admin',
+      tokenVersion: user.tokenVersion || 0,
     });
   } else {
     token = signJWT({
@@ -262,7 +268,7 @@ const resendVerificationToken = async (email) => {
   return true;
 };
 
-const setFirstTimePassword = async ({ userId, newPassword }) => {
+const setFirstTimePassword = async ({ userId, newPassword, currentPassword }) => {
   let user = null;
   let isPlatform = false;
 
@@ -277,6 +283,11 @@ const setFirstTimePassword = async ({ userId, newPassword }) => {
 
   if (!user) {
     throw new ApiError(404, 'User account not found.');
+  }
+
+  // Outside the forced first-login flow, a logged-in session alone must not be enough to take over the account
+  if (!user.mustChangePassword && !(currentPassword && (await user.comparePassword(String(currentPassword))))) {
+    throw new ApiError(401, 'Current password is incorrect.');
   }
 
   const isSame = await user.comparePassword(newPassword);
@@ -297,9 +308,7 @@ const setFirstTimePassword = async ({ userId, newPassword }) => {
   user.tempPasswordExpiresAt = null;
   user.failedLoginAttempts = 0;
   user.lockUntil = null;
-  if (!isPlatform) {
-    user.tokenVersion = (user.tokenVersion || 0) + 1;
-  }
+  user.tokenVersion = (user.tokenVersion || 0) + 1;
   await runAsPlatform(async () => {
     await user.save({ validateBeforeSave: false });
   });
@@ -334,6 +343,7 @@ const setFirstTimePassword = async ({ userId, newPassword }) => {
       userId: user._id,
       email: user.email,
       role: 'super_admin',
+      tokenVersion: user.tokenVersion || 0,
     });
   } else {
     token = signJWT({
@@ -529,6 +539,15 @@ const verifyOtp = async ({ email, otp }) => {
       throw new ApiError(429, 'Maximum verification attempts exceeded. Please request a new code.');
     }
 
+    // Atomically burn one attempt first so parallel guesses cannot exceed the cap
+    const claimed = await User.updateOne(
+      { _id: user._id, emailVerificationOtpAttempts: { $not: { $gte: 5 } } },
+      { $inc: { emailVerificationOtpAttempts: 1 } }
+    );
+    if (!claimed.modifiedCount) {
+      throw new ApiError(429, 'Maximum verification attempts exceeded. Please request a new code.');
+    }
+
     // Hash candidate OTP with HMAC secret
     const otpSecret = process.env.OTP_SECRET || process.env.JWT_SECRET;
     const candidateHash = crypto
@@ -545,9 +564,7 @@ const verifyOtp = async ({ email, otp }) => {
       crypto.timingSafeEqual(candidateBuf, storedBuf);
 
     if (!isMatch) {
-      user.emailVerificationOtpAttempts = currentAttempts + 1;
-      await user.save();
-      const remaining = 5 - user.emailVerificationOtpAttempts;
+      const remaining = 5 - (currentAttempts + 1);
       throw new ApiError(
         400,
         `Invalid verification code. ${remaining > 0 ? `${remaining} attempt(s) remaining.` : 'Please request a new code.'}`

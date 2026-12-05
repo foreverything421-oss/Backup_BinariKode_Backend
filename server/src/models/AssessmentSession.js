@@ -152,6 +152,7 @@ const assessmentSessionSchema = new mongoose.Schema(
 // Indexes: one session per student per assessment per college
 assessmentSessionSchema.index({ collegeId: 1, assessmentId: 1, studentId: 1 }, { unique: true });
 assessmentSessionSchema.index({ collegeId: 1, assessmentId: 1, status: 1 });
+assessmentSessionSchema.index({ collegeId: 1, assessmentId: 1, totalScore: -1, submittedAt: 1 });
 assessmentSessionSchema.index({ collegeId: 1, studentId: 1, createdAt: -1 });
 
 // Apply multi-tenant isolation plugin

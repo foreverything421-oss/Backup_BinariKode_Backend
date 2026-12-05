@@ -14,6 +14,7 @@ const AuditLog = require('../../models/AuditLog');
 const AuthorizedEmail = require('../../models/AuthorizedEmail');
 const ApiError = require('../../shared/utils/ApiError');
 const cacheService = require('../../shared/services/cacheService');
+const { escapeRegExp } = require('../../shared/utils/regex');
 const { runAsPlatform } = require('../../shared/context/tenantContext');
 const { signAuthToken } = require('../../auth/utils/token.util');
 const { getCurrentMonthKey, getSeatUsage, DEFAULT_MAX_STUDENTS } = require('../../shared/services/usageMeter');
@@ -40,7 +41,7 @@ const listColleges = async (queryParams = {}) => {
         query['plan.code'] = queryParams.planCode;
       }
       if (queryParams.search) {
-        const regex = { $regex: queryParams.search, $options: 'i' };
+        const regex = { $regex: escapeRegExp(String(queryParams.search)), $options: 'i' };
         query.$or = [{ name: regex }, { slug: regex }, { domain: regex }, { code: regex }];
       }
 
@@ -282,7 +283,7 @@ const suspendCollege = async (collegeId, platformUser, { suspend = true, reason 
     // Invalidate cached tenant in Redis & platform overview
     await cacheService.del(`tenant:college:${college._id}`);
     if (college.slug) await cacheService.del(`tenant:college:${college.slug.toLowerCase()}`);
-    if (college.code) await cacheService.del(`tenant:college:${college.code.toUpperCase()}`);
+    if (college.code) await cacheService.del(`tenant:college:${college.code.toLowerCase()}`);
     await cacheService.delPattern('cache:platform:*');
 
     // Suspend / activate all organization admins for this college
@@ -344,7 +345,7 @@ const getCollegeUsers = async (collegeId, queryParams = {}) => {
       query.departmentId = queryParams.departmentId;
     }
     if (queryParams.search) {
-      const regex = { $regex: queryParams.search, $options: 'i' };
+      const regex = { $regex: escapeRegExp(String(queryParams.search)), $options: 'i' };
       query.$or = [{ fullName: regex }, { email: regex }, { rollNumber: regex }];
     }
 
@@ -398,7 +399,7 @@ const updateCollege = async (collegeId, platformUser, updateData) => {
     // Invalidate cached tenant in Redis & platform overview
     await cacheService.del(`tenant:college:${college._id}`);
     if (college.slug) await cacheService.del(`tenant:college:${college.slug.toLowerCase()}`);
-    if (college.code) await cacheService.del(`tenant:college:${college.code.toUpperCase()}`);
+    if (college.code) await cacheService.del(`tenant:college:${college.code.toLowerCase()}`);
     await cacheService.delPattern('cache:platform:*');
 
     // If status changed to suspended or cancelled, revoke all current active tokens
@@ -408,6 +409,7 @@ const updateCollege = async (collegeId, platformUser, updateData) => {
       (updateData.status === COLLEGE_STATUS.SUSPENDED || updateData.status === COLLEGE_STATUS.CANCELLED)
     ) {
       await User.updateMany({ collegeId }, { $inc: { tokenVersion: 1 } });
+      await cacheService.delPattern('cache:user:*'); // cached users still carry the old tokenVersion
     }
 
     // Log update
@@ -484,7 +486,7 @@ const updateCollegePlan = async (collegeId, platformUser, input = {}) => {
 
     await cacheService.del(`tenant:college:${college._id}`);
     if (college.slug) await cacheService.del(`tenant:college:${college.slug.toLowerCase()}`);
-    if (college.code) await cacheService.del(`tenant:college:${college.code.toUpperCase()}`);
+    if (college.code) await cacheService.del(`tenant:college:${college.code.toLowerCase()}`);
 
     await AuditLog.create({
       collegeId: college._id,
@@ -666,9 +668,10 @@ const deleteCollege = async (collegeId, platformUser) => {
     );
 
     // Invalidate Redis tenant, user and platform overview caches
+    await cacheService.delPattern('cache:user:*');
     await cacheService.del(`tenant:college:${college._id}`);
     if (college.slug) await cacheService.del(`tenant:college:${college.slug.toLowerCase()}`);
-    if (college.code) await cacheService.del(`tenant:college:${college.code.toUpperCase()}`);
+    if (college.code) await cacheService.del(`tenant:college:${college.code.toLowerCase()}`);
     await cacheService.delPattern('cache:platform:*');
 
     // Platform-level audit log
@@ -724,7 +727,7 @@ const restoreCollege = async (collegeId, platformUser) => {
     // Invalidate Redis caches
     await cacheService.del(`tenant:college:${college._id}`);
     if (college.slug) await cacheService.del(`tenant:college:${college.slug.toLowerCase()}`);
-    if (college.code) await cacheService.del(`tenant:college:${college.code.toUpperCase()}`);
+    if (college.code) await cacheService.del(`tenant:college:${college.code.toLowerCase()}`);
     await cacheService.delPattern('cache:platform:*');
 
     // Audit Log
@@ -788,7 +791,7 @@ const purgeCollegePermanently = async (collegeId, platformUser) => {
     // Invalidate Redis caches
     await cacheService.del(`tenant:college:${cid}`);
     if (college.slug) await cacheService.del(`tenant:college:${college.slug.toLowerCase()}`);
-    if (college.code) await cacheService.del(`tenant:college:${college.code.toUpperCase()}`);
+    if (college.code) await cacheService.del(`tenant:college:${college.code.toLowerCase()}`);
     await cacheService.delPattern('cache:platform:*');
 
     // Platform-level audit log entry
@@ -850,7 +853,7 @@ const listRecycleBin = async (queryParams = {}) => {
 
     const query = { status: COLLEGE_STATUS.DELETED };
     if (queryParams.search) {
-      const regex = { $regex: queryParams.search, $options: 'i' };
+      const regex = { $regex: escapeRegExp(String(queryParams.search)), $options: 'i' };
       query.$or = [{ name: regex }, { slug: regex }, { domain: regex }, { code: regex }];
     }
 

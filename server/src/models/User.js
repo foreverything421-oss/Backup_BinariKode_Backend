@@ -172,6 +172,8 @@ userSchema.index(
 );
 userSchema.index({ collegeId: 1, role: 1, isActive: 1 });
 userSchema.index({ collegeId: 1, departmentId: 1 });
+userSchema.index({ emailVerificationTokenHash: 1 }, { sparse: true });
+userSchema.index({ passwordResetTokenHash: 1 }, { sparse: true });
 
 // Instance method: Compare plain password with stored hash
 userSchema.methods.comparePassword = async function (candidatePassword) {

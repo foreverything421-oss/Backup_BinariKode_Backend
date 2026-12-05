@@ -116,6 +116,22 @@ function extractTenantIdentifier(req) {
   return 'default';
 }
 
+// Auth endpoints that work before a session exists (the services look the user up across tenants themselves)
+const PUBLIC_AUTH_PATHS = new Set([
+  '/login',
+  '/register',
+  '/register-teacher',
+  '/verify-email',
+  '/verify-otp',
+  '/resend-otp',
+  '/resend-verification',
+  '/forgot-password',
+  '/forgot-password/verify',
+  '/reset-password',
+  '/logout',
+  '/me',
+]);
+
 /**
  * Tenant Resolver Middleware
  * Loads the College document, verifies it is active, and binds the request
@@ -127,16 +143,7 @@ const resolveTenant = asyncHandler(async (req, res, next) => {
     req.originalUrl?.includes('/api/v1/auth') ||
     req.path.startsWith('/auth');
 
-  const isPublicAuthEndpoint =
-    isAuthRoute &&
-    (req.path === '/login' ||
-      req.path === '/register' ||
-      req.path === '/verify-email' ||
-      req.path === '/verify-otp' ||
-      req.path === '/resend-otp' ||
-      req.path === '/resend-verification' ||
-      req.path === '/logout' ||
-      req.path === '/me');
+  const isPublicAuthEndpoint = isAuthRoute && PUBLIC_AUTH_PATHS.has(req.path.replace(/^\/auth/, ''));
 
   const identifier = extractTenantIdentifier(req);
 
@@ -158,8 +165,8 @@ const resolveTenant = asyncHandler(async (req, res, next) => {
     const raw =
       req.cookies?.token ||
       (req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.split(' ')[1] : null);
-    if (!raw) {
-      // Unauthenticated request to /auth/login, /auth/me, etc. -> allow through in platform context
+    if (!verifyTokenSafe(raw)) {
+      // Unauthenticated request (no token, or an expired/invalid leftover cookie) to /auth/login, /auth/me, etc. -> allow through in platform context
       return runWithTenantContext({ isPlatform: true }, () => next());
     }
   }
@@ -239,6 +246,10 @@ const resolveTenant = asyncHandler(async (req, res, next) => {
 
   if (college.status === 'cancelled') {
     throw new ApiError(403, 'This college subscription has been cancelled.');
+  }
+
+  if (college.status === 'deleted') {
+    throw new ApiError(403, 'This college organization has been deleted.');
   }
 
   // Attach resolved tenant to request

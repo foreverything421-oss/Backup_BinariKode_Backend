@@ -72,12 +72,20 @@ const submitAndEvaluateCode = async (
   submission.status = SUBMISSION_STATUS.RUNNING;
   await submission.save();
 
+  // If the quota check or the judge itself fails, close the record instead of leaving it "running" forever
+  const failSubmission = async (err) => {
+    submission.status = SUBMISSION_STATUS.INTERNAL_ERROR;
+    submission.evaluatedAt = new Date();
+    await submission.save().catch(() => {});
+    throw err;
+  };
+
   const testCases = question.testCases || [];
   const timeLimitMs = question.timeLimitMs || 5000;
   const memoryLimitKb = question.memoryLimitKb || 262144;
 
   if (user.collegeId && testCases.length > 0) {
-    await checkAndIncrementJudgeRuns(user.collegeId, testCases.length);
+    await checkAndIncrementJudgeRuns(user.collegeId, testCases.length).catch(failSubmission);
   }
 
   let passedTests = 0;
@@ -89,7 +97,11 @@ const submitAndEvaluateCode = async (
 
   for (let i = 0; i < testCases.length; i++) {
     const tc = testCases[i];
-    const execRes = await runCode(sourceCode, language, tc.input, timeLimitMs, memoryLimitKb);
+    const execRes = await runCode(sourceCode, language, tc.input, timeLimitMs, memoryLimitKb).catch(failSubmission);
+    if (execRes.status === SUBMISSION_STATUS.INTERNAL_ERROR) {
+      // A judge failure is not the student's "wrong answer"
+      await failSubmission(new ApiError(503, 'The judge could not run your code. Please try again.'));
+    }
 
     if (execRes.executionTimeMs && execRes.executionTimeMs > maxTimeMs) {
       maxTimeMs = execRes.executionTimeMs;
@@ -131,7 +143,8 @@ const submitAndEvaluateCode = async (
 
     if (execRes.status === SUBMISSION_STATUS.RUNTIME_ERROR) {
       overallStatus = SUBMISSION_STATUS.RUNTIME_ERROR;
-      runtimeErrorOutput = execRes.stderr || 'Runtime Error';
+      // Never return raw stderr for hidden tests: code can print its stdin to stderr and leak the hidden input
+      runtimeErrorOutput = tc.isHidden ? 'Runtime Error on a hidden test case' : execRes.stderr || 'Runtime Error';
       testResults.push(
         sanitizeTestCaseResult({
           testCaseIndex: i + 1,
@@ -141,7 +154,7 @@ const submitAndEvaluateCode = async (
           input: tc.input,
           expectedOutput: tc.expectedOutput,
           actualOutput: execRes.stdout || '',
-          error: execRes.stderr || 'Runtime Error',
+          error: runtimeErrorOutput,
           executionTimeMs: execRes.executionTimeMs,
         })
       );
@@ -194,16 +207,20 @@ const submitAndEvaluateCode = async (
 
   // Invalidate student dashboard metrics, question submissions, and catalog user stats
   const targetQId = question._id || questionId;
-  await cacheService.delPattern(`cache:student:dash:*${user._id}*`);
-  await cacheService.delPattern(`cache:student:status:${user._id}:*`);
-  await cacheService.delPattern(`cache:submissions:user:${user._id}:*`);
-  await cacheService.del(`cache:submission:detail:${submission._id}`);
-  await cacheService.del(`cache:submissions:${targetQId}:${user._id}`);
-  await cacheService.delPattern(`cache:question:${targetQId}:*`);
-  await cacheService.delPattern('cache:questions:catalog:*');
-  await cacheService.delPattern('cache:teacher:questions:*');
-  await cacheService.delPattern(`cache:teacher:review:submissions:${targetQId}:*`);
-  await cacheService.delPattern('cache:student:teachers:*');
+  // Run in parallel: each delPattern is a full keyspace SCAN, and awaiting them one by one added
+  // seven sequential sweeps to every submission. The catalog list cache is not flushed here: it holds
+  // no per-student or submission data (solved status lives in cache:student:status:*).
+  await Promise.all([
+    cacheService.delPattern(`cache:student:dash:*${user._id}*`),
+    cacheService.delPattern(`cache:student:status:${user._id}:*`),
+    cacheService.delPattern(`cache:submissions:user:${user._id}:*`),
+    cacheService.del([`cache:submission:detail:${submission._id}`, `cache:submissions:${targetQId}:${user._id}`]),
+    cacheService.delPattern(`cache:question:${targetQId}:*`),
+    cacheService.delPattern(`cache:teacher:questions:${user.collegeId || 'plat'}:*`), // this college only
+    cacheService.delPattern(`cache:teacher:review:submissions:${targetQId}:*`),
+    cacheService.delPattern(`cache:student:teachers:*:${user._id}`), // this student's cards only
+    cacheService.delPattern(`cache:student:teacher:*:${user._id}`),
+  ]);
 
   if (!questionOverride) firstQuestionSubmission({ question, student: user });
 

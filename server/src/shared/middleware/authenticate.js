@@ -6,6 +6,7 @@ const ApiError = require('../utils/ApiError');
 const asyncHandler = require('../utils/asyncHandler');
 const cacheService = require('../services/cacheService');
 const { recordUserActivity } = require('../services/activityTracker');
+const { revokedTokenKey } = require('../../auth/utils/token.util');
 
 const authenticate = asyncHandler(async (req, res, next) => {
   // Extract token from httpOnly cookie or Authorization header (for dev/testing)
@@ -29,6 +30,11 @@ const authenticate = asyncHandler(async (req, res, next) => {
     throw new ApiError(401, 'Invalid token. Please log in again.');
   }
 
+  // Tokens explicitly logged out stay rejected until they expire
+  if (await cacheService.get(revokedTokenKey(token))) {
+    throw new ApiError(401, 'Session has been logged out. Please log in again.');
+  }
+
   // Multi-Tenant Isolation Defense:
   // If request is bound to a tenant, ensure the token strictly matches this tenant's collegeId
   if (req.tenant && decoded.collegeId && !decoded.isPlatform) {
@@ -50,6 +56,9 @@ const authenticate = asyncHandler(async (req, res, next) => {
       if (platformUser.isActive === false) {
         throw new ApiError(403, 'Your account has been deactivated. Contact the administrator.');
       }
+      if (decoded.tokenVersion !== undefined && decoded.tokenVersion !== (platformUser.tokenVersion || 0)) {
+        throw new ApiError(401, 'Session has expired or was revoked. Please log in again.');
+      }
       req.user = platformUser;
       recordUserActivity({ _id: platformUser._id, role: 'super_admin' });
       return next();
@@ -58,7 +67,7 @@ const authenticate = asyncHandler(async (req, res, next) => {
 
   const userCacheKey = `cache:user:${decoded.userId}`;
   const userDoc = await cacheService.remember(userCacheKey, 300, async () => {
-    return User.findById(decoded.userId).select('-passwordHash').lean();
+    return User.findById(decoded.userId).select('-passwordHash -avatar').lean();
   });
 
   if (!userDoc) {
@@ -73,11 +82,8 @@ const authenticate = asyncHandler(async (req, res, next) => {
   }
 
   // Immediate token revocation check (e.g. role change, password reset, or admin force-logout)
-  if (
-    decoded.tokenVersion !== undefined &&
-    user.tokenVersion !== undefined &&
-    decoded.tokenVersion !== user.tokenVersion
-  ) {
+  // A token without a version counts as version 0, so it cannot skip revocation
+  if ((decoded.tokenVersion ?? 0) !== (user.tokenVersion ?? 0)) {
     throw new ApiError(401, 'Session has expired or was revoked. Please log in again.');
   }
 
