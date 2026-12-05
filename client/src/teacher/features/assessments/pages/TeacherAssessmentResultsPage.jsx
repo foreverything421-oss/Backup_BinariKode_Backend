@@ -3,7 +3,7 @@ import { useParams, Link, useLocation } from 'react-router-dom';
 import {
   FileCheck, ArrowLeft, Users, ShieldAlert, Award,
   CheckCircle2, XCircle, Clock, AlertTriangle, Eye, X, Terminal, RefreshCw, Trophy,
-  GraduationCap, Building2, RotateCcw
+  GraduationCap, Building2, RotateCcw, Search
 } from 'lucide-react';
 import teacherService from '@/teacher/services/teacherService';
 import { useAuth } from '@/auth/hooks/useAuth';
@@ -19,6 +19,8 @@ const TeacherAssessmentResultsPage = () => {
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [viewMode, setViewMode] = useState('submissions'); // 'submissions' | 'leaderboard'
   const [unterminatingId, setUnterminatingId] = useState(null);
+  const [searchInput, setSearchInput] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
 
   const fetchResults = useCallback(async () => {
     setLoading(true);
@@ -138,6 +140,25 @@ const TeacherAssessmentResultsPage = () => {
   const top2 = leaderboardList[1];
   const top3 = leaderboardList[2];
 
+  const activeSearch = (searchQuery || searchInput).trim().toLowerCase();
+  const matchesStudentSearch = (r) => {
+    if (!activeSearch) return true;
+    const name = (r.student?.fullName || '').toLowerCase();
+    const email = (r.student?.email || '').toLowerCase();
+    const roll = (r.student?.rollNumber || '').toLowerCase();
+    return name.includes(activeSearch) || email.includes(activeSearch) || roll.includes(activeSearch);
+  };
+
+  const filteredResults = results.filter(matchesStudentSearch);
+  const filteredLeaderboard = leaderboardList
+    .map((entry, idx) => ({ ...entry, displayRank: idx + 1 }))
+    .filter(matchesStudentSearch);
+
+  const handleSearchSubmit = (e) => {
+    e.preventDefault();
+    setSearchQuery(searchInput.trim());
+  };
+
   return (
     <div className="space-y-6 animate-fade-in font-ibm-sans pb-12">
       {/* Header */}
@@ -209,29 +230,66 @@ const TeacherAssessmentResultsPage = () => {
         </div>
       </div>
 
-      {/* View Switcher Tabs */}
-      <div className="flex items-center gap-2 border-b border-[#e0dbce] dark:border-[#292524] pb-2">
-        <button
-          onClick={() => setViewMode('submissions')}
-          className={`px-3.5 py-1.5 rounded-lg text-xs font-ibm-mono font-medium transition-colors cursor-pointer flex items-center gap-1.5 ${
-            viewMode === 'submissions'
-              ? 'bg-amber-700 dark:bg-amber-600 text-white font-bold shadow-2xs'
-              : 'text-stone-500 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-100 dark:hover:bg-stone-800'
-          }`}
-        >
-          <FileCheck size={14} /> Submissions Audit ({results.length})
-        </button>
-        <button
-          onClick={() => setViewMode('leaderboard')}
-          className={`px-3.5 py-1.5 rounded-lg text-xs font-ibm-mono font-medium transition-colors cursor-pointer flex items-center gap-1.5 ${
-            viewMode === 'leaderboard'
-              ? 'bg-amber-700 dark:bg-amber-600 text-white font-bold shadow-2xs'
-              : 'text-stone-500 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-100 dark:hover:bg-stone-800'
-          }`}
-        >
-          <Trophy size={14} className={viewMode === 'leaderboard' ? 'text-white' : 'text-amber-500'} />
-          Class Leaderboard Standings
-        </button>
+      {/* View Switcher Tabs & Student Search */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#e0dbce] dark:border-[#292524] pb-3">
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setViewMode('submissions')}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-ibm-mono font-medium transition-colors cursor-pointer flex items-center gap-1.5 ${
+              viewMode === 'submissions'
+                ? 'bg-amber-700 dark:bg-amber-600 text-white font-bold shadow-2xs'
+                : 'text-stone-500 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-100 dark:hover:bg-stone-800'
+            }`}
+          >
+            <FileCheck size={14} /> Submissions Audit ({results.length})
+          </button>
+          <button
+            onClick={() => setViewMode('leaderboard')}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-ibm-mono font-medium transition-colors cursor-pointer flex items-center gap-1.5 ${
+              viewMode === 'leaderboard'
+                ? 'bg-amber-700 dark:bg-amber-600 text-white font-bold shadow-2xs'
+                : 'text-stone-500 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-100 dark:hover:bg-stone-800'
+            }`}
+          >
+            <Trophy size={14} className={viewMode === 'leaderboard' ? 'text-white' : 'text-amber-500'} />
+            Class Leaderboard Standings
+          </button>
+        </div>
+
+        <form onSubmit={handleSearchSubmit} className="flex items-center gap-2 w-full sm:w-auto">
+          <div className="relative flex-1 sm:w-64">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
+            <input
+              type="text"
+              value={searchInput}
+              onChange={(e) => {
+                setSearchInput(e.target.value);
+                if (!e.target.value) setSearchQuery('');
+              }}
+              placeholder="Search name, roll no, or email..."
+              className="w-full pl-8 pr-7 py-1.5 text-xs rounded-lg border border-[#e0dbce] dark:border-[#292524] bg-white dark:bg-[#141210] text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:outline-none focus:ring-1 focus:ring-amber-600 font-ibm-mono"
+            />
+            {searchInput && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchInput('');
+                  setSearchQuery('');
+                }}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 cursor-pointer"
+                aria-label="Clear student search"
+              >
+                <X size={13} />
+              </button>
+            )}
+          </div>
+          <button
+            type="submit"
+            className="btn-secondary btn-sm py-1.5 px-3 text-xs font-ibm-mono flex items-center gap-1.5 cursor-pointer shrink-0"
+          >
+            <Search size={13} /> Search
+          </button>
+        </form>
       </div>
 
       {viewMode === 'leaderboard' ? (
@@ -336,28 +394,30 @@ const TeacherAssessmentResultsPage = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#e0dbce]/60 dark:divide-[#292524]/60">
-                  {leaderboardList.length === 0 ? (
+                  {filteredLeaderboard.length === 0 ? (
                     <tr>
                       <td colSpan={7} className="py-12 text-center text-stone-400 dark:text-stone-500 font-ibm-mono text-xs">
-                        No submissions recorded yet for this assessment.
+                        {activeSearch
+                          ? 'No matching students found in leaderboard.'
+                          : 'No submissions recorded yet for this assessment.'}
                       </td>
                     </tr>
                   ) : (
-                    leaderboardList.map((r, idx) => (
+                    filteredLeaderboard.map((r) => (
                       <tr key={r.sessionId} className="hover:bg-stone-50/70 dark:hover:bg-[#1c1917]/50 transition-colors">
                         <td className="px-4 py-3.5 text-center font-ibm-mono font-bold">
                           <span
                             className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs ${
-                              idx === 0
+                              r.displayRank === 1
                                 ? 'bg-amber-400 text-white'
-                                : idx === 1
+                                : r.displayRank === 2
                                 ? 'bg-slate-300 dark:bg-slate-700 text-stone-800 dark:text-stone-200'
-                                : idx === 2
+                                : r.displayRank === 3
                                 ? 'bg-amber-700 text-white'
                                 : 'text-stone-500'
                             }`}
                           >
-                            {idx + 1}
+                            {r.displayRank}
                           </span>
                         </td>
                         <td className="px-5 py-3.5 font-semibold text-stone-900 dark:text-stone-100">
@@ -425,14 +485,16 @@ const TeacherAssessmentResultsPage = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#e0dbce]/60 dark:divide-[#292524]/60">
-                {results.length === 0 ? (
+                {filteredResults.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="py-12 text-center text-stone-400 dark:text-stone-500 font-ibm-mono text-xs">
-                      No submissions recorded yet for this assessment.
+                      {activeSearch
+                        ? 'No matching students found.'
+                        : 'No submissions recorded yet for this assessment.'}
                     </td>
                   </tr>
                 ) : (
-                  results.map((r) => (
+                  filteredResults.map((r) => (
                     <tr key={r.sessionId} className="hover:bg-stone-50/70 dark:hover:bg-[#1c1917]/50 transition-colors">
                       <td className="px-5 py-3.5 font-semibold text-stone-900 dark:text-stone-100">
                         {r.student?.fullName || 'Unknown Student'}
