@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, AlertCircle, ArrowRight } from 'lucide-react';
+import { Bookmark, CheckCircle2, AlertCircle, ArrowRight } from 'lucide-react';
+
+import { useSolveLater } from '../../solve-later/hooks/useSolveLater';
 
 const ROW_HEIGHT = 76;
 const OVERSCAN = 6;
@@ -29,7 +31,7 @@ export const QuestionRowSkeleton = ({ count = 8 }) => (
         <div className="w-24 shrink-0 hidden md:block">
           <div className="h-5 w-16 bg-stone-200 dark:bg-stone-800 rounded" />
         </div>
-        <div className="w-20 flex justify-end shrink-0">
+        <div className="w-28 sm:w-52 flex justify-end shrink-0">
           <div className="h-7 w-16 bg-stone-200 dark:bg-stone-800 rounded-md" />
         </div>
       </div>
@@ -117,18 +119,26 @@ const VirtualizedQuestionList = ({
   const endIndex = Math.min(range.end, Math.max(0, items.length - 1));
   const visibleItems = items.length > 0 ? items.slice(startIndex, endIndex + 1) : [];
 
+  const savedQuestions = useSolveLater(visibleItems.map(question => question._id));
+
   const topSpacerHeight = startIndex * ROW_HEIGHT;
   const bottomSpacerHeight = Math.max(0, (items.length - 1 - endIndex) * ROW_HEIGHT);
 
   return (
     <div className="card p-0 overflow-hidden shadow-sm border border-[#e0dbce] dark:border-[#292524]">
+      {savedQuestions.error && (
+        <div role="alert" className="p-3 text-sm flex items-center justify-between gap-2">
+          Could not load saved status.
+          <button type="button" className="btn-secondary btn-sm" onClick={savedQuestions.refresh}>Retry</button>
+        </div>
+      )}
       {/* Table Header */}
       <div className="bg-[#f6f4ee] dark:bg-[#141210] border-b border-[#e0dbce] dark:border-[#292524] text-xs uppercase text-stone-500 dark:text-stone-400 font-semibold font-ibm-mono px-4 sm:px-5 py-3 flex items-center gap-4">
         <div className="w-10 text-center shrink-0">Status</div>
         <div className="flex-1 min-w-0">Title</div>
         <div className="w-20 shrink-0 hidden sm:block">Difficulty</div>
         <div className="w-44 lg:w-52 shrink-0 hidden md:block">Category</div>
-        <div className="w-20 text-right shrink-0">Action</div>
+        <div className="w-28 sm:w-52 text-right shrink-0">Actions</div>
       </div>
 
       {/* Windowed FlatList Body */}
@@ -203,7 +213,19 @@ const VirtualizedQuestionList = ({
                   )}
                 </div>
 
-                <div className="w-20 text-right shrink-0">
+                <div className="w-28 sm:w-52 shrink-0 flex flex-col sm:flex-row items-end sm:items-center justify-end gap-1.5">
+                  <button
+                    type="button"
+                    className="btn-secondary btn-sm inline-flex items-center gap-1 text-xs py-1 px-2.5 font-ibm-mono whitespace-nowrap"
+                    disabled={!savedQuestions.states[q._id]?.visible || savedQuestions.pending[q._id]}
+                    aria-pressed={Boolean(savedQuestions.states[q._id]?.saved)}
+                    aria-label={`${savedQuestions.states[q._id]?.saved ? 'Remove from Solve later:' : 'Solve later:'} ${q.title}`}
+                    title={savedQuestions.states[q._id]?.saved ? 'Remove from Solve later' : 'Save this question to solve later'}
+                    onClick={() => savedQuestions.toggle(q._id)}
+                  >
+                    <Bookmark size={12} fill={savedQuestions.states[q._id]?.saved ? 'currentColor' : 'none'} />
+                    {savedQuestions.pending[q._id] ? 'Saving…' : savedQuestions.states[q._id]?.saved ? 'Saved' : 'Solve later'}
+                  </button>
                   <Link
                     to={`/student/questions/${q._id}`}
                     className="btn-secondary btn-sm inline-flex items-center gap-1 text-xs py-1 px-2.5 font-ibm-mono font-medium group-hover:border-amber-600/40 group-hover:text-amber-700 dark:group-hover:text-amber-400"

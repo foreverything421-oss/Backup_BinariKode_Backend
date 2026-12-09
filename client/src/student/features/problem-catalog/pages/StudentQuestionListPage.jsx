@@ -305,7 +305,7 @@ const StudentQuestionListPage = () => {
             <div className="flex-1 min-w-0">Title</div>
             <div className="w-20 shrink-0 hidden sm:block">Difficulty</div>
             <div className="w-24 shrink-0 hidden md:block">Category</div>
-            <div className="w-20 text-right shrink-0">Action</div>
+            <div className="w-28 sm:w-52 text-right shrink-0">Actions</div>
           </div>
           <QuestionRowSkeleton count={10} />
         </div>
