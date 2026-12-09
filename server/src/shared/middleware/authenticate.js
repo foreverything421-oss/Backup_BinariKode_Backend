@@ -65,10 +65,9 @@ const authenticate = asyncHandler(async (req, res, next) => {
     }
   }
 
-  const userCacheKey = `cache:user:${decoded.userId}`;
-  const userDoc = await cacheService.remember(userCacheKey, 300, async () => {
-    return User.findById(decoded.userId).select('-passwordHash -avatar').lean();
-  });
+  // Authorization state must be current: cached users can retain revoked sessions,
+  // roles or department access after an administrative change.
+  const userDoc = await User.findById(decoded.userId).select('-passwordHash -avatar').lean();
 
   if (!userDoc) {
     throw new ApiError(401, 'User no longer exists.');

@@ -42,6 +42,8 @@ class HybridRateLimitStore {
   }
 
   async increment(key) {
+    // Keep a local floor across Redis connect/disconnect transitions.
+    const local = this._memIncrement(key);
     if (isRedisConnected()) {
       try {
         const redisKey = `rl:${this.prefix}:${key}`;
@@ -52,15 +54,17 @@ class HybridRateLimitStore {
           await redis.pexpire(redisKey, this.windowMs);
           pttl = this.windowMs;
         }
-        return { totalHits, resetTime: new Date(Date.now() + pttl) };
+        return { totalHits: Math.max(totalHits, local.totalHits), resetTime: new Date(Math.max(Date.now() + pttl, local.resetTime.getTime())) };
       } catch {
         // Fall through to local store
       }
     }
-    return this._memIncrement(key);
+    return local;
   }
 
   async decrement(key) {
+    const entry = this.mem.get(key);
+    if (entry && entry.totalHits > 0) entry.totalHits -= 1;
     if (isRedisConnected()) {
       try {
         const redisKey = `rl:${this.prefix}:${key}`;
@@ -71,8 +75,6 @@ class HybridRateLimitStore {
         // Fall through
       }
     }
-    const entry = this.mem.get(key);
-    if (entry && entry.totalHits > 0) entry.totalHits -= 1;
   }
 
   async resetKey(key) {
@@ -356,7 +358,10 @@ const globalApiLimiter = createIpLimiter({
   },
 });
 
+const solveLaterLimiter = createUserKeyLimiter({ windowMs: 60 * 1000, max: 60, message: 'Too many save requests. Please try again shortly.' });
+
 module.exports = {
+  solveLaterLimiter,
   notificationLimiter,
   // Helpers / Factory
   createUserKeyLimiter,

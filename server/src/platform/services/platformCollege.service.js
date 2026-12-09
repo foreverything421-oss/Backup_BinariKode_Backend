@@ -781,6 +781,7 @@ const purgeCollegePermanently = async (collegeId, platformUser) => {
 
     const cid = college._id;
     const collegeName = college.name;
+    await require('../../models/SavedQuestion').deleteMany({ collegeId: cid });
 
     const [
       delSubmissions,

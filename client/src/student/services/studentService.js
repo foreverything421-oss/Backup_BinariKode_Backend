@@ -1,6 +1,10 @@
 import api from '@/shared/services/api';
 
 export const studentService = {
+  getSavedQuestions: (params) => api.get('/student/solve-later', { params }),
+  getSavedQuestionStatus: (ids) => api.get('/student/solve-later/status', { params: { questionIds: ids.join(',') } }),
+  saveQuestion: (id) => api.put(`/student/solve-later/${id}`),
+  removeSavedQuestion: (id) => api.delete(`/student/solve-later/${id}`),
   getDashboardMetrics: () => api.get('/student/dashboard/metrics'),
   getQuestions: (params) => api.get('/questions', { params }),
   getQuestion: (id) => api.get(`/questions/${id}`),

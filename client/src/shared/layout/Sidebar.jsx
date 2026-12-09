@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
-  Terminal, LayoutDashboard, Users, BookOpen, ClipboardList,
+  Bookmark, Terminal, LayoutDashboard, Users, BookOpen, ClipboardList,
   LogOut, ChevronRight, Shield, FileCheck, Building2,
   Sun, Moon, Settings, X, Check, ChevronUp
 } from 'lucide-react';
@@ -50,6 +50,7 @@ const NAV_ITEMS = {
     { to: '/student/tests', icon: FileCheck, label: 'Assessments' },
     { to: '/student/questions', icon: BookOpen, label: 'Questions' },
     { to: '/student/submissions', icon: ClipboardList, label: 'My Submissions' },
+    { to: '/student/solve-later', icon: Bookmark, label: 'Solve later' },
   ],
 };
 

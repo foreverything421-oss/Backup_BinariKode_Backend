@@ -1,4 +1,5 @@
 import { Routes, Route } from 'react-router-dom';
+import SolveLaterPage from '../features/solve-later/pages/SolveLaterPage';
 import NotificationsPage from '@/shared/pages/NotificationsPage';
 import DashboardLayout from '@/shared/layout/DashboardLayout';
 import StudentDashboardPage from '../features/dashboard/pages/StudentDashboardPage';
@@ -18,6 +19,7 @@ export const StudentRoutes = () => (
       <Route path="/assessments/:id/lobby" element={<StudentAssessmentLobbyPage />} />
       <Route path="/questions" element={<StudentQuestionListPage />} />
       <Route path="/questions/:id" element={<QuestionDetailPage />} />
+      <Route path="/solve-later" element={<SolveLaterPage />} />
       <Route path="/submissions" element={<MySubmissionsPage />} />
       <Route path="/my-submissions" element={<MySubmissionsPage />} />
       <Route path="/notifications" element={<NotificationsPage />} />

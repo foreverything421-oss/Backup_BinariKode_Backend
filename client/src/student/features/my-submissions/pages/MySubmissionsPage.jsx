@@ -2,12 +2,13 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ClipboardList, CheckCircle2, XCircle, AlertCircle, Clock,
-  Eye, X, RefreshCw, MessageSquare, Terminal
+  Bookmark, Eye, X, RefreshCw, MessageSquare, Terminal
 } from 'lucide-react';
 import { studentService } from '@/student/services/studentService';
 import { TableRowsSkeleton } from '@/shared/components/DashboardSkeletons';
 import { useInfiniteScroll } from '@/shared/hooks/useInfiniteScroll';
 import toast from 'react-hot-toast';
+import { useSolveLater } from '../../solve-later/hooks/useSolveLater';
 
 const PAGE_SIZE = 25;
 
@@ -18,6 +19,7 @@ const MySubmissionsPage = () => {
   const [pagination, setPagination] = useState({ page: 1, limit: PAGE_SIZE, total: 0, totalPages: 1 });
   const [selectedSubmission, setSelectedSubmission] = useState(null);
   const isFetchingRef = useRef(false);
+  const savedQuestions = useSolveLater(submissions.map(sub => sub.questionId?._id));
 
   const fetchSubmissions = useCallback(async (page = 1, append = false) => {
     if (append && isFetchingRef.current) return;
@@ -113,6 +115,7 @@ const MySubmissionsPage = () => {
         </button>
       </div>
 
+      {savedQuestions.error && <div role="alert" className="text-sm">Could not load saved status. <button className="btn-secondary btn-sm" onClick={savedQuestions.refresh}>Retry</button></div>}
       {/* Table */}
       <div className="card p-0 overflow-hidden shadow-sm">
         <div className="overflow-x-auto">
@@ -183,6 +186,14 @@ const MySubmissionsPage = () => {
                       })}
                     </td>
                     <td className="px-5 py-3.5 text-right">
+                      <button
+                        className="btn-secondary btn-sm mr-2"
+                        disabled={!savedQuestions.states[sub.questionId?._id]?.visible || savedQuestions.pending[sub.questionId?._id]}
+                        aria-pressed={Boolean(savedQuestions.states[sub.questionId?._id]?.saved)}
+                        onClick={() => savedQuestions.toggle(sub.questionId?._id)}
+                      >
+                        <Bookmark size={13} /> {savedQuestions.pending[sub.questionId?._id] ? 'Saving…' : savedQuestions.states[sub.questionId?._id]?.saved ? 'Saved' : 'Solve later'}
+                      </button>
                       <button
                         onClick={() => setSelectedSubmission(sub)}
                         className="btn-ghost btn-sm text-xs font-ibm-mono text-amber-700 dark:text-amber-400 hover:text-amber-900 dark:hover:text-amber-300 cursor-pointer"

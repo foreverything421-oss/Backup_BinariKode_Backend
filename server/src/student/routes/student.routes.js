@@ -32,6 +32,7 @@ router.use((req, res, next) => {
 });
 
 // Compose feature routers
+router.use('/', require('../features/solve-later/routes/solveLater.routes'));
 router.use('/', dashboardRoutes);
 router.use('/', catalogRoutes);
 router.use('/', workspaceRoutes);

@@ -83,3 +83,19 @@ npm run test:suite
 | `JUDGE0_API_URL` | Optional Judge0 API instance URL |
 | `JUDGE0_API_KEY` | Optional Judge0 authentication token |
 | `CLIENT_URL` | Allowed frontend origin for CORS |
+
+## Solve later verification
+
+Run the focused route and service tests with `npm run test:solve-later`.
+For real database coverage, start a dedicated local MongoDB and Redis instance, then run:
+
+```bash
+SOLVE_LATER_TEST_MONGODB_URI=mongodb://127.0.0.1:27931 \
+REDIS_URL=redis://127.0.0.1:6391/14 \
+npm run test:solve-later:integration
+```
+
+The integration suite accepts only a local MongoDB URI, creates a uniquely named
+`solve_later_test_*` database, and deletes that database afterward. It checks real
+concurrent saves, ownership, visibility, pagination, and session revocation.
+Application credentials and production data are not needed.
