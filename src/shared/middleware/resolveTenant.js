@@ -76,7 +76,12 @@ function extractTenantIdentifier(req) {
       return 'PLATFORM';
     }
     if (decoded && decoded.collegeId) {
-      return decoded.collegeId.toString();
+      // Resolve explicit tenant selections too; authenticate rejects a token for
+      // another college instead of silently serving the token's original tenant.
+      const explicitTenant = req.headers['x-college-code'] || req.headers['x-tenant-slug'] ||
+        req.headers['x-tenant-id'] || req.query?.tenant || req.query?.college;
+      return typeof explicitTenant === 'string' && explicitTenant.trim()
+        ? explicitTenant.trim() : decoded.collegeId.toString();
     }
   }
 

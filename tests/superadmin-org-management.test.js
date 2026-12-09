@@ -1,3 +1,5 @@
+// Verify delivery orchestration without sending email to an external recipient.
+require('../src/shared/services/emailService').sendOrganizationWelcomeEmail = async () => ({ sent: true, mode: 'test' });
 const path = require('path');
 require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 const http = require('http');
@@ -120,9 +122,9 @@ async function runTests() {
     assert(
       createRes.status === 201 &&
       createRes.data.data.college._id &&
-      createRes.data.data.mockPassword === mockPassword &&
+      createRes.data.data.tempPassword === mockPassword &&
       createRes.data.data.brevoDelivery?.sent === true,
-      'Super Admin creates organization with mock password and Brevo mode delivery'
+      'Super Admin creates organization with temporary password and mocked email delivery'
     );
 
     const createdCollegeId = createRes.data.data.college._id;
@@ -248,6 +250,7 @@ async function runTests() {
   } finally {
     if (server) server.close();
     await mongoose.disconnect();
+    require('../src/shared/config/redis').redis.disconnect();
   }
 }
 

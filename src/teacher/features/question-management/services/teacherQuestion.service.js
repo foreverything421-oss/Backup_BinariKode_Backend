@@ -299,6 +299,7 @@ const deleteTeacherQuestion = async (id, user) => {
   }
 
   await Question.findByIdAndDelete(id);
+  await require('../../../../models/SavedQuestion').deleteMany({ questionId: id });
   return {
     deleted: true,
     message: 'Question deleted successfully.',

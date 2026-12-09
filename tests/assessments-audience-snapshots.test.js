@@ -278,6 +278,9 @@ async function runTests() {
         startTime: new Date(Date.now() - 10000),
       });
 
+      // Direct fixture updates bypass the application service's cache invalidation.
+      await require('../src/shared/services/cacheService').del(`cache:assessment:exam:${cseAssessment._id}`);
+
       // Student starts assessment
       const workspace = await studentAssessmentService.startAssessment(
         studentCSE._id,
