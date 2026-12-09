@@ -1,5 +1,8 @@
 const { redis, isRedisConnected } = require('../config/redis');
 
+// In-flight singleflight promises so 500 concurrent cache misses share 1 DB query
+const inflightFetches = new Map();
+
 // In-process locks used only while Redis is unreachable, so locking never silently turns off
 const localLocks = new Map();
 const acquireLocalLock = (lockKey, ttlSeconds) => {
@@ -113,15 +116,27 @@ class CacheService {
       return cached;
     }
 
-    // 2. Cache miss: execute database fetcher
-    const freshData = await fetcherFn();
-
-    // 3. Populate cache in background (fail-open)
-    if (freshData !== undefined && freshData !== null) {
-      this.set(key, freshData, ttlSeconds).catch(() => {});
+    // 2. Cache miss: coalesce concurrent fetches for the same key (singleflight)
+    if (inflightFetches.has(key)) {
+      return inflightFetches.get(key);
     }
 
-    return freshData;
+    const fetchPromise = (async () => {
+      const freshData = await fetcherFn();
+      if (freshData !== undefined && freshData !== null) {
+        this.set(key, freshData, ttlSeconds).catch(() => {});
+      }
+      return freshData;
+    })();
+
+    inflightFetches.set(key, fetchPromise);
+    try {
+      return await fetchPromise;
+    } finally {
+      if (inflightFetches.get(key) === fetchPromise) {
+        inflightFetches.delete(key);
+      }
+    }
   }
 
   /**

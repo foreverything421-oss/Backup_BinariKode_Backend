@@ -1,6 +1,6 @@
 const Question = require('../../../../models/Question');
 const ApiError = require('../../../../shared/utils/ApiError');
-const { runCode } = require('../../../../shared/services/judgeService');
+const { runCode, runBatch } = require('../../../../shared/services/judgeService');
 const { SUBMISSION_STATUS } = require('../../../../shared/utils/constants');
 const { canStudentSeeQuestion } = require('../../../../shared/policies/questionPolicy');
 
@@ -132,9 +132,19 @@ const executeCustomCode = async (
   const testResults = [];
   let maxTimeMs = 0;
 
+  const batchResults = await runBatch(
+    sourceCode,
+    language,
+    targetCases.map((tc) => tc.input),
+    timeLimitMs,
+    memoryLimitKb,
+    { priority: 1 }
+  );
+
   for (let i = 0; i < targetCases.length; i++) {
     const tc = targetCases[i];
-    const execRes = await runCode(sourceCode, language, tc.input, timeLimitMs, memoryLimitKb, { priority: 1 });
+    const execRes = batchResults[i];
+    if (!execRes) break;
     if (execRes.executionTimeMs && execRes.executionTimeMs > maxTimeMs) {
       maxTimeMs = execRes.executionTimeMs;
     }

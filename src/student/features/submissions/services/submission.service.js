@@ -4,7 +4,7 @@ const Submission = require('../../../../models/Submission');
 const ApiError = require('../../../../shared/utils/ApiError');
 const cacheService = require('../../../../shared/services/cacheService');
 const { QUESTION_STATUS, SUBMISSION_STATUS } = require('../../../../shared/utils/constants');
-const { runCode } = require('../../../../shared/services/judgeService');
+const { runBatch } = require('../../../../shared/services/judgeService');
 const { checkAndIncrementJudgeRuns } = require('../../../../shared/services/usageMeter');
 const { canStudentSeeQuestion } = require('../../../../shared/policies/questionPolicy');
 
@@ -95,9 +95,18 @@ const submitAndEvaluateCode = async (
   let runtimeErrorOutput = null;
   const testResults = [];
 
+  const batchResults = await runBatch(
+    sourceCode,
+    language,
+    testCases.map((tc) => tc.input),
+    timeLimitMs,
+    memoryLimitKb
+  ).catch(failSubmission);
+
   for (let i = 0; i < testCases.length; i++) {
     const tc = testCases[i];
-    const execRes = await runCode(sourceCode, language, tc.input, timeLimitMs, memoryLimitKb).catch(failSubmission);
+    const execRes = batchResults[i];
+    if (!execRes) break;
     if (execRes.status === SUBMISSION_STATUS.INTERNAL_ERROR) {
       // A judge failure is not the student's "wrong answer"
       await failSubmission(new ApiError(503, 'The judge could not run your code. Please try again.'));

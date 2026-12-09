@@ -4,6 +4,9 @@ const User = require('../../models/User');
 const PlatformUser = require('../../models/PlatformUser');
 const NotificationPreference = require('../../models/NotificationPreference');
 const { runAsPlatform } = require('../context/tenantContext');
+const cacheService = require('./cacheService');
+
+const unreadCacheKey = (recipientId, kind) => `cache:notif:unread:${kind}:${recipientId}`;
 
 const toId = (v) => (v && v._id ? v._id : v);
 
@@ -116,6 +119,9 @@ const notify = async (recipientIds, payload, { collegeId = null, kind = 'user' }
       createdIds = inserted.map((d) => String(d.recipientId));
     }
 
+    if (createdIds.length > 0) {
+      await cacheService.del(createdIds.map((id) => unreadCacheKey(id, kind)));
+    }
     if (kind === 'user' && createdIds.length > 0 && EMAIL_TYPES.has(payload.type)) {
       setImmediate(() => emailRecipients(createdIds, payload));
     }
@@ -174,22 +180,27 @@ const list = async (recipientId, kind, { limit = 15, before = null, unreadOnly =
 };
 
 const unreadCount = (recipientId, kind) =>
-  Notification.countDocuments({ ...scope(recipientId, kind), readAt: null });
+  cacheService.remember(unreadCacheKey(recipientId, kind), 45, () =>
+    Notification.countDocuments({ ...scope(recipientId, kind), readAt: null })
+  );
 
 const markRead = async (recipientId, kind, id) => {
   if (!mongoose.isValidObjectId(id)) return false;
   const res = await Notification.updateOne({ _id: id, ...scope(recipientId, kind), readAt: null }, { $set: { readAt: new Date() } });
+  if (res.modifiedCount > 0) await cacheService.del(unreadCacheKey(recipientId, kind));
   return res.matchedCount > 0 || (await Notification.exists({ _id: id, ...scope(recipientId, kind) })) !== null;
 };
 
 const markAllRead = async (recipientId, kind) => {
   const res = await Notification.updateMany({ ...scope(recipientId, kind), readAt: null }, { $set: { readAt: new Date() } });
+  if (res.modifiedCount > 0) await cacheService.del(unreadCacheKey(recipientId, kind));
   return res.modifiedCount;
 };
 
 const remove = async (recipientId, kind, id) => {
   if (!mongoose.isValidObjectId(id)) return false;
   const res = await Notification.deleteOne({ _id: id, ...scope(recipientId, kind) });
+  if (res.deletedCount > 0) await cacheService.del(unreadCacheKey(recipientId, kind));
   return res.deletedCount > 0;
 };
 

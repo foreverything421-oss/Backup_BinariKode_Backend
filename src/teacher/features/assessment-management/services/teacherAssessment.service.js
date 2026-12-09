@@ -454,10 +454,15 @@ const updateTeacherAssessment = async (userOrId, assessmentId, updateData) => {
   }
 
   await assessment.save();
-  await cacheService.del(`cache:teacher:assessment:${assessmentId}`);
-  await cacheService.del(`cache:assessment:${assessmentId}:results`);
-  await cacheService.delPattern('cache:assessments:list:*');
-  await cacheService.delPattern('cache:student:assessments:*');
+  await Promise.all([
+    cacheService.del([
+      `cache:teacher:assessment:${assessmentId}`,
+      `cache:assessment:${assessmentId}:results`,
+      `cache:assessment:exam:${assessmentId}`,
+    ]),
+    cacheService.delPattern('cache:assessments:list:*'),
+    cacheService.delPattern('cache:student:assessments:*'),
+  ]);
   notifyAssessmentAssigned(assessment); // idempotent: only the first publish notifies
   return assessment;
 };
@@ -496,10 +501,15 @@ const deleteTeacherAssessment = async (userOrId, assessmentId) => {
   // Soft delete by archiving
   assessment.status = ASSESSMENT_STATUS.ARCHIVED;
   await assessment.save();
-  await cacheService.del(`cache:teacher:assessment:${assessmentId}`);
-  await cacheService.del(`cache:assessment:${assessmentId}:results`);
-  await cacheService.delPattern('cache:assessments:list:*');
-  await cacheService.delPattern('cache:student:assessments:*');
+  await Promise.all([
+    cacheService.del([
+      `cache:teacher:assessment:${assessmentId}`,
+      `cache:assessment:${assessmentId}:results`,
+      `cache:assessment:exam:${assessmentId}`,
+    ]),
+    cacheService.delPattern('cache:assessments:list:*'),
+    cacheService.delPattern('cache:student:assessments:*'),
+  ]);
   return { message: 'Assessment archived successfully.' };
 };
 

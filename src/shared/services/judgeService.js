@@ -134,112 +134,103 @@ const runCompiler = (bin, args, cwd, timeoutMs = 8000, customEnv) =>
   });
 
 /**
- * Executes code via sandboxed local child process runner as fallback
+ * Prepares (and compiles once) a local execution context for single or batch runs.
+ */
+const prepareLocalRunner = async (tmpDir, sourceCode, language) => {
+  const execEnv = getExecutionEnv();
+  const lang = String(language || 'java').toLowerCase();
+
+  if (lang === 'java') {
+    let className = 'Solution';
+    const match = sourceCode.match(/public\s+class\s+([A-Za-z_][A-Za-z0-9_]*)/);
+    if (match) className = match[1];
+
+    const filePath = path.join(tmpDir, `${className}.java`);
+    fs.writeFileSync(filePath, sourceCode);
+
+    try {
+      await runCompiler('javac', ['--release', '21', `${className}.java`], tmpDir, 8000, execEnv);
+    } catch (releaseErr) {
+      if (String(releaseErr.stderr || '').includes('invalid flag')) {
+        await runCompiler('javac', [`${className}.java`], tmpDir, 8000, execEnv);
+      } else {
+        throw releaseErr;
+      }
+    }
+    return { cmd: 'java', args: ['-Xmx256m', '-cp', '.', className], execEnv };
+  }
+
+  if (lang === 'python') {
+    fs.writeFileSync(path.join(tmpDir, 'solution.py'), sourceCode);
+    return { cmd: 'python3', args: ['-I', 'solution.py'], execEnv };
+  }
+
+  if (lang === 'cpp') {
+    fs.writeFileSync(path.join(tmpDir, 'solution.cpp'), sourceCode);
+    await runCompiler('g++', ['-O2', 'solution.cpp', '-o', 'solution'], tmpDir, 8000, execEnv);
+    return { cmd: './solution', args: [], execEnv };
+  }
+
+  if (lang === 'c') {
+    fs.writeFileSync(path.join(tmpDir, 'solution.c'), sourceCode);
+    await runCompiler('gcc', ['-O2', 'solution.c', '-o', 'solution'], tmpDir, 8000, execEnv);
+    return { cmd: './solution', args: [], execEnv };
+  }
+
+  throw new ApiError(400, `Unsupported execution language: ${language}`);
+};
+
+/**
+ * Executes a single or batch of stdins via local runner, compiling once per batch.
  */
 const executeLocally = async (sourceCode, language, stdin = '', timeLimitMs = 5000) => {
+  const isBatch = Array.isArray(stdin);
+  const inputs = isBatch ? stdin : [stdin];
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cp-exec-'));
   const startTime = Date.now();
-  const execEnv = getExecutionEnv();
 
   try {
-    const lang = String(language || 'java').toLowerCase();
-
-    if (lang === 'java') {
-      // Find public class name (validated alphanumeric identifier) or default to Solution
-      let className = 'Solution';
-      const match = sourceCode.match(/public\s+class\s+([A-Za-z_][A-Za-z0-9_]*)/);
-      if (match) className = match[1];
-
-      const filePath = path.join(tmpDir, `${className}.java`);
-      fs.writeFileSync(filePath, sourceCode);
-
-      // Compile without shell interpolation
-      try {
-        try {
-          await runCompiler('javac', ['--release', '21', `${className}.java`], tmpDir, 8000, execEnv);
-        } catch (releaseErr) {
-          if (String(releaseErr.stderr || '').includes('invalid flag')) {
-            await runCompiler('javac', [`${className}.java`], tmpDir, 8000, execEnv);
-          } else {
-            throw releaseErr;
-          }
-        }
-      } catch (err) {
-        return {
-          status: SUBMISSION_STATUS.COMPILE_ERROR,
-          stdout: '',
-          stderr: '',
-          compile_output: err.stderr || 'Compilation failed.',
-          executionTimeMs: Date.now() - startTime,
-          memoryKb: null,
-        };
-      }
-
-      // Run
-      const runResult = await runProcessWithStdin('java', ['-Xmx256m', '-cp', '.', className], tmpDir, stdin, timeLimitMs, execEnv);
-      return {
-        ...runResult,
-        compile_output: '',
+    let runner;
+    try {
+      runner = await prepareLocalRunner(tmpDir, sourceCode, language);
+    } catch (err) {
+      if (err instanceof ApiError) throw err;
+      const compileFail = {
+        status: SUBMISSION_STATUS.COMPILE_ERROR,
+        stdout: '',
+        stderr: '',
+        compile_output: err.stderr || 'Compilation failed.',
         executionTimeMs: Date.now() - startTime,
+        memoryKb: null,
       };
-    } else if (lang === 'python') {
-      const filePath = path.join(tmpDir, 'solution.py');
-      fs.writeFileSync(filePath, sourceCode);
-      const runResult = await runProcessWithStdin('python3', ['-I', 'solution.py'], tmpDir, stdin, timeLimitMs, execEnv);
-      return {
-        ...runResult,
-        compile_output: '',
-        executionTimeMs: Date.now() - startTime,
-      };
-    } else if (lang === 'cpp') {
-      const filePath = path.join(tmpDir, 'solution.cpp');
-      fs.writeFileSync(filePath, sourceCode);
-
-      try {
-        await runCompiler('g++', ['-O2', 'solution.cpp', '-o', 'solution'], tmpDir, 8000, execEnv);
-      } catch (err) {
-        return {
-          status: SUBMISSION_STATUS.COMPILE_ERROR,
-          stdout: '',
-          stderr: '',
-          compile_output: err.stderr || 'Compilation failed.',
-          executionTimeMs: Date.now() - startTime,
-          memoryKb: null,
-        };
-      }
-
-      const runResult = await runProcessWithStdin('./solution', [], tmpDir, stdin, timeLimitMs, execEnv);
-      return {
-        ...runResult,
-        compile_output: '',
-        executionTimeMs: Date.now() - startTime,
-      };
-    } else if (lang === 'c') {
-      const filePath = path.join(tmpDir, 'solution.c');
-      fs.writeFileSync(filePath, sourceCode);
-
-      try {
-        await runCompiler('gcc', ['-O2', 'solution.c', '-o', 'solution'], tmpDir, 8000, execEnv);
-      } catch (err) {
-        return {
-          status: SUBMISSION_STATUS.COMPILE_ERROR,
-          stdout: '',
-          stderr: '',
-          compile_output: err.stderr || 'Compilation failed.',
-          executionTimeMs: Date.now() - startTime,
-          memoryKb: null,
-        };
-      }
-
-      const runResult = await runProcessWithStdin('./solution', [], tmpDir, stdin, timeLimitMs, execEnv);
-      return {
-        ...runResult,
-        compile_output: '',
-        executionTimeMs: Date.now() - startTime,
-      };
-    } else {
-      throw new ApiError(400, `Unsupported execution language: ${language}`);
+      return isBatch ? inputs.map(() => compileFail) : compileFail;
     }
+
+    const CHUNK = 4;
+    const results = new Array(inputs.length);
+    for (let start = 0; start < inputs.length; start += CHUNK) {
+      const slice = inputs.slice(start, start + CHUNK);
+      const chunkRes = await Promise.all(
+        slice.map(async (tcInput) => {
+          const runStart = Date.now();
+          const res = await runProcessWithStdin(runner.cmd, runner.args, tmpDir, tcInput, timeLimitMs, runner.execEnv);
+          return {
+            ...res,
+            compile_output: '',
+            executionTimeMs: Date.now() - runStart,
+          };
+        })
+      );
+      for (let j = 0; j < chunkRes.length; j++) {
+        results[start + j] = chunkRes[j];
+      }
+      // Stop running remaining chunks if any test case hit TLE or Runtime Error
+      if (chunkRes.some((r) => r.status === SUBMISSION_STATUS.TIME_LIMIT_EXCEEDED || r.status === SUBMISSION_STATUS.RUNTIME_ERROR)) {
+        break;
+      }
+    }
+
+    return isBatch ? results : results[0];
   } finally {
     try {
       fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -359,6 +350,21 @@ const runCodeDirect = async (sourceCode, language = 'java', stdin = '', timeLimi
   const safeTimeLimit = clampTimeLimit(timeLimitMs);
 
   if (isJudge0Available) {
+    if (Array.isArray(stdin)) {
+      const CHUNK = 4;
+      const results = new Array(stdin.length);
+      for (let start = 0; start < stdin.length; start += CHUNK) {
+        const slice = stdin.slice(start, start + CHUNK);
+        const chunkRes = await Promise.all(
+          slice.map((tcInput) => executeViaJudge0(sourceCode, language, tcInput, safeTimeLimit, memoryLimitKb))
+        );
+        for (let j = 0; j < chunkRes.length; j++) results[start + j] = chunkRes[j];
+        if (chunkRes.some((r) => r.status === SUBMISSION_STATUS.COMPILE_ERROR || r.status === SUBMISSION_STATUS.TIME_LIMIT_EXCEEDED || r.status === SUBMISSION_STATUS.RUNTIME_ERROR || r.status === SUBMISSION_STATUS.INTERNAL_ERROR)) {
+          break;
+        }
+      }
+      return results;
+    }
     return executeViaJudge0(sourceCode, language, stdin, safeTimeLimit, memoryLimitKb);
   }
 
@@ -369,6 +375,11 @@ const runCodeDirect = async (sourceCode, language = 'java', stdin = '', timeLimi
   }
 
   return executeLocally(sourceCode, language, stdin, safeTimeLimit);
+};
+
+const runBatch = async (sourceCode, language = 'java', inputs = [], timeLimitMs = 5000, memoryLimitKb = 262144, options = {}) => {
+  if (!inputs.length) return [];
+  return runCode(sourceCode, language, inputs, timeLimitMs, memoryLimitKb, options);
 };
 
 /**
@@ -395,6 +406,7 @@ const getExecutionEngine = async () => {
 
 module.exports = {
   runCode,
+  runBatch,
   runCodeDirect,
   checkJudge0Health,
   getExecutionEngine,

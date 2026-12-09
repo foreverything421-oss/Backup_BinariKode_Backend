@@ -5,6 +5,60 @@ const AssessmentRegistration = require('../../../../models/AssessmentRegistratio
 const Question = require('../../../../models/Question');
 const ApiError = require('../../../../shared/utils/ApiError');
 const cacheService = require('../../../../shared/services/cacheService');
+const { redis, isRedisConnected } = require('../../../../shared/config/redis');
+
+const draftHashKey = (assessmentId, studentId) => `exam:drafts:${assessmentId}:${studentId}`;
+const draftSyncKey = (assessmentId, studentId) => `exam:draft_sync:${assessmentId}:${studentId}`;
+
+// Read any Redis-buffered autosaves and merge onto session.drafts in-memory (when newer)
+const mergeBufferedDrafts = async (assessmentId, studentId, session) => {
+  if (!isRedisConnected() || !session) return session.drafts || [];
+  try {
+    const rawMap = await redis.hgetall(draftHashKey(assessmentId, studentId));
+    if (!rawMap || Object.keys(rawMap).length === 0) return session.drafts || [];
+
+    const drafts = session.drafts || [];
+    for (const [qId, jsonStr] of Object.entries(rawMap)) {
+      let parsed;
+      try {
+        parsed = JSON.parse(jsonStr);
+      } catch {
+        continue;
+      }
+      if (!parsed || parsed.code === undefined) continue;
+      const bufferedAt = new Date(parsed.lastSavedAt || Date.now());
+      const idx = drafts.findIndex((d) => String(d.questionId?._id || d.questionId) === String(qId));
+      if (idx >= 0) {
+        const existingAt = drafts[idx].lastSavedAt ? new Date(drafts[idx].lastSavedAt).getTime() : 0;
+        if (bufferedAt.getTime() >= existingAt) {
+          drafts[idx].code = parsed.code;
+          drafts[idx].language = parsed.language || drafts[idx].language || 'java';
+          drafts[idx].lastSavedAt = bufferedAt;
+        }
+      } else {
+        drafts.push({
+          questionId: qId,
+          code: parsed.code,
+          language: parsed.language || 'java',
+          lastSavedAt: bufferedAt,
+        });
+      }
+    }
+    session.drafts = drafts;
+    return drafts;
+  } catch {
+    return session.drafts || [];
+  }
+};
+
+const clearBufferedDrafts = async (assessmentId, studentId) => {
+  if (!isRedisConnected()) return;
+  try {
+    await redis.del(draftHashKey(assessmentId, studentId), draftSyncKey(assessmentId, studentId));
+  } catch {
+    // ignore
+  }
+};
 const {
   ASSESSMENT_STATUS,
   SESSION_STATUS,
@@ -206,16 +260,22 @@ const registerForAssessment = async (userOrId, assessmentId) => {
 };
 
 const startAssessment = async (studentId, assessmentId, user) => {
-  const assessment = await Assessment.findOne({
-    _id: assessmentId,
-    status: ASSESSMENT_STATUS.PUBLISHED,
-  })
-    .populate({
-      path: 'questions.questionId',
-      select: 'title description difficulty tags inputFormat outputFormat constraints examples starterCode',
+  // Cache published assessment metadata so 500 concurrent starts share 1 DB read
+  const examCacheKey = `cache:assessment:exam:${assessmentId}`;
+  const assessment = await cacheService.remember(examCacheKey, 120, async () => {
+    return Assessment.findOne({
+      _id: assessmentId,
+      status: ASSESSMENT_STATUS.PUBLISHED,
     })
-    .populate('teacherId', 'fullName email')
-    .populate('createdBy', 'fullName email');
+      .select('-registeredStudents')
+      .populate({
+        path: 'questions.questionId',
+        select: 'title description difficulty tags inputFormat outputFormat constraints examples starterCode',
+      })
+      .populate('teacherId', 'fullName email')
+      .populate('createdBy', 'fullName email')
+      .lean();
+  });
 
   if (!assessment) {
     throw new ApiError(404, 'Assessment not found or not open.');
@@ -238,25 +298,43 @@ const startAssessment = async (studentId, assessmentId, user) => {
     throw new ApiError(400, 'Assessment time window has closed.');
   }
 
-  // Ensure student is registered if registration is required
-  const isRegistered =
-    assessment.registeredStudents?.some((r) => r.studentId.toString() === studentId.toString()) ||
-    Boolean(
-      await AssessmentRegistration.exists({
-        collegeId: assessment.collegeId,
-        assessmentId: assessment._id,
-        studentId,
-        status: 'registered',
-      })
-    );
+  // Ensure student is registered (atomic upsert instead of mutating shared Assessment document)
+  const isRegistered = Boolean(
+    await AssessmentRegistration.exists({
+      collegeId: assessment.collegeId,
+      assessmentId: assessment._id,
+      studentId,
+      status: 'registered',
+    })
+  );
 
   if (assessment.registration?.required && !isRegistered) {
     throw new ApiError(403, 'Registration is required to attempt this assessment.');
   }
 
   if (!isRegistered) {
-    assessment.registeredStudents.push({ studentId, registeredAt: now });
-    await assessment.save();
+    await AssessmentRegistration.findOneAndUpdate(
+      {
+        collegeId: assessment.collegeId,
+        assessmentId: assessment._id,
+        studentId,
+      },
+      {
+        $setOnInsert: {
+          collegeId: assessment.collegeId,
+          assessmentId: assessment._id,
+          studentId,
+          status: 'registered',
+          registeredAt: now,
+        },
+      },
+      { upsert: true }
+    );
+    // Keep backward-compatible array synced atomically without full-doc .save() VersionErrors
+    await Assessment.updateOne(
+      { _id: assessment._id, 'registeredStudents.studentId': { $ne: studentId } },
+      { $push: { registeredStudents: { studentId, registeredAt: now } } }
+    );
   }
 
   // Determine question items from frozen snapshots or original populated questions
@@ -295,54 +373,63 @@ const startAssessment = async (studentId, assessmentId, user) => {
         };
       });
 
-  // Check existing session
-  let session = await AssessmentSession.findOne({ assessmentId, studentId });
+  // Guard session creation with a per-student lock so double-clicks cannot race E11000
+  const startLockKey = `lock:assessment:start:${assessmentId}:${studentId}`;
+  const startLockToken = await cacheService.acquireLock(startLockKey, 15);
+  let session;
+  try {
+    session = await AssessmentSession.findOne({ assessmentId, studentId });
 
-  if (session) {
-    if (session.status !== SESSION_STATUS.IN_PROGRESS) {
-      throw new ApiError(403, `Assessment already ${session.status.replace(/_/g, ' ')}.`);
+    if (session) {
+      if (session.status !== SESSION_STATUS.IN_PROGRESS) {
+        throw new ApiError(403, `Assessment already ${session.status.replace(/_/g, ' ')}.`);
+      }
+
+      // Check if expired
+      if (now > new Date(session.expiresAt)) {
+        session.status = SESSION_STATUS.TIMED_OUT;
+        session.submittedAt = session.expiresAt;
+        session.terminationReason = 'timed_out';
+        await session.save();
+
+        // Invalidate leaderboard cache and results cache so next request immediately sees latest ranking
+        cacheService.del(`cache:assessment:${assessmentId}:leaderboard`).catch(() => {});
+        cacheService.del(`cache:assessment:${assessmentId}:results`).catch(() => {});
+        cacheService.delPattern(`cache:student:assessments:*:${session.studentId}`).catch(() => {});
+        throw new ApiError(403, 'Assessment time has expired.');
+      }
+    } else {
+      // Create new session
+      const durationMs = assessment.durationMinutes * 60 * 1000;
+      const expiresAt = new Date(Math.min(now.getTime() + durationMs, end.getTime()));
+
+      // Prepare initial drafts
+      const initialDrafts = questionList.map((q) => ({
+        questionId: q._id,
+        code: q.starterCode?.java || '',
+        language: 'java',
+        lastSavedAt: now,
+      }));
+
+      const maxScore = questionList.reduce((sum, item) => sum + (item.points || 50), 0);
+
+      session = await AssessmentSession.create({
+        assessmentId,
+        studentId,
+        startedAt: now,
+        expiresAt,
+        status: SESSION_STATUS.IN_PROGRESS,
+        drafts: initialDrafts,
+        warningCount: 0,
+        violations: [],
+        maxScore,
+      });
     }
-
-    // Check if expired
-    if (now > new Date(session.expiresAt)) {
-      session.status = SESSION_STATUS.TIMED_OUT;
-      session.submittedAt = session.expiresAt;
-      session.terminationReason = 'timed_out';
-      await session.save();
-
-  // Invalidate leaderboard cache and results cache so next request immediately sees latest ranking
-  cacheService.del(`cache:assessment:${assessmentId}:leaderboard`).catch(() => {});
-  cacheService.del(`cache:assessment:${assessmentId}:results`).catch(() => {});
-  cacheService.delPattern(`cache:student:assessments:*:${session.studentId}`).catch(() => {});
-      throw new ApiError(403, 'Assessment time has expired.');
-    }
-  } else {
-    // Create new session
-    const durationMs = assessment.durationMinutes * 60 * 1000;
-    const expiresAt = new Date(Math.min(now.getTime() + durationMs, end.getTime()));
-
-    // Prepare initial drafts
-    const initialDrafts = questionList.map((q) => ({
-      questionId: q._id,
-      code: q.starterCode?.java || '',
-      language: 'java',
-      lastSavedAt: now,
-    }));
-
-    const maxScore = questionList.reduce((sum, item) => sum + (item.points || 50), 0);
-
-    session = await AssessmentSession.create({
-      assessmentId,
-      studentId,
-      startedAt: now,
-      expiresAt,
-      status: SESSION_STATUS.IN_PROGRESS,
-      drafts: initialDrafts,
-      warningCount: 0,
-      violations: [],
-      maxScore,
-    });
+  } finally {
+    await cacheService.releaseLock(startLockKey, startLockToken);
   }
+
+  await mergeBufferedDrafts(assessmentId, studentId, session);
 
   // Format questions payload (hiding private test cases)
   const questionsPayload = questionList.map((q) => {
@@ -502,6 +589,9 @@ const submitAssessmentQuestionCode = async (
 
   const targetQuestion = await resolveAssessmentTargetQuestion(assessment, questionId);
 
+  // Merge any Redis-buffered drafts before updating this question
+  await mergeBufferedDrafts(assessmentId, studentId, session);
+
   // Persist latest draft for this question cleanly
   const draftIdx = session.drafts.findIndex(
     (d) => d.questionId.toString() === questionId.toString()
@@ -579,6 +669,59 @@ const autosaveDraft = async (studentId, assessmentId, { questionId, code, langua
     throw new ApiError(400, 'questionId is required.');
   }
 
+  // Buffer in Redis when connected and flush to MongoDB at most every 30s per student
+  if (isRedisConnected()) {
+    try {
+      const sessionMeta = await AssessmentSession.findOne({ assessmentId, studentId })
+        .select('status expiresAt')
+        .lean();
+      if (!sessionMeta) {
+        throw new ApiError(404, 'Active assessment session not found.');
+      }
+      if (sessionMeta.status !== SESSION_STATUS.IN_PROGRESS) {
+        throw new ApiError(403, 'Cannot autosave. Session is no longer in progress.');
+      }
+      const now = new Date();
+      if (now > new Date(sessionMeta.expiresAt)) {
+        await AssessmentSession.updateOne(
+          { assessmentId, studentId, status: SESSION_STATUS.IN_PROGRESS },
+          { $set: { status: SESSION_STATUS.TIMED_OUT, submittedAt: sessionMeta.expiresAt, terminationReason: 'timed_out' } }
+        );
+        cacheService.del(`cache:assessment:${assessmentId}:leaderboard`).catch(() => {});
+        cacheService.del(`cache:assessment:${assessmentId}:results`).catch(() => {});
+        cacheService.delPattern(`cache:student:assessments:*:${studentId}`).catch(() => {});
+        throw new ApiError(403, 'Session expired.');
+      }
+
+      const hKey = draftHashKey(assessmentId, studentId);
+      await redis.hset(
+        hKey,
+        String(questionId),
+        JSON.stringify({
+          questionId: String(questionId),
+          code: code !== undefined ? code : '',
+          language: language || 'java',
+          lastSavedAt: now.toISOString(),
+        })
+      );
+      await redis.expire(hKey, 7200);
+
+      // Flush to MongoDB once every 30s (throttle key)
+      const shouldFlush = await redis.set(draftSyncKey(assessmentId, studentId), '1', 'EX', 30, 'NX');
+      if (shouldFlush === 'OK') {
+        const sessionDoc = await AssessmentSession.findOne({ assessmentId, studentId });
+        if (sessionDoc && sessionDoc.status === SESSION_STATUS.IN_PROGRESS) {
+          await mergeBufferedDrafts(assessmentId, studentId, sessionDoc);
+          await sessionDoc.save();
+        }
+      }
+      return { success: true, savedAt: now };
+    } catch (err) {
+      if (err instanceof ApiError) throw err;
+      // On transient Redis error, fall through to direct MongoDB save
+    }
+  }
+
   const session = await AssessmentSession.findOne({ assessmentId, studentId });
   if (!session) {
     throw new ApiError(404, 'Active assessment session not found.');
@@ -595,10 +738,10 @@ const autosaveDraft = async (studentId, assessmentId, { questionId, code, langua
     session.terminationReason = 'timed_out';
     await session.save();
 
-  // Invalidate leaderboard cache and results cache so next request immediately sees latest ranking
-  cacheService.del(`cache:assessment:${assessmentId}:leaderboard`).catch(() => {});
-  cacheService.del(`cache:assessment:${assessmentId}:results`).catch(() => {});
-  cacheService.delPattern(`cache:student:assessments:*:${session.studentId}`).catch(() => {});
+    // Invalidate leaderboard cache and results cache so next request immediately sees latest ranking
+    cacheService.del(`cache:assessment:${assessmentId}:leaderboard`).catch(() => {});
+    cacheService.del(`cache:assessment:${assessmentId}:results`).catch(() => {});
+    cacheService.delPattern(`cache:student:assessments:*:${session.studentId}`).catch(() => {});
     throw new ApiError(403, 'Session expired.');
   }
 
@@ -738,6 +881,9 @@ const evaluateAndSubmitAssessment = async (studentId, assessmentId, user, { fina
       submissions: session.submissions,
     };
   }
+
+  // Ensure any Redis-buffered autosaves are merged before finalCodes and final evaluation
+  await mergeBufferedDrafts(assessmentId, studentId, session);
 
   // Build valid question ID allowlist for this assessment
   const validQuestionIds = new Set(
@@ -890,11 +1036,13 @@ const evaluateAndSubmitAssessment = async (studentId, assessmentId, user, { fina
   );
 
   await session.save();
+  clearBufferedDrafts(assessmentId, studentId).catch(() => {});
 
-  // Invalidate leaderboard cache and results cache so next request immediately sees latest ranking
+  // Invalidate leaderboard cache, results cache, and student dashboard so next request sees latest state
   cacheService.del(`cache:assessment:${assessmentId}:leaderboard`).catch(() => {});
   cacheService.del(`cache:assessment:${assessmentId}:results`).catch(() => {});
   cacheService.delPattern(`cache:student:assessments:*:${session.studentId}`).catch(() => {});
+  cacheService.delPattern(`cache:student:dash:*${session.studentId}*`).catch(() => {});
 
   return {
     message: 'Assessment submitted successfully.',
@@ -1035,6 +1183,8 @@ const getStudentSession = async (studentId, assessmentId) => {
   if (!session) {
     return null;
   }
+
+  await mergeBufferedDrafts(assessmentId, studentId, session);
 
   const now = new Date();
   const timeRemainingSeconds = Math.max(

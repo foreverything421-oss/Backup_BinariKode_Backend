@@ -192,7 +192,15 @@ async function runTests() {
   console.log('\n🎉 ALL RATE LIMITER & ANTI-CRASH TESTS PASSED SUCCESSFULLY!');
 }
 
-runTests().catch((err) => {
-  console.error('\n❌ Test failed:', err);
-  process.exit(1);
-});
+runTests()
+  .then(async () => {
+    const { redis } = require('../src/shared/config/redis');
+    await redis.quit().catch(() => {});
+    process.exit(0);
+  })
+  .catch(async (err) => {
+    console.error('\n❌ Test failed:', err);
+    const { redis } = require('../src/shared/config/redis');
+    await redis.quit().catch(() => {});
+    process.exit(1);
+  });

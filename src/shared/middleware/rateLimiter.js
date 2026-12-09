@@ -1,6 +1,106 @@
 const rateLimit = require('express-rate-limit');
 const { ipKeyGenerator } = rateLimit;
+const jwt = require('jsonwebtoken');
+const { redis, isRedisConnected } = require('../config/redis');
 const ApiError = require('../utils/ApiError');
+
+let limiterSeq = 0;
+
+/**
+ * Hybrid Redis + In-Memory Store for express-rate-limit v8.
+ * Uses Redis across multi-instance deployments and falls back cleanly when Redis is offline.
+ */
+class HybridRateLimitStore {
+  constructor(prefix) {
+    this.prefix = prefix || `lim_${++limiterSeq}`;
+    this.windowMs = 60000;
+    this.mem = new Map();
+    this.localKeys = false;
+  }
+
+  init(options) {
+    this.windowMs = options.windowMs;
+    const sweepMs = Math.min(Math.max(this.windowMs, 30000), 300000);
+    const timer = setInterval(() => {
+      const now = Date.now();
+      for (const [k, v] of this.mem.entries()) {
+        if (v.resetAt <= now) this.mem.delete(k);
+      }
+    }, sweepMs);
+    if (typeof timer.unref === 'function') timer.unref();
+  }
+
+  _memIncrement(key) {
+    const now = Date.now();
+    let entry = this.mem.get(key);
+    if (!entry || entry.resetAt <= now) {
+      entry = { totalHits: 0, resetAt: now + this.windowMs };
+      this.mem.set(key, entry);
+    }
+    entry.totalHits += 1;
+    return { totalHits: entry.totalHits, resetTime: new Date(entry.resetAt) };
+  }
+
+  async increment(key) {
+    if (isRedisConnected()) {
+      try {
+        const redisKey = `rl:${this.prefix}:${key}`;
+        const results = await redis.multi().incr(redisKey).pttl(redisKey).exec();
+        const totalHits = Number(results?.[0]?.[1] || 1);
+        let pttl = Number(results?.[1]?.[1] ?? -1);
+        if (pttl < 0) {
+          await redis.pexpire(redisKey, this.windowMs);
+          pttl = this.windowMs;
+        }
+        return { totalHits, resetTime: new Date(Date.now() + pttl) };
+      } catch {
+        // Fall through to local store
+      }
+    }
+    return this._memIncrement(key);
+  }
+
+  async decrement(key) {
+    if (isRedisConnected()) {
+      try {
+        const redisKey = `rl:${this.prefix}:${key}`;
+        const remaining = await redis.decr(redisKey);
+        if (remaining <= 0) await redis.del(redisKey);
+        return;
+      } catch {
+        // Fall through
+      }
+    }
+    const entry = this.mem.get(key);
+    if (entry && entry.totalHits > 0) entry.totalHits -= 1;
+  }
+
+  async resetKey(key) {
+    this.mem.delete(key);
+    if (isRedisConnected()) {
+      try {
+        await redis.del(`rl:${this.prefix}:${key}`);
+      } catch {
+        // ignore
+      }
+    }
+  }
+}
+
+const extractVerifiedUserId = (req) => {
+  try {
+    const authHeader = req.headers?.authorization;
+    const raw =
+      (authHeader && authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null) ||
+      req.cookies?.token ||
+      req.cookies?.platformToken;
+    if (!raw || !process.env.JWT_SECRET) return null;
+    const decoded = jwt.verify(raw, process.env.JWT_SECRET);
+    return decoded?.userId || decoded?.platformUserId || null;
+  } catch {
+    return null;
+  }
+};
 
 /**
  * Standard 429 response handler conforming to ApiError format.
@@ -26,10 +126,11 @@ const createUserKeyLimiter = ({ windowMs, max, message, skipFailedRequests = fal
     windowMs,
     max,
     message: { success: false, message },
-    standardHeaders: true,
+    standardHeaders: 'draft-7',
     legacyHeaders: false,
     skipFailedRequests,
     validate: false,
+    store: new HybridRateLimitStore(`u_${++limiterSeq}`),
     keyGenerator: (req) => {
       if (req.user && req.user._id) {
         return `user:${req.user._id}`;
@@ -49,9 +150,10 @@ const createCompositeAuthLimiter = ({ windowMs, max, message, keyField = 'email'
     windowMs,
     max,
     message: { success: false, message },
-    standardHeaders: true,
+    standardHeaders: 'draft-7',
     legacyHeaders: false,
     validate: false,
+    store: new HybridRateLimitStore(`a_${++limiterSeq}`),
     keyGenerator: (req) => {
       const email = (
         req.body?.[keyField] ||
@@ -69,16 +171,17 @@ const createCompositeAuthLimiter = ({ windowMs, max, message, keyField = 'email'
 /**
  * IP-Based Limiter (for global shield and public account creation)
  */
-const createIpLimiter = ({ windowMs, max, message, skip }) =>
+const createIpLimiter = ({ windowMs, max, message, skip, keyGenerator }) =>
   rateLimit({
     windowMs,
     max,
     message: { success: false, message },
-    standardHeaders: true,
+    standardHeaders: 'draft-7',
     legacyHeaders: false,
     skip,
     validate: false,
-    keyGenerator: (req) => ipKeyGenerator(req.ip),
+    store: new HybridRateLimitStore(`i_${++limiterSeq}`),
+    keyGenerator: keyGenerator || ((req) => ipKeyGenerator(req.ip)),
     handler: rateLimitHandler(message),
   });
 
@@ -234,7 +337,12 @@ const notificationLimiter = createUserKeyLimiter({
 
 const globalApiLimiter = createIpLimiter({
   windowMs: 15 * 60 * 1000,
-  max: 1500,
+  // Per-user quota once authenticated so 500+ students behind 1 college NAT IP never trigger 429s
+  max: (req) => (extractVerifiedUserId(req) ? 1500 : 5000),
+  keyGenerator: (req) => {
+    const uid = extractVerifiedUserId(req);
+    return uid ? `user:${uid}` : `ip:${ipKeyGenerator(req.ip)}`;
+  },
   message: 'Too many requests from this network. Please try again later.',
   skip: (req) => {
     const cleanPath = (req.originalUrl || req.url || '').split('?')[0];

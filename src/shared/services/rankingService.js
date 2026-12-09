@@ -236,5 +236,6 @@ const getCollegeStudentRankings = async (
 };
 
 module.exports = {
+  buildCollegeRankingsSnapshot,
   getCollegeStudentRankings,
 };
