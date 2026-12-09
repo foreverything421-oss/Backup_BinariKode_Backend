@@ -52,32 +52,54 @@ const listColleges = async (queryParams = {}) => {
 
       const currentMonth = getCurrentMonthKey();
 
-      // Enrich colleges with live metrics
-      const enriched = await Promise.all(
-        colleges.map(async (college) => {
-          const [studentCount, teacherCount, deptCount, assessmentCount, usage] = await Promise.all([
-            User.countDocuments({ collegeId: college._id, role: ROLES.STUDENT }),
-            User.countDocuments({
-              collegeId: college._id,
-              role: { $in: [ROLES.TEACHER, ROLES.HOD, ROLES.COLLEGE_ADMIN] },
-            }),
-            Department.countDocuments({ collegeId: college._id }),
-            Assessment.countDocuments({ collegeId: college._id }),
-            UsageCounter.findOne({ collegeId: college._id, month: currentMonth }).lean(),
-          ]);
+      // Enrich all colleges in 4 batched aggregations instead of 5N per-college queries
+      const collegeIds = colleges.map((c) => c._id);
+      const [userCounts, deptCounts, assessmentCounts, usages] = collegeIds.length
+        ? await Promise.all([
+            User.aggregate([
+              { $match: { collegeId: { $in: collegeIds } } },
+              { $group: { _id: { collegeId: '$collegeId', role: '$role' }, count: { $sum: 1 } } },
+            ]),
+            Department.aggregate([
+              { $match: { collegeId: { $in: collegeIds } } },
+              { $group: { _id: '$collegeId', count: { $sum: 1 } } },
+            ]),
+            Assessment.aggregate([
+              { $match: { collegeId: { $in: collegeIds } } },
+              { $group: { _id: '$collegeId', count: { $sum: 1 } } },
+            ]),
+            UsageCounter.find({ collegeId: { $in: collegeIds }, month: currentMonth })
+              .select('collegeId judgeRuns')
+              .lean(),
+          ])
+        : [[], [], [], []];
 
-          return {
-            ...college,
-            metrics: {
-              studentsCount: studentCount,
-              teachersCount: teacherCount,
-              departmentsCount: deptCount,
-              assessmentsCount: assessmentCount,
-              currentMonthJudgeRuns: usage?.judgeRuns || 0,
-            },
-          };
-        })
-      );
+      const userStatsMap = new Map();
+      for (const row of userCounts) {
+        const cid = String(row._id.collegeId);
+        if (!userStatsMap.has(cid)) userStatsMap.set(cid, { students: 0, teachers: 0 });
+        const entry = userStatsMap.get(cid);
+        if (row._id.role === ROLES.STUDENT) entry.students += row.count;
+        else if ([ROLES.TEACHER, ROLES.HOD, ROLES.COLLEGE_ADMIN].includes(row._id.role)) entry.teachers += row.count;
+      }
+      const deptMap = new Map(deptCounts.map((d) => [String(d._id), d.count]));
+      const assessMap = new Map(assessmentCounts.map((a) => [String(a._id), a.count]));
+      const usageMap = new Map(usages.map((u) => [String(u.collegeId), u.judgeRuns || 0]));
+
+      const enriched = colleges.map((college) => {
+        const cid = String(college._id);
+        const uStats = userStatsMap.get(cid) || { students: 0, teachers: 0 };
+        return {
+          ...college,
+          metrics: {
+            studentsCount: uStats.students,
+            teachersCount: uStats.teachers,
+            departmentsCount: deptMap.get(cid) || 0,
+            assessmentsCount: assessMap.get(cid) || 0,
+            currentMonthJudgeRuns: usageMap.get(cid) || 0,
+          },
+        };
+      });
 
       return {
         colleges: enriched,

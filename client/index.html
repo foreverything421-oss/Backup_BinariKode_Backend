@@ -5,10 +5,25 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="BinariKode is a multi-tenant campus coding and technical assessment platform for colleges, supporting Java, Python, C, and C++ practice, proctored coding exams, department analytics, and student leaderboards."
+    />
     <title>BinariKode | Campus Developer Platform</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=VT323&display=swap" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      media="print"
+      onload="this.media='all'"
+    />
+    <noscript>
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      />
+    </noscript>
     <script>
       (function() {
         try {
@@ -24,7 +39,25 @@
     </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <main>
+        <h1>BinariKode — Campus Coding &amp; Assessment Platform</h1>
+        <p>
+          BinariKode is a multi-tenant campus developer platform built for colleges, departments, faculty, and students.
+          It provides an integrated code workspace for Java, Python, C, and C++, automated test-case evaluation,
+          timed and proctored coding assessments, department and college leaderboards, and performance analytics.
+        </p>
+        <section>
+          <h2>Core Platform Capabilities</h2>
+          <ul>
+            <li>Student coding workspace with real-time execution, sample runs, and automated submission evaluation.</li>
+            <li>Proctored campus coding assessments with server-enforced timers, draft autosaving, and audit logs.</li>
+            <li>Faculty and HOD problem banks, submission reviews, and batch/section cohort management.</li>
+            <li>College and department rankings with progress tracking and institutional quota management.</li>
+          </ul>
+        </section>
+      </main>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

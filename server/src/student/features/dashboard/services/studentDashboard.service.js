@@ -6,6 +6,7 @@ const User = require('../../../../models/User');
 const Department = require('../../../../models/Department');
 const College = require('../../../../models/College');
 const cacheService = require('../../../../shared/services/cacheService');
+const { buildCollegeRankingsSnapshot } = require('../../../../shared/services/rankingService');
 const { SUBMISSION_STATUS, QUESTION_STATUS } = require('../../../../shared/utils/constants');
 
 // Skill tier definitions matching LeetCode classification
@@ -374,78 +375,17 @@ const getStudentDashboardMetrics = async (userOrId) => {
     let totalDepartmentStudents = Math.max(deptStudentsCount, 1);
 
     if (collegeId) {
-      // Aggregate unique accepted questions solved by each student in this college
-      // Deterministic LeetCode/Codeforces standard ranking:
-      // 1. More questions solved = higher rank (solvedCount DESC)
-      // 2. Tiebreaker: Earliest completion time (lastSolvedAt ASC)
-      // 3. Fallback: _id ASC (eliminates non-deterministic MongoDB sort fluctuations)
-      const leaderboard = await Submission.aggregate([
-        {
-          $match: {
-            collegeId: new mongoose.Types.ObjectId(collegeId),
-            status: SUBMISSION_STATUS.ACCEPTED,
-          },
-        },
-        {
-          $group: {
-            _id: { studentId: '$studentId', questionId: '$questionId' },
-            firstAcceptedAt: { $min: '$createdAt' },
-          },
-        },
-        {
-          $group: {
-            _id: '$_id.studentId',
-            solvedCount: { $sum: 1 },
-            lastSolvedAt: { $max: '$firstAcceptedAt' },
-          },
-        },
-        {
-          $sort: {
-            solvedCount: -1,
-            lastSolvedAt: 1,
-            _id: 1,
-          },
-        },
-      ]);
-
-      const studentIndex = leaderboard.findIndex(
-        (entry) => entry._id.toString() === userId.toString()
+      // Reuse shared college ranking snapshot (cached + singleflight) instead of scanning all submissions per student
+      const snapshot = await buildCollegeRankingsSnapshot(collegeId);
+      const myRankEntry = (snapshot.students || []).find(
+        (s) => s._id.toString() === userId.toString()
       );
-
-      if (studentIndex >= 0) {
-        collegeRank = studentIndex + 1;
+      if (myRankEntry) {
+        collegeRank = myRankEntry.collegeRank || collegeRank;
+        departmentRank = myRankEntry.departmentRank || collegeRank;
       } else {
-        // Not in leaderboard yet (0 solved)
-        collegeRank = leaderboard.length + 1;
-      }
-
-      // Department rank
-      if (departmentId) {
-        const deptStudents = await User.find({
-          collegeId,
-          departmentId,
-          role: 'student',
-          isActive: { $ne: false },
-        })
-          .select('_id')
-          .lean();
-
-        const deptStudentIdSet = new Set(deptStudents.map((s) => s._id.toString()));
-        const deptLeaderboard = leaderboard.filter((entry) =>
-          deptStudentIdSet.has(entry._id.toString())
-        );
-
-        const deptIndex = deptLeaderboard.findIndex(
-          (entry) => entry._id.toString() === userId.toString()
-        );
-
-        if (deptIndex >= 0) {
-          departmentRank = deptIndex + 1;
-        } else {
-          departmentRank = deptLeaderboard.length + 1;
-        }
-      } else {
-        departmentRank = collegeRank;
+        collegeRank = totalCollegeStudents;
+        departmentRank = totalDepartmentStudents;
       }
     }
 

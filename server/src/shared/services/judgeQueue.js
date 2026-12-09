@@ -55,8 +55,10 @@ let worker = null;
 let queueEvents = null;
 let bullConnection = null;
 let bullReady = false;
-let initAttempted = false;
+let initInProgress = false;
+let lastInitFailedAt = 0;
 let registeredExecutor = null;
+const REINIT_COOLDOWN_MS = 30000;
 
 const createBullConnection = () => {
   const redisUrl = process.env.REDIS_URL || 'redis://127.0.0.1:6379';
@@ -86,10 +88,12 @@ const createBullConnection = () => {
  */
 const initJudgeQueue = async (executorFn) => {
   registeredExecutor = executorFn;
-  if (initAttempted || process.env.DISABLE_BULLMQ === 'true') return;
-  initAttempted = true;
+  if (bullReady || initInProgress || process.env.DISABLE_BULLMQ === 'true') return;
+  if (lastInitFailedAt && Date.now() - lastInitFailedAt < REINIT_COOLDOWN_MS) return;
+  initInProgress = true;
 
   try {
+    await closeJudgeQueue();
     bullConnection = createBullConnection();
     await bullConnection.connect();
 
@@ -132,12 +136,17 @@ const initJudgeQueue = async (executorFn) => {
 
     await Promise.all([queueEvents.waitUntilReady(), worker.waitUntilReady()]);
     bullReady = true;
+    lastInitFailedAt = 0;
     console.log(`✅ Judge BullMQ worker ready (concurrency: ${JUDGE_CONCURRENCY})`);
   } catch (err) {
     bullReady = false;
+    lastInitFailedAt = Date.now();
+    await closeJudgeQueue();
     if (process.env.NODE_ENV !== 'test') {
       console.warn(`⚠️  Judge BullMQ unavailable (${err.message}). Using local bounded semaphore (concurrency: ${JUDGE_CONCURRENCY}).`);
     }
+  } finally {
+    initInProgress = false;
   }
 };
 
@@ -151,7 +160,7 @@ const enqueueJudgeExecution = async (payload, { priority = 5, executor } = {}) =
     throw new Error('No judge executor registered.');
   }
 
-  if (!initAttempted && process.env.DISABLE_BULLMQ !== 'true' && isRedisConnected()) {
+  if (!bullReady && !initInProgress && process.env.DISABLE_BULLMQ !== 'true' && isRedisConnected()) {
     await initJudgeQueue(execFn);
   }
 
