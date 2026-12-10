@@ -51,6 +51,7 @@ const createAssessment = async (userOrId, data) => {
     audience,
     registration,
     resultsVisibility,
+    revealFailedTestCase,
     status,
   } = data;
 
@@ -140,6 +141,7 @@ const createAssessment = async (userOrId, data) => {
     audience: audienceConfig,
     registration: registration || { required: false },
     resultsVisibility: resultsVisibility || 'after_end',
+    revealFailedTestCase: revealFailedTestCase === true,
     proctoringConfig: {
       maxWarnings: proctoringConfig?.maxWarnings !== undefined ? parseInt(proctoringConfig.maxWarnings, 10) : 2,
       forceFullscreen: proctoringConfig?.forceFullscreen !== undefined ? Boolean(proctoringConfig.forceFullscreen) : true,
@@ -384,6 +386,7 @@ const updateTeacherAssessment = async (userOrId, assessmentId, updateData) => {
     'audience',
     'registration',
     'resultsVisibility',
+    'revealFailedTestCase',
     'status',
   ];
 
@@ -434,6 +437,8 @@ const updateTeacherAssessment = async (userOrId, assessmentId, updateData) => {
           nextAudience.sections = nextAudience.sections.map((s) => String(s).trim().toUpperCase()).filter(Boolean);
         }
         assessment.audience = nextAudience;
+      } else if (field === 'revealFailedTestCase') {
+        assessment.revealFailedTestCase = updateData.revealFailedTestCase === true;
       } else {
         assessment[field] = updateData[field];
       }

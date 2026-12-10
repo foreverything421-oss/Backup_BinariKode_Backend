@@ -20,10 +20,41 @@ const sanitizeTestCaseResult = (tcResult) => {
   };
 };
 
+const REVEAL_MAX_BYTES = 65536;
+const clip = (value) => {
+  if (typeof value !== 'string') return { value, clipped: false };
+  if (Buffer.byteLength(value, 'utf8') <= REVEAL_MAX_BYTES) return { value, clipped: false };
+  return { value: Buffer.from(value, 'utf8').subarray(0, REVEAL_MAX_BYTES).toString('utf8'), clipped: true };
+};
+
+/**
+ * Full details of the first failing test case (LeetCode-style), size-capped so huge hidden inputs
+ * don't bloat the response. `truncated` tells the client the case can't be copied faithfully.
+ */
+const revealTestCaseResult = (entry) => {
+  const input = clip(entry.input);
+  const expected = clip(entry.expectedOutput);
+  const actual = clip(entry.actualOutput);
+  return {
+    ...entry,
+    input: input.value,
+    expectedOutput: expected.value,
+    actualOutput: actual.value,
+    truncated: input.clipped || expected.clipped || actual.clipped,
+  };
+};
+
 const submitAndEvaluateCode = async (
   questionId,
   user,
-  { sourceCode, language = 'java', questionOverride = null, collegeSettings = {} }
+  {
+    sourceCode,
+    language = 'java',
+    questionOverride = null,
+    collegeSettings = {},
+    // Practice reveals the first failing case even when hidden; assessments opt in per assessment
+    revealHidden = !questionOverride,
+  }
 ) => {
   if (!sourceCode || !sourceCode.trim()) {
     throw new ApiError(400, 'Source code is required.');
@@ -94,6 +125,16 @@ const submitAndEvaluateCode = async (
   let compileErrorOutput = null;
   let runtimeErrorOutput = null;
   const testResults = [];
+  let firstFailed = null; // { raw, position }
+
+  // Records a failed case: the list gets the sanitized entry, while the raw one (with the real
+  // stderr) is kept so the first failure can be revealed when allowed.
+  const pushFailure = (entry, rawError) => {
+    if (!firstFailed) {
+      firstFailed = { raw: { ...entry, error: rawError ?? entry.error }, position: testResults.length };
+    }
+    testResults.push(sanitizeTestCaseResult(entry));
+  };
 
   const batchResults = await runBatch(
     sourceCode,
@@ -119,34 +160,30 @@ const submitAndEvaluateCode = async (
     if (execRes.status === SUBMISSION_STATUS.COMPILE_ERROR) {
       overallStatus = SUBMISSION_STATUS.COMPILE_ERROR;
       compileErrorOutput = execRes.compile_output;
-      testResults.push(
-        sanitizeTestCaseResult({
-          testCaseIndex: i + 1,
-          passed: false,
-          isHidden: Boolean(tc.isHidden),
-          status: SUBMISSION_STATUS.COMPILE_ERROR,
-          error: execRes.compile_output || 'Compilation Error',
-          executionTimeMs: execRes.executionTimeMs,
-        })
-      );
+      pushFailure({
+        testCaseIndex: i + 1,
+        passed: false,
+        isHidden: Boolean(tc.isHidden),
+        status: SUBMISSION_STATUS.COMPILE_ERROR,
+        error: execRes.compile_output || 'Compilation Error',
+        executionTimeMs: execRes.executionTimeMs,
+      });
       break;
     }
 
     if (execRes.status === SUBMISSION_STATUS.TIME_LIMIT_EXCEEDED) {
       overallStatus = SUBMISSION_STATUS.TIME_LIMIT_EXCEEDED;
-      testResults.push(
-        sanitizeTestCaseResult({
-          testCaseIndex: i + 1,
-          passed: false,
-          isHidden: Boolean(tc.isHidden),
-          status: SUBMISSION_STATUS.TIME_LIMIT_EXCEEDED,
-          input: tc.input,
-          expectedOutput: tc.expectedOutput,
-          actualOutput: execRes.stdout || '',
-          error: 'Time Limit Exceeded',
-          executionTimeMs: execRes.executionTimeMs,
-        })
-      );
+      pushFailure({
+        testCaseIndex: i + 1,
+        passed: false,
+        isHidden: Boolean(tc.isHidden),
+        status: SUBMISSION_STATUS.TIME_LIMIT_EXCEEDED,
+        input: tc.input,
+        expectedOutput: tc.expectedOutput,
+        actualOutput: execRes.stdout || '',
+        error: 'Time Limit Exceeded',
+        executionTimeMs: execRes.executionTimeMs,
+      });
       break;
     }
 
@@ -154,8 +191,8 @@ const submitAndEvaluateCode = async (
       overallStatus = SUBMISSION_STATUS.RUNTIME_ERROR;
       // Never return raw stderr for hidden tests: code can print its stdin to stderr and leak the hidden input
       runtimeErrorOutput = tc.isHidden ? 'Runtime Error on a hidden test case' : execRes.stderr || 'Runtime Error';
-      testResults.push(
-        sanitizeTestCaseResult({
+      pushFailure(
+        {
           testCaseIndex: i + 1,
           passed: false,
           isHidden: Boolean(tc.isHidden),
@@ -165,7 +202,8 @@ const submitAndEvaluateCode = async (
           actualOutput: execRes.stdout || '',
           error: runtimeErrorOutput,
           executionTimeMs: execRes.executionTimeMs,
-        })
+        },
+        execRes.stderr || 'Runtime Error'
       );
       break;
     }
@@ -187,19 +225,28 @@ const submitAndEvaluateCode = async (
       if (overallStatus === SUBMISSION_STATUS.ACCEPTED) {
         overallStatus = SUBMISSION_STATUS.WRONG_ANSWER;
       }
-      testResults.push(
-        sanitizeTestCaseResult({
-          testCaseIndex: i + 1,
-          passed: false,
-          isHidden: Boolean(tc.isHidden),
-          status: SUBMISSION_STATUS.WRONG_ANSWER,
-          input: tc.input,
-          expectedOutput: tc.expectedOutput,
-          actualOutput: execRes.stdout,
-          error: 'Wrong Answer',
-          executionTimeMs: execRes.executionTimeMs,
-        })
-      );
+      pushFailure({
+        testCaseIndex: i + 1,
+        passed: false,
+        isHidden: Boolean(tc.isHidden),
+        status: SUBMISSION_STATUS.WRONG_ANSWER,
+        input: tc.input,
+        expectedOutput: tc.expectedOutput,
+        actualOutput: execRes.stdout || '',
+        error: 'Wrong Answer',
+        executionTimeMs: execRes.executionTimeMs,
+      });
+    }
+  }
+
+  // Only the FIRST failing case is ever revealed; later hidden failures stay sanitized
+  let firstFailedTest = null;
+  if (firstFailed) {
+    if (!firstFailed.raw.isHidden || revealHidden) {
+      firstFailedTest = revealTestCaseResult(firstFailed.raw);
+      testResults[firstFailed.position] = firstFailedTest;
+    } else {
+      firstFailedTest = testResults[firstFailed.position];
     }
   }
 
@@ -241,6 +288,7 @@ const submitAndEvaluateCode = async (
     totalTests: testCases.length,
     executionTimeMs: maxTimeMs,
     testResults,
+    firstFailedTest,
     evaluation: submission.evaluation,
     errorMessage: compileErrorOutput || runtimeErrorOutput || null,
     createdAt: submission.createdAt,
