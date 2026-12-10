@@ -480,6 +480,7 @@ const startAssessment = async (studentId, assessmentId, user) => {
     warningCount: session.warningCount,
     maxWarnings: assessment.proctoringConfig?.maxWarnings ?? 2,
     proctoringConfig: assessment.proctoringConfig,
+    revealFailedTestCase: Boolean(assessment.revealFailedTestCase),
     questions: questionsPayload,
     questionSubmissions: (session.submissions || []).map((sub) => ({
       questionId: sub.questionId,
@@ -530,7 +531,7 @@ const runAssessmentQuestionSample = async (
   studentId,
   assessmentId,
   questionId,
-  { sourceCode, language = 'java', customInput = '' }
+  { sourceCode, language = 'java', customInput = '', customMode = false, testCases }
 ) => {
   const session = await AssessmentSession.findOne({ assessmentId, studentId });
   if (!session) {
@@ -554,6 +555,8 @@ const runAssessmentQuestionSample = async (
     sourceCode,
     language,
     customInput,
+    customMode,
+    testCases,
     questionOverride: targetQuestion,
     sampleOnly: true,
   });
@@ -614,6 +617,8 @@ const submitAssessmentQuestionCode = async (
     sourceCode,
     language,
     questionOverride: targetQuestion,
+    // Teacher opt-in: show the first failing hidden case (input / expected / output) to the student
+    revealHidden: Boolean(assessment.revealFailedTestCase),
   });
 
   const maxQuestionPoints =
@@ -660,6 +665,7 @@ const submitAssessmentQuestionCode = async (
     maxQuestionPoints,
     executionTimeMs: evalRes.executionTimeMs,
     testResults: evalRes.testResults || [],
+    firstFailedTest: evalRes.firstFailedTest || null,
     errorMessage: evalRes.errorMessage || null,
   };
 };

@@ -213,6 +213,11 @@ const assessmentSchema = new mongoose.Schema(
       type: proctoringConfigSchema,
       default: () => ({}),
     },
+    // When true, a failed submit shows the first failing test case's input/expected/output even if hidden
+    revealFailedTestCase: {
+      type: Boolean,
+      default: false,
+    },
     status: {
       type: String,
       enum: Object.values(ASSESSMENT_STATUS),
