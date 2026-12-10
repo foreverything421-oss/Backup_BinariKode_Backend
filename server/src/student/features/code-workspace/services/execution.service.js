@@ -17,12 +17,110 @@ const sanitizeTestResult = (entry) => {
   };
 };
 
+const MAX_STUDENT_TEST_CASES = 10;
+const MAX_TEST_CASE_BYTES = 65536;
+const normalizeOutput = (s) => (s || '').replace(/\r\n/g, '\n').trim();
+
+const validateStudentTestCases = (testCases) => {
+  if (!Array.isArray(testCases) || testCases.length === 0 || testCases.length > MAX_STUDENT_TEST_CASES) {
+    throw new ApiError(400, `Provide between 1 and ${MAX_STUDENT_TEST_CASES} test cases.`);
+  }
+  return testCases.map((tc) => {
+    const input = tc?.input;
+    const expected = tc?.expectedOutput;
+    const hasExpected = expected !== undefined && expected !== null && expected !== '';
+    if (typeof input !== 'string' || Buffer.byteLength(input, 'utf8') > MAX_TEST_CASE_BYTES) {
+      throw new ApiError(400, 'Each test case input must be text of at most 64 KB.');
+    }
+    if (hasExpected && (typeof expected !== 'string' || Buffer.byteLength(expected, 'utf8') > MAX_TEST_CASE_BYTES)) {
+      throw new ApiError(400, 'Each expected output must be text of at most 64 KB.');
+    }
+    return { input, expectedOutput: hasExpected ? expected : null };
+  });
+};
+
+/**
+ * Runs the student's own test cases (input + optional expected output). Nothing here touches stored
+ * test cases, so no hidden data can leak; a verdict is only given where the student supplied an expectation.
+ */
+const runStudentTestCases = async (sourceCode, language, rawCases, timeLimitMs, memoryLimitKb) => {
+  const cases = validateStudentTestCases(rawCases);
+  const batch = await runBatch(sourceCode, language, cases.map((c) => c.input), timeLimitMs, memoryLimitKb, { priority: 1 });
+
+  const first = batch[0];
+  if (first?.status === SUBMISSION_STATUS.COMPILE_ERROR) {
+    return {
+      mode: 'testcases',
+      status: SUBMISSION_STATUS.COMPILE_ERROR,
+      compile_output: first.compile_output,
+      stderr: first.stderr,
+      stdout: '',
+      totalTests: cases.length,
+      testResults: [],
+    };
+  }
+
+  let overallStatus = SUBMISSION_STATUS.ACCEPTED;
+  let passedTests = 0;
+  let checkedTests = 0;
+  let maxTimeMs = 0;
+  const testResults = [];
+
+  for (let i = 0; i < cases.length; i++) {
+    const tc = cases[i];
+    const execRes = batch[i];
+    if (!execRes) {
+      testResults.push({ testCaseIndex: i + 1, input: tc.input, expectedOutput: tc.expectedOutput, passed: null, status: 'skipped', error: 'Not run (an earlier case failed)' });
+      continue;
+    }
+    maxTimeMs = Math.max(maxTimeMs, execRes.executionTimeMs || 0);
+
+    let status = execRes.status;
+    let passed = null;
+    if (status === SUBMISSION_STATUS.ACCEPTED && tc.expectedOutput !== null) {
+      checkedTests++;
+      passed = normalizeOutput(execRes.stdout) === normalizeOutput(tc.expectedOutput);
+      if (passed) passedTests++;
+      else status = SUBMISSION_STATUS.WRONG_ANSWER;
+    } else if (status !== SUBMISSION_STATUS.ACCEPTED) {
+      if (tc.expectedOutput !== null) checkedTests++;
+      passed = false;
+    }
+    if (status !== SUBMISSION_STATUS.ACCEPTED && overallStatus === SUBMISSION_STATUS.ACCEPTED) overallStatus = status;
+
+    testResults.push({
+      testCaseIndex: i + 1,
+      input: tc.input,
+      expectedOutput: tc.expectedOutput,
+      actualOutput: execRes.stdout || '',
+      stderr: execRes.stderr || '',
+      passed,
+      status,
+      error: status === SUBMISSION_STATUS.ACCEPTED ? undefined : status === SUBMISSION_STATUS.WRONG_ANSWER ? 'Wrong Answer' : execRes.stderr || status.replace(/_/g, ' '),
+      executionTimeMs: execRes.executionTimeMs,
+    });
+  }
+
+  return {
+    mode: 'testcases',
+    status: overallStatus,
+    passedTests,
+    checkedTests,
+    totalTests: cases.length,
+    testResults,
+    compile_output: '',
+    executionTimeMs: maxTimeMs,
+  };
+};
+
 const executeCustomCode = async (
   questionId,
   {
     sourceCode,
     language = 'java',
     customInput = '',
+    customMode = false,
+    testCases,
     expectedOutput,
     user = null,
     collegeSettings = {},
@@ -30,7 +128,10 @@ const executeCustomCode = async (
     sampleOnly = true,
   }
 ) => {
-  if (!sourceCode || !sourceCode.trim()) {
+  if (typeof customMode !== 'boolean' || typeof customInput !== 'string' || Buffer.byteLength(customInput, 'utf8') > 65536) {
+    throw new ApiError(400, 'Custom input must be text of at most 64 KB and custom mode must be a boolean.');
+  }
+  if (typeof sourceCode !== 'string' || !sourceCode.trim()) {
     throw new ApiError(400, 'Source code cannot be empty.');
   }
 
@@ -58,9 +159,16 @@ const executeCustomCode = async (
   const timeLimitMs = question.timeLimitMs || 5000;
   const memoryLimitKb = question.memoryLimitKb || 262144;
 
+  // Student-managed test case list (LeetCode-style "Testcase" panel)
+  if (testCases !== undefined) {
+    return runStudentTestCases(sourceCode, language, testCases, timeLimitMs, memoryLimitKb);
+  }
+
   // If user provided custom stdin, execute single run with their input (high priority = 1)
-  if (customInput && customInput.trim()) {
+  if (customMode || (customInput && customInput.trim())) {
     const result = await runCode(sourceCode, language, customInput, timeLimitMs, memoryLimitKb, { priority: 1 });
+
+    if (customMode) return { stdout: result.stdout, stderr: result.stderr, compile_output: result.compile_output, status: result.status, executionTimeMs: result.executionTimeMs };
 
     // Only match against PUBLIC examples or PUBLIC (non-hidden) test cases — never leak hidden test cases
     let targetExpected = expectedOutput;

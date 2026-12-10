@@ -10,7 +10,7 @@ const cacheService = require('../../../../shared/services/cacheService');
 const runCustomCode = asyncHandler(async (req, res) => {
   const { id } = req.params;
   const sourceCode = req.body.sourceCode || req.body.code;
-  const { language = 'java', customInput = '', expectedOutput } = req.body;
+  const { language = 'java', customInput = '', expectedOutput, testCases } = req.body;
 
   const userKey = req.user?._id ? req.user._id.toString() : req.ip;
   const lockKey = `lock:exec:${userKey}`;
@@ -30,6 +30,7 @@ const runCustomCode = asyncHandler(async (req, res) => {
       sourceCode,
       language,
       customInput,
+      testCases,
       expectedOutput,
       user: req.user,
       collegeSettings: req.tenant?.settings,

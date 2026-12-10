@@ -1,3 +1,6 @@
+import ConsoleResizeHandle from '@/shared/components/ConsoleResizeHandle';
+import TestCasePanel, { TestCaseRunResults, FailedTestCaseCard } from '@/shared/components/TestCasePanel';
+import { casesFromExamples, addCase, MAX_TEST_CASES } from '@/shared/components/testCaseUtils';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import Editor from '@monaco-editor/react';
@@ -88,6 +91,9 @@ const StudentExamWorkspacePage = () => {
 
   // Per-question isolated Run & Submit Code states (keyed by questionId)
   const [runningByQ, setRunningByQ] = useState({}); // { [qId]: 'run' | 'submit' | null }
+  const [customCasesByQ, setCustomCasesByQ] = useState({}); // { [qId]: [{ input, expectedOutput }] }
+  const [caseFocusByQ, setCaseFocusByQ] = useState({}); // { [qId]: { index } }
+  const [customResultsByQ, setCustomResultsByQ] = useState({});
   const [runResultsByQ, setRunResultsByQ] = useState({}); // { [qId]: result }
   const [submitResultsByQ, setSubmitResultsByQ] = useState({}); // { [qId]: result }
   const [consoleOpenByQ, setConsoleOpenByQ] = useState({}); // { [qId]: boolean }
@@ -385,8 +391,30 @@ const StudentExamWorkspacePage = () => {
     handleCodeChange(newTemplate, newL, qId);
   };
 
+  // Student's own test cases for a question; defaults to the question's examples
+  const getCasesForQuestion = (question) => {
+    if (!question) return [];
+    const saved = customCasesByQ[question._id];
+    if (saved?.length) return saved;
+    const fromExamples = casesFromExamples(question.examples);
+    return fromExamples.length ? fromExamples : [{ input: '', expectedOutput: '' }];
+  };
+
+  // "Add as test case" from a failed submission
+  const handleAddTestCase = (question, testCase) => {
+    const added = addCase(getCasesForQuestion(question), testCase);
+    if (!added) {
+      toast.error(`You can keep at most ${MAX_TEST_CASES} test cases. Remove one first.`);
+      return;
+    }
+    setCustomCasesByQ((prev) => ({ ...prev, [question._id]: added.cases }));
+    setCaseFocusByQ((prev) => ({ ...prev, [question._id]: { index: added.index } }));
+    setConsoleTabByQ((prev) => ({ ...prev, [question._id]: 'custom' }));
+    toast.success(`Added as Case ${added.index + 1}. Click "Run test cases" to try it.`);
+  };
+
   // 6a. Run Sample Test Cases for Current Question ONLY
-  const handleRunSample = async () => {
+  const handleRunSample = async (customMode = false) => {
     const currentQ = sessionData?.questions?.[currentQuestionIdx];
     if (!currentQ) return;
 
@@ -399,16 +427,21 @@ const StudentExamWorkspacePage = () => {
       return;
     }
 
-    setRunningByQ((prev) => ({ ...prev, [targetQId]: 'run' }));
-    setConsoleTabByQ((prev) => ({ ...prev, [targetQId]: 'run' }));
+    setRunningByQ((prev) => ({ ...prev, [targetQId]: customMode ? 'custom' : 'run' }));
+    setConsoleTabByQ((prev) => ({ ...prev, [targetQId]: customMode ? 'custom' : 'run' }));
     setConsoleOpenByQ((prev) => ({ ...prev, [targetQId]: true }));
 
     try {
       const res = await studentService.runAssessmentQuestion(id, targetQId, {
         sourceCode,
         language,
+        ...(customMode ? { testCases: getCasesForQuestion(currentQ) } : {}),
       });
       const result = res.data.data;
+      if (customMode) {
+        setCustomResultsByQ(prev => ({ ...prev, [targetQId]: result }));
+        return;
+      }
       setRunResultsByQ((prev) => ({ ...prev, [targetQId]: result }));
       if (result.status === 'accepted') {
         toast.success(
@@ -1021,7 +1054,7 @@ const StudentExamWorkspacePage = () => {
 
               <button
                 type="button"
-                onClick={handleRunSample}
+                onClick={() => handleRunSample(false)}
                 disabled={Boolean(currentRunning)}
                 className="btn-secondary btn-sm py-1 px-3 text-xs flex items-center gap-1.5 cursor-pointer font-semibold"
                 title="Run against visible sample test cases"
@@ -1086,9 +1119,21 @@ const StudentExamWorkspacePage = () => {
 
           {/* Per-Question Bottom Console Drawer (Sample Run + Submit Code Results) */}
           {isCurrentConsoleOpen && (
-            <div className="h-56 border-t border-[#e0dbce] dark:border-[#292524] bg-[#f6f4ee] dark:bg-[#141210] flex flex-col flex-shrink-0 animate-slide-up">
-              <div className="px-4 py-1.5 border-b border-[#e0dbce] dark:border-[#292524] flex items-center justify-between text-xs font-ibm-mono">
-                <div className="flex items-center gap-2">
+            <div className="h-56 overflow-hidden border-t border-[#e0dbce] dark:border-[#292524] bg-[#f6f4ee] dark:bg-[#141210] flex flex-col flex-shrink-0 animate-slide-up">
+              <ConsoleResizeHandle />
+              <div className="shrink-0 flex-wrap px-4 py-1.5 border-b border-[#e0dbce] dark:border-[#292524] flex items-center justify-between text-xs font-ibm-mono">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setConsoleTabByQ((prev) => ({ ...prev, [qId]: 'custom' }))}
+                    className={`px-2.5 py-0.5 rounded font-semibold cursor-pointer ${
+                      currentConsoleTab === 'custom'
+                        ? 'bg-white dark:bg-[#1c1917] text-stone-900 dark:text-stone-100 border border-[#e0dbce] dark:border-[#292524]'
+                        : 'text-stone-500 hover:text-stone-800 dark:hover:text-stone-200'
+                    }`}
+                  >
+                    Testcases ({getCasesForQuestion(currentQ).length})
+                  </button>
                   <button
                     type="button"
                     onClick={() => setConsoleTabByQ((prev) => ({ ...prev, [qId]: 'run' }))}
@@ -1148,7 +1193,23 @@ const StudentExamWorkspacePage = () => {
               </div>
 
               <div className="flex-1 p-3 overflow-y-auto font-ibm-mono text-xs">
-                {currentRunning ? (
+                {currentConsoleTab === 'custom' ? (
+                  <div className="space-y-3">
+                    <TestCasePanel
+                      cases={getCasesForQuestion(currentQ)}
+                      onChange={(next) => setCustomCasesByQ((prev) => ({ ...prev, [qId]: next }))}
+                      focusRequest={caseFocusByQ[qId] || null}
+                      disabled={Boolean(currentRunning)}
+                    />
+                    <div className="flex flex-wrap items-center gap-3">
+                      <button type="button" className="btn-primary btn-sm" disabled={Boolean(currentRunning)} onClick={() => handleRunSample(true)}>
+                        {currentRunning === 'custom' ? 'Running…' : 'Run test cases'}
+                      </button>
+                      <span className="text-stone-500 font-ibm-sans">These runs do not affect your score.</span>
+                    </div>
+                    {customResultsByQ[qId] && <TestCaseRunResults result={customResultsByQ[qId]} />}
+                  </div>
+                ) : currentRunning ? (
                   <div className="text-stone-500 flex items-center gap-2 py-4">
                     <div className="spinner w-4 h-4" />
                     {currentRunning === 'run'
@@ -1184,7 +1245,15 @@ const StudentExamWorkspacePage = () => {
                         )}
                       </div>
 
-                      {currentSubmitResult.errorMessage && (
+                      {!currentSubmitResult.allPassed && (
+                        <FailedTestCaseCard
+                          failed={currentSubmitResult.firstFailedTest}
+                          totalTests={currentSubmitResult.totalTests}
+                          onAddTestCase={(tc) => handleAddTestCase(currentQ, tc)}
+                        />
+                      )}
+
+                      {!currentSubmitResult.firstFailedTest && currentSubmitResult.errorMessage && (
                         <pre className="bg-red-50 dark:bg-red-950/40 p-2 rounded border border-red-200 dark:border-red-800 text-red-700 dark:text-red-400 whitespace-pre-wrap text-[11px]">
                           {currentSubmitResult.errorMessage}
                         </pre>
@@ -1220,7 +1289,7 @@ const StudentExamWorkspacePage = () => {
                                     {t.passed ? 'Passed' : t.error || 'Failed'}
                                   </span>
                                 </div>
-                                {!t.isHidden && !t.passed && t.expectedOutput !== undefined && (
+                                {!t.isHidden && !t.passed && t.expectedOutput !== undefined && t.testCaseIndex !== currentSubmitResult.firstFailedTest?.testCaseIndex && (
                                   <div className="mt-1.5 space-y-1 text-[11px]">
                                     {t.input !== undefined && (
                                       <div className="text-stone-500 truncate">

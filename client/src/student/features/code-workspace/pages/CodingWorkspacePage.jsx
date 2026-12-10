@@ -1,4 +1,7 @@
 import { useState, useEffect } from 'react';
+import ConsoleResizeHandle from '@/shared/components/ConsoleResizeHandle';
+import TestCasePanel, { TestCaseRunResults, FailedTestCaseCard } from '@/shared/components/TestCasePanel';
+import { casesFromExamples, addCase, MAX_TEST_CASES } from '@/shared/components/testCaseUtils';
 import { useParams, Link } from 'react-router-dom';
 import Editor from '@monaco-editor/react';
 import {
@@ -21,7 +24,9 @@ const CodingWorkspacePage = () => {
   const [language, setLanguage] = useState('java');
   const [code, setCode] = useState('');
   const [fontSize] = useState(14);
-  const [customInput, setCustomInput] = useState('');
+  // LeetCode-style test case list (persisted per question in this browser)
+  const [testCases, setTestCases] = useState([{ input: '', expectedOutput: '' }]);
+  const [caseFocus, setCaseFocus] = useState(null);
 
   // Execution states
   const [activeTab, setActiveTab] = useState('problem'); // problem | submissions
@@ -61,9 +66,12 @@ const CodingWorkspacePage = () => {
         setCode(initialCode);
         setCodeByLang({ java: initialCode });
 
-        if (q.examples?.length > 0) {
-          setCustomInput(q.examples[0].input || '');
-        }
+        let saved = null;
+        try {
+          saved = JSON.parse(localStorage.getItem(`testcases:${id}`) || 'null');
+        } catch { /* ignore corrupt storage */ }
+        const initialCases = Array.isArray(saved) && saved.length ? saved.slice(0, MAX_TEST_CASES) : casesFromExamples(q.examples);
+        setTestCases(initialCases.length ? initialCases : [{ input: '', expectedOutput: '' }]);
       } catch (err) {
         toast.error('Failed to load coding challenge.');
       } finally {
@@ -94,6 +102,27 @@ const CodingWorkspacePage = () => {
   };
 
   // Run custom input
+  const updateTestCases = (next) => {
+    setTestCases(next);
+    try {
+      localStorage.setItem(`testcases:${id}`, JSON.stringify(next));
+    } catch { /* storage full or disabled */ }
+  };
+
+  // "Add as test case" from a failed submission: append it, open the Testcase tab and focus it
+  const handleAddTestCase = (testCase) => {
+    const added = addCase(testCases, testCase);
+    if (!added) {
+      toast.error(`You can keep at most ${MAX_TEST_CASES} test cases. Remove one first.`);
+      return;
+    }
+    updateTestCases(added.cases);
+    setCaseFocus({ index: added.index });
+    setBottomTab('custom');
+    setIsConsoleOpen(true);
+    toast.success(`Added as Case ${added.index + 1}. Click Run to test it.`);
+  };
+
   const handleRun = async () => {
     if (!code.trim()) {
       toast.error('Please write some code before running.');
@@ -108,15 +137,16 @@ const CodingWorkspacePage = () => {
       const res = await studentService.runCode(id, {
         sourceCode: code,
         language,
-        customInput,
+        testCases,
       });
-      setRunResult(res.data.data);
-      if (res.data.data.status === 'compile_error') {
+      const data = res.data.data;
+      setRunResult(data);
+      if (data.status === 'compile_error') {
         toast.error('Compilation Error');
-      } else if (res.data.data.status === 'runtime_error') {
-        toast.error('Runtime Error');
+      } else if (data.status === 'accepted') {
+        toast.success(data.checkedTests ? `All ${data.checkedTests} checked cases passed` : 'Execution completed');
       } else {
-        toast.success('Execution completed');
+        toast.error(data.status.replace(/_/g, ' '));
       }
     } catch (err) {
       toast.error(err.response?.data?.message || err.message || 'Execution failed.');
@@ -443,12 +473,13 @@ const CodingWorkspacePage = () => {
 
           {/* Bottom Console Drawer */}
           <div
-            className={`border-t border-[#e0dbce] dark:border-[#292524] bg-white dark:bg-[#141210] flex flex-col transition-all duration-200 ${
+            className={`border-t border-[#e0dbce] dark:border-[#292524] bg-white dark:bg-[#141210] flex flex-col shrink-0 overflow-hidden ${
               isConsoleOpen ? 'h-64' : 'h-10'
             }`}
           >
+            <ConsoleResizeHandle open={isConsoleOpen} />
             {/* Console Header Bar */}
-            <div className="h-10 bg-[#faf8f4] dark:bg-[#1c1917] px-4 flex items-center justify-between border-b border-[#e0dbce] dark:border-[#292524] text-xs">
+            <div className="h-10 shrink-0 bg-[#faf8f4] dark:bg-[#1c1917] px-4 flex items-center justify-between border-b border-[#e0dbce] dark:border-[#292524] text-xs">
               <div className="flex items-center gap-4">
                 <button
                   onClick={() => { setBottomTab('run'); setIsConsoleOpen(true); }}
@@ -472,7 +503,7 @@ const CodingWorkspacePage = () => {
                     bottomTab === 'custom' ? 'text-amber-800 dark:text-amber-400 font-bold border-b-2 border-amber-600 dark:border-amber-500 py-2' : 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200 py-2'
                   }`}
                 >
-                  Custom Stdin Input
+                  Testcase ({testCases.length})
                 </button>
               </div>
 
@@ -494,6 +525,8 @@ const CodingWorkspacePage = () => {
                       <div className="text-stone-500 dark:text-stone-400 flex items-center gap-2">
                         <div className="spinner w-4 h-4 border-stone-300 dark:border-stone-700 border-t-amber-600 dark:border-t-amber-500" /> Running your code...
                       </div>
+                    ) : runResult?.mode === 'testcases' ? (
+                      <TestCaseRunResults result={runResult} />
                     ) : runResult ? (
                       <div className="space-y-3">
                         <div className="flex items-center justify-between text-stone-500 dark:text-stone-400 border-b border-[#e0dbce] dark:border-[#292524] pb-2">
@@ -616,7 +649,15 @@ const CodingWorkspacePage = () => {
                           </span>
                         </div>
 
-                        {submissionResult.errorMessage && (
+                        {submissionResult.status !== 'accepted' && (
+                          <FailedTestCaseCard
+                            failed={submissionResult.firstFailedTest}
+                            totalTests={submissionResult.totalTests}
+                            onAddTestCase={handleAddTestCase}
+                          />
+                        )}
+
+                        {!submissionResult.firstFailedTest && submissionResult.errorMessage && (
                           <pre className="bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/40 p-2.5 rounded text-rose-700 dark:text-rose-400 whitespace-pre-wrap font-ibm-mono">
                             {submissionResult.errorMessage}
                           </pre>
@@ -644,7 +685,7 @@ const CodingWorkspacePage = () => {
                                   {t.passed ? 'Passed' : t.error || 'Failed'}
                                 </span>
                               </div>
-                              {!t.passed && (t.input !== undefined || t.expectedOutput !== undefined || t.actualOutput !== undefined || t.error) && (
+                              {!t.passed && t.testCaseIndex !== submissionResult.firstFailedTest?.testCaseIndex && (t.input !== undefined || t.expectedOutput !== undefined || t.actualOutput !== undefined || t.error) && (
                                 <div className="mt-2 pt-2 border-t border-rose-200/60 dark:border-rose-900/40 space-y-1.5 text-xs">
                                   {t.input !== undefined && (
                                     <div>
@@ -691,15 +732,11 @@ const CodingWorkspacePage = () => {
                 )}
 
                 {bottomTab === 'custom' && (
-                  <div className="space-y-2 font-ibm-sans">
-                    <span className="text-stone-700 dark:text-stone-300 font-medium block">Custom Standard Input (stdin):</span>
-                    <textarea
-                      rows={4}
-                      value={customInput}
-                      onChange={(e) => setCustomInput(e.target.value)}
-                      placeholder="Enter values to feed into standard input..."
-                      className="w-full bg-white dark:bg-[#141210] border border-[#e0dbce] dark:border-[#292524] rounded-lg p-2.5 text-stone-900 dark:text-stone-100 font-ibm-mono text-xs outline-none focus:border-amber-600 focus:ring-1 focus:ring-amber-500/20 shadow-sm"
-                    />
+                  <div className="space-y-2">
+                    <TestCasePanel cases={testCases} onChange={updateTestCases} focusRequest={caseFocus} disabled={running} />
+                    <p className="text-[11px] text-stone-500 dark:text-stone-400 font-ibm-sans">
+                      Run executes every case above. Add an expected output to get a pass/fail verdict.
+                    </p>
                   </div>
                 )}
               </div>
