@@ -12,6 +12,7 @@ import toast from 'react-hot-toast';
 
 const NAV_ITEMS = {
   super_admin: [
+    { to: '/admin/questions', icon: BookOpen, label: 'Questions' },
     { to: '/admin', icon: Building2, label: 'Organizations Hub', exact: true },
     { to: '/admin/assessments', icon: FileCheck, label: 'Assessments' },
     { to: '/admin/departments', icon: BookOpen, label: 'Departments' },

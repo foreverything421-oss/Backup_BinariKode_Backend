@@ -33,7 +33,7 @@ int main() {
     return 0;
 }`;
 
-const QuestionFormPage = () => {
+const QuestionFormPage = ({ questionService = teacherService, basePath = '/teacher/questions' }) => {
   const { id } = useParams();
   const isEditing = Boolean(id);
   const navigate = useNavigate();
@@ -76,7 +76,7 @@ const QuestionFormPage = () => {
     if (isEditing) {
       const fetchQuestion = async () => {
         try {
-          const res = await teacherService.getQuestion(id);
+          const res = await questionService.getQuestion(id);
           const q = res.data.data;
           setFormData({
             title: q.title || '',
@@ -100,7 +100,7 @@ const QuestionFormPage = () => {
           });
         } catch (err) {
           toast.error('Failed to load question details.');
-          navigate('/teacher/questions');
+          navigate(basePath);
         } finally {
           setLoading(false);
         }
@@ -198,13 +198,13 @@ const QuestionFormPage = () => {
 
     try {
       if (isEditing) {
-        await teacherService.updateQuestion(id, payload);
+        await questionService.updateQuestion(id, payload);
         toast.success('Question updated successfully!');
       } else {
-        await teacherService.createQuestion(payload);
+        await questionService.createQuestion(payload);
         toast.success('Question created successfully!');
       }
-      navigate('/teacher/questions');
+      navigate(basePath);
     } catch (err) {
       toast.error(err.response?.data?.message || err.message || 'Failed to save question.');
     } finally {
@@ -227,7 +227,7 @@ const QuestionFormPage = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#e0dbce] dark:border-[#292524] pb-5">
         <div className="flex items-center gap-3">
           <Link
-            to="/teacher/questions"
+            to={basePath}
             className="p-2 rounded-lg bg-white dark:bg-[#141210] border border-[#e0dbce] dark:border-[#292524] text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-[#edeae1] dark:hover:bg-[#1c1917] transition-colors"
           >
             <ArrowLeft size={18} />
@@ -619,7 +619,7 @@ const QuestionFormPage = () => {
 
       {/* Floating Bottom Actions */}
       <div className="sticky bottom-4 z-20 bg-white/95 dark:bg-[#141210]/95 backdrop-blur-md border border-[#e0dbce] dark:border-[#292524] rounded-xl p-4 flex items-center justify-between shadow-lg">
-        <Link to="/teacher/questions" className="btn-secondary text-xs">
+        <Link to={basePath} className="btn-secondary text-xs">
           Discard & Back
         </Link>
         <div className="flex items-center gap-3">

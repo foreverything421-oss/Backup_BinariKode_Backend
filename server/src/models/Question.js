@@ -108,7 +108,7 @@ const questionSchema = new mongoose.Schema(
     createdBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
-      required: true,
+      default: null, // Platform practice questions have no faculty author.
     },
     status: {
       type: String,

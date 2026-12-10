@@ -1,4 +1,5 @@
 import { Routes, Route } from 'react-router-dom';
+import PlatformQuestionsPage, { PlatformQuestionForm } from '../features/questions/PlatformQuestionsPage';
 import NotificationsPage from '@/shared/pages/NotificationsPage';
 import DashboardLayout from '@/shared/layout/DashboardLayout';
 import AdminDashboardPage from '../features/dashboard/pages/AdminDashboardPage';
@@ -12,6 +13,9 @@ import TeacherAssessmentResultsPage from '@/teacher/features/assessments/pages/T
 export const AdminRoutes = () => (
   <DashboardLayout>
     <Routes>
+      <Route path="/questions" element={<PlatformQuestionsPage />} />
+      <Route path="/questions/new" element={<PlatformQuestionForm />} />
+      <Route path="/questions/:id/edit" element={<PlatformQuestionForm />} />
       <Route path="/" element={<AdminDashboardPage />} />
       <Route path="/assessments" element={<AdminAssessmentListPage />} />
       <Route path="/assessments/:id/results" element={<TeacherAssessmentResultsPage />} />
