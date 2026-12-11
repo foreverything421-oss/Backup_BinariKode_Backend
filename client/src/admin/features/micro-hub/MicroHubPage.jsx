@@ -48,7 +48,7 @@ export default function MicroHubPage() {
   };
   const openWorkspace = (path) => {
     localStorage.setItem('collegeCode', selected.code);
-    window.location.assign(`${path}?college=${encodeURIComponent(selected.code)}`);
+    window.location.assign(`${path}${path.includes('?') ? '&' : '?'}college=${encodeURIComponent(selected.code)}`);
   };
   return <div className="space-y-6">
     <div><h1 className="text-2xl font-bold">Micro Hub</h1><p className="text-sm text-stone-500 mt-2">An isolated workspace for your students, co-admins, and assessments.</p></div>
@@ -62,7 +62,7 @@ export default function MicroHubPage() {
     {hubs.length > 0 && <div className="card space-y-4">
       <label className="block">Selected hub<select aria-label="Selected hub" className="input mt-1" value={hubId} disabled={busy || !isSuper} onChange={(event) => setHubId(event.target.value)}>{hubs.map((hub) => <option value={hub._id} key={hub._id}>{hub.name}</option>)}</select></label>
       <p className="text-sm text-stone-500">Questions, assessments, students, and results stay inside this hub.</p>
-      <div className="flex gap-3 flex-wrap"><button disabled={!selected} className="btn-primary" onClick={() => openWorkspace('/teacher/tests')}>Manage assessments</button><button disabled={!selected} className="btn-secondary" onClick={() => openWorkspace('/teacher/questions')}>Manage questions</button></div>
+      <div className="flex gap-3 flex-wrap"><button disabled={!selected} className="btn-primary" onClick={() => openWorkspace('/teacher/tests')}>Manage assessments</button><button disabled={!selected} className="btn-secondary" onClick={() => openWorkspace(isSuper ? `/admin/questions?collegeId=${selected._id}&hub=1` : '/teacher/questions')}>Manage questions</button></div>
     </div>}
     {isSuper && hubId && <>
       <form className="card space-y-4" onSubmit={(event) => {

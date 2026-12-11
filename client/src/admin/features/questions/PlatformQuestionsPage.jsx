@@ -20,7 +20,13 @@ export function PlatformQuestionForm() {
 export default function PlatformQuestionsPage() {
   const { user } = useAuth();
   const [colleges, setColleges] = useState([]);
-  const [collegeId, setCollegeId] = useState('');
+  const [params, setParams] = useSearchParams();
+  const collegeId = params.get('collegeId') || '';
+  const setCollegeId = (value) => {
+    const next = new URLSearchParams(params);
+    if (value) next.set('collegeId', value); else next.delete('collegeId');
+    setParams(next, { replace: true });
+  };
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [result, setResult] = useState(null);

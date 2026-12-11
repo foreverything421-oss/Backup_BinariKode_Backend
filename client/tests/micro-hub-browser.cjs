@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const { chromium } = require(process.env.ASSESSMENT_PLAYWRIGHT_MODULE || 'playwright-core');
 const base = process.env.ASSESSMENT_BROWSER_URL || 'http://127.0.0.1:5178';
-const hub = { _id: 'hub1', name: 'Interview Hub', code: 'hub-interview', kind: 'micro_hub' };
+const hub = { _id: 'hub1', name: 'Interview Hub', code: 'hub-interview', kind: 'micro_hub', status: 'active' };
 
 async function main() {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', headless: true, args: ['--no-sandbox'] });
@@ -12,7 +12,7 @@ async function main() {
       const page = await context.newPage();
       let role = initialRole; let hubs = []; const members = []; const requests = []; const errors = [];
       const user = () => ({ _id: 'member1', fullName: 'Hub Member', email: 'member@example.net', role,
-        tenantKind: role === 'super_admin' ? 'college' : 'micro_hub', collegeCode: hub.code, collegeId: hub._id });
+        tenantKind: 'micro_hub', collegeCode: hub.code, collegeId: hub._id });
       page.on('pageerror', (error) => errors.push(error.message));
       await page.route('**/*', async (route) => {
         const request = route.request();
@@ -24,7 +24,14 @@ async function main() {
           data = user();
         } else if (path.endsWith('/platform/micro-hubs')) {
           if (request.method() === 'POST') { hubs.push(hub); data = hub; } else data = hubs;
-        } else if (path.endsWith('/invitations')) {
+        } else if (path.endsWith('/platform/colleges')) data = { colleges: [hub, { _id: 'college1', name: 'Example College', code: 'example-college', kind: 'college', status: 'active' }], pagination: { totalPages: 1 } };
+        else if (path.endsWith('/platform/questions')) data = { questions: [{ _id: 'bank1', title: 'Platform bank question', difficulty: 'Easy', status: 'published', collegeId: 'college1' }], pagination: { total: 2040, totalPages: 82 } };
+        else if (path.endsWith('/teacher/assessments/audience-options')) data = { departments: [], passingYears: [], sections: [] };
+        else if (path.endsWith('/teacher/questions/tags')) data = { tags: [] };
+        else if (path.endsWith('/teacher/questions')) data = { questions: [{ _id: 'abcdefabcdefabcdefabcdef', title: request.headers()['x-college-code'] === 'example-college' ? 'College-only question' : 'Hub-only question', difficulty: 'Easy' }], pagination: { page: 1, total: 1, totalPages: 1 } };
+        else if (path.endsWith('/admin/departments')) data = [];
+        else if (path.endsWith('/admin/assessments')) data = { assessments: [{ _id: 'other-exam', title: 'Other institution live exam', liveStatus: 'live', durationMinutes: 30, collegeId: { _id: 'other-college', name: 'Other institution' }, startTime: new Date(), endTime: new Date(Date.now() + 3600000) }], pagination: { page: 1, total: 1, totalPages: 1 } };
+        else if (path.endsWith('/invitations')) {
           if (request.method() === 'POST') {
             const body = request.postDataJSON(); requests.push(body);
             data = { _id: 'invite1', ...body, isActive: true, status: 'invited', provisioned: false }; members.push(data);
@@ -38,7 +45,10 @@ async function main() {
           else { role = registrationRole; data = { requiresVerification: false, user: user(), token: 'fixture-token' }; }
         } else if (path.endsWith('/auth/verify-otp')) { role = registrationRole; data = { user: user(), token: 'fixture-token' }; }
         else if (path.endsWith('/student/assessments')) data = { live: [], upcoming: [{ _id: 'exam1', title: 'Hub interview assessment', startTime: new Date(Date.now() + 60000), endTime: new Date(Date.now() + 3600000), durationMinutes: 30, questionCount: 2, totalPoints: 40 }], past: [] };
-        else if (path.endsWith('/teacher/assessments')) data = { assessments: [], pagination: { totalPages: 1 } };
+        else if (path.endsWith('/teacher/assessments')) {
+          if (request.method() === 'POST') { requests.push(request.postDataJSON()); data = { _id: 'created-assessment' }; }
+          else data = { assessments: [], pagination: { totalPages: 1 } };
+        }
         else if (path.includes('notifications')) data = { items: [], unreadCount: 0 };
         return route.fulfill({ json: { success: true, data } });
       });
@@ -69,15 +79,43 @@ async function main() {
     await admin.page.getByRole('button', { name: 'Manage assessments', exact: true }).click();
     await admin.page.waitForURL('**/teacher/tests?college=hub-interview');
     assert.equal(await admin.page.evaluate(() => localStorage.getItem('collegeCode')), hub.code);
+    await admin.page.setViewportSize({ width: 1440, height: 1000 });
+    await admin.page.getByRole('link', { name: 'Registered Users', exact: true }).waitFor();
+    for (const name of ['Registered Users', 'Authorized Emails', 'Departments']) {
+      assert.equal(await admin.page.getByRole('link', { name, exact: true }).count(), 1);
+    }
+    assert.equal(await admin.page.getByRole('link', { name: 'Questions', exact: true }).getAttribute('href'), '/admin/questions');
+    assert.equal(await admin.page.getByRole('link', { name: 'Assessments', exact: true }).getAttribute('href'), '/admin/assessments');
+    await admin.page.goto(`${base}/teacher/questions`);
+    await admin.page.waitForURL('**/admin/questions');
+    await admin.page.getByText('Platform bank question', { exact: true }).waitFor();
+    await admin.page.getByLabel('College', { exact: true }).selectOption('hub1');
+    await admin.page.getByRole('link', { name: 'Questions', exact: true }).click();
+    await admin.page.waitForURL('**/admin/questions');
+    await admin.page.waitForFunction(() => document.querySelector('select[aria-label=College]')?.value === '');
+    assert.equal(await admin.page.getByLabel('College', { exact: true }).inputValue(), '');
+    await admin.page.goto(`${base}/teacher/tests/new?college=${hub.code}`);
+    await admin.page.getByLabel('Assessment destination', { exact: true }).selectOption('hub1');
+    await admin.page.getByLabel('Assessment audience', { exact: true }).selectOption('college');
+    await admin.page.getByLabel('Assessment destination', { exact: true }).selectOption('college1');
+    await admin.page.getByPlaceholder('e.g. Midterm Coding Assessment - Data Structures').fill('Targeted college assessment');
+    await admin.page.getByText('College-only question', { exact: true }).click();
+    await admin.page.getByRole('button', { name: 'Publish & Schedule', exact: true }).click();
+    await admin.page.waitForURL('**/admin/assessments');
+    await admin.page.getByText('Other institution live exam', { exact: true }).waitFor();
+    assert.equal(admin.requests.at(-1).targetCollegeId, 'college1');
     assert.deepEqual(admin.errors, []);
     await admin.context.close();
-    console.log('PASS super admin hub creation, email/OTP policy, revocation, mobile layout, and editor navigation');
+    console.log('PASS super admin hub creation, restored navigation, global questions/assessments, and audience selection');
 
     const coadmin = await session('college_admin');
     await coadmin.page.goto(`${base}/admin`);
     await coadmin.page.getByRole('button', { name: 'Manage assessments', exact: true }).waitFor();
     assert.equal(await coadmin.page.getByRole('heading', { name: 'Onboard by email' }).count(), 0);
     assert.equal(await coadmin.page.getByRole('button', { name: 'Create Micro Hub' }).count(), 0);
+    await coadmin.page.goto(`${base}/teacher/tests/new`);
+    await coadmin.page.getByPlaceholder('e.g. Midterm Coding Assessment - Data Structures').waitFor();
+    assert.equal(await coadmin.page.getByLabel('Assessment destination', { exact: true }).count(), 0);
     assert.deepEqual(coadmin.errors, []);
     await coadmin.context.close();
     console.log('PASS co-admin workspace excludes platform onboarding controls');

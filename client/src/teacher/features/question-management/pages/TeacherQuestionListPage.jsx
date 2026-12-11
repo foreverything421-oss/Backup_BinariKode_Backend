@@ -1,5 +1,6 @@
+import { useAuth } from '@/auth/hooks/useAuth';
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { Navigate, Link } from 'react-router-dom';
 import {
   Plus, Filter, RefreshCw,
   Search, BookOpen, Terminal,
@@ -11,7 +12,7 @@ import toast from 'react-hot-toast';
 
 const PAGE_SIZE = 30;
 
-const TeacherQuestionListPage = () => {
+const TenantQuestionListPage = () => {
   const [questions, setQuestions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -266,4 +267,7 @@ const TeacherQuestionListPage = () => {
   );
 };
 
-export default TeacherQuestionListPage;
+export default function TeacherQuestionListPage() {
+  const { user } = useAuth();
+  return user?.role === 'super_admin' ? <Navigate to="/admin/questions" replace /> : <TenantQuestionListPage />;
+}

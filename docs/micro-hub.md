@@ -35,3 +35,9 @@ ASSESSMENT_PLAYWRIGHT_MODULE=/path/to/playwright-core ASSESSMENT_BROWSER_URL=htt
 The backend builds the sparse unique hub-email index before accepting traffic. This prevents concurrent invitations from assigning one email to two hubs. Existing college records receive the default `college` kind; no tenant data is copied or merged.
 
 Security review covers tenant selection and cached assessment eligibility, server-assigned roles, no-OTP request injection, revocation of active sessions and pending OTPs, duplicate invitations, expired/suspended access, assessment-only question visibility, and unchanged college OTP/profile requirements. Browser checks cover the super admin panel, co-admin controls, both registration flows, the hub student dashboard, and existing assessment authoring/submission.
+
+## Super admin navigation and assessment audiences
+
+Micro Hub is additive: super admins retain Questions (the complete platform bank), Organizations Hub, Assessments (including other institutions' live exams), Departments, Authorized Emails, and Registered Users. Selecting a hub does not replace that navigation or limit platform assessment oversight to the hub.
+
+Assessment creation asks super admins to choose a Micro Hub or college, then the specific destination. The selected workspace is shown above the existing form, and drafts are isolated per destination. The backend checks that the submitted destination matches the resolved tenant; co-admins cannot use this control to target another institution. Existing assessments cannot be moved between tenants by editing their destination.

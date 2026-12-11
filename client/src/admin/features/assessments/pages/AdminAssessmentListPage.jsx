@@ -12,6 +12,7 @@ import {
   GraduationCap,
   Building2,
   Filter,
+  Plus,
 } from 'lucide-react';
 import { adminService } from '@/admin/services/adminService';
 import { platformService } from '@/admin/services/platformService';
@@ -233,6 +234,7 @@ const AdminAssessmentListPage = () => {
         </div>
       </div>
 
+      {isSuperAdmin && <Link to="/teacher/tests/new" className="btn-primary inline-flex"><Plus size={16} /> Create assessment</Link>}
       {/* Filter & Search Bar */}
       <div className="card p-3.5 flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
         <div className="flex flex-col sm:flex-row gap-3 flex-1 items-stretch sm:items-center">

@@ -10,18 +10,19 @@ import teacherService from '@/teacher/services/teacherService';
 import { TableRowsSkeleton } from '@/shared/components/DashboardSkeletons';
 import toast from 'react-hot-toast';
 
+import SuperAdminAssessmentTarget from '../components/SuperAdminAssessmentTarget';
 import AssessmentSectionBuilder, { newSection } from '../components/AssessmentSectionBuilder';
 
 const PICKER_PAGE_SIZE = 30;
 const toLocalDateTime = (date) => new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
-const TeacherAssessmentFormPage = () => {
+const AssessmentForm = ({ targetCollege }) => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
   const isEditing = Boolean(id);
 
-  const DRAFT_KEY = `assessment_form_draft_${user?._id || 'user'}`;
+  const DRAFT_KEY = `assessment_form_draft_${user?._id || 'user'}${targetCollege ? `_${targetCollege._id}` : ''}`;
 
   const [resultsVisibility, setResultsVisibility] = useState('after_end');
   const [assessmentStatus, setAssessmentStatus] = useState('published');
@@ -466,6 +467,7 @@ const TeacherAssessmentFormPage = () => {
 
     setLoading(true);
     const payload = {
+      ...(targetCollege ? { targetCollegeId: targetCollege._id } : {}),
       title,
       description,
       startTime: new Date(startTime).toISOString(),
@@ -487,7 +489,7 @@ const TeacherAssessmentFormPage = () => {
         sessionStorage.removeItem(DRAFT_KEY);
         toast.success(examSections && targetStatus === 'draft' ? 'Assessment draft saved.' : 'Assessment scheduled successfully.');
       }
-      navigate('/teacher/tests');
+      navigate(user?.role === 'super_admin' ? '/admin/assessments' : '/teacher/tests');
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to save assessment.');
     } finally {
@@ -1231,4 +1233,9 @@ const TeacherAssessmentFormPage = () => {
   );
 };
 
-export default TeacherAssessmentFormPage;
+export default function TeacherAssessmentFormPage() {
+  const { user } = useAuth();
+  return user?.role === 'super_admin'
+    ? <SuperAdminAssessmentTarget>{(targetCollege) => <AssessmentForm targetCollege={targetCollege} />}</SuperAdminAssessmentTarget>
+    : <AssessmentForm />;
+}
