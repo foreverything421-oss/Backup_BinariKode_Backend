@@ -19,7 +19,7 @@ router.post('/', [body('collegeId').isMongoId(), ...createQuestionValidators, va
   const college = await College.findById(req.body.collegeId);
   if (!college || college.status === 'deleted') throw new ApiError(404, 'College not found.');
   const question = await runWithTenantContext({ collegeId: college._id }, async () => {
-    const created = await service.createTeacherQuestion({ _id: req.platformUser._id }, { ...req.body, departmentId: null });
+    const created = await service.createTeacherQuestion({ _id: req.platformUser._id }, { ...req.body, departmentId: null, ...(college.kind === 'micro_hub' ? { isAssessmentOnly: true } : {}) });
     created.createdBy = null;
     return created.save();
   });
@@ -36,7 +36,9 @@ for (const method of ['patch', 'delete']) {
     if (!question) throw new ApiError(404, 'Question not found.');
     const result = await runWithTenantContext({ collegeId: question.collegeId }, async () => {
       const actor = { _id: req.platformUser._id, role: 'college_admin' };
-      return method === 'patch' ? service.updateTeacherQuestion(req.params.id, actor, req.body) : service.deleteTeacherQuestion(req.params.id, actor);
+      const college = await College.findById(question.collegeId).select('kind').lean();
+      const changes = college?.kind === 'micro_hub' ? { ...req.body, isAssessmentOnly: true } : req.body;
+      return method === 'patch' ? service.updateTeacherQuestion(req.params.id, actor, changes) : service.deleteTeacherQuestion(req.params.id, actor);
     });
     res.json(new ApiResponse(200, result));
   }));
