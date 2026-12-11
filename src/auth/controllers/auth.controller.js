@@ -86,17 +86,18 @@ const me = asyncHandler(async (req, res) => {
       3600,
       async () => {
         const College = require('../../models/College');
-        return College.findById(req.user.collegeId).select('code slug name status kind').lean();
+        return College.findById(req.user.collegeId).select('code slug name status kind ownerId').lean();
       }
     );
     if (college) {
+      Object.assign(userObj, require('../../shared/policies/microHubPolicy').hubMetadata(req.user, college));
       userObj.tenantKind = college.kind || 'college';
       userObj.collegeCode = college.code;
       userObj.collegeSlug = college.slug;
       userObj.collegeName = college.name;
     }
   }
-  if (req.tenant?.kind === 'micro_hub') { userObj.tenantKind = 'micro_hub'; userObj.collegeCode = req.tenant.code; }
+  if (req.tenant?.kind === 'micro_hub') { Object.assign(userObj, require('../../shared/policies/microHubPolicy').hubMetadata(req.user, req.tenant)); userObj.tenantKind = 'micro_hub'; userObj.collegeCode = req.tenant.code; }
   return res.status(200).json(new ApiResponse(200, userObj, 'Profile fetched.'));
 });
 
