@@ -13,9 +13,9 @@ const assessmentController = require('../../teacher/features/assessment-manageme
 // All admin routes require authentication and 'college_admin' / 'admin' role
 router.use(authenticate, authorize('college_admin'));
 router.use(require('../../shared/middleware/microHubAccess').hubManagementGuard);
-// Platform assessment oversight must remain global even after selecting a Micro Hub.
+// Platform oversight stays global after selecting any organisation workspace.
 router.use((req, res, next) => {
-  if (req.user.role === 'super_admin' && req.method === 'GET' && /^\/assessments(?:\/|$)/.test(req.path)) {
+  if (req.user.role === 'super_admin' && req.method === 'GET') {
     return require('../../shared/context/tenantContext').runAsPlatform(() => next());
   }
   next();

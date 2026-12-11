@@ -173,11 +173,11 @@ const authenticateUser = async ({ email, password }) => {
     await runAsPlatform(async () => {
       college = await College.findById(user.collegeId).select('status name code slug kind ownerId').lean();
     });
-    if (college && (college.status === 'suspended' || college.status === 'deleted')) {
+    if (!college || ['suspended', 'deleted', 'cancelled'].includes(college.status)) {
       throw new ApiError(
         403,
-        college.status === 'deleted'
-          ? `Access to ${college.name || 'this organization'} is unavailable because the organization has been removed. Please contact platform administration.`
+        !college || ['deleted', 'cancelled'].includes(college.status)
+          ? `Access to ${college?.name || 'this organization'} is unavailable because the organization has been removed or cancelled. Please contact platform administration.`
           : `Access to ${college.name || 'this organization'} is currently suspended. Please contact platform administration.`
       );
     }

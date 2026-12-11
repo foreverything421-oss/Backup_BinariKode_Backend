@@ -51,13 +51,13 @@ after(async () => {
 });
 
 test('Micro Hub HTTP security and onboarding', { skip: !uri }, async (t) => {
-  await t.test('only platform admins create hubs, with isolated immutable tenant kind', async () => {
+  await t.test('standalone hub creation is retired while existing hub data stays isolated', async () => {
     assert.equal((await request('/platform/micro-hubs', { method: 'POST', body: { name: 'Unauthorized' } })).status, 401);
-    assert.equal((await request('/platform/micro-hubs', { method: 'POST', token: platformToken, body: { name: 'x' } })).status, 400);
+    assert.equal((await request('/platform/micro-hubs', { method: 'POST', token: platformToken, body: { name: 'x' } })).status, 410);
     for (const name of ['Hub Alpha', 'Hub Beta']) {
-      const result = await request('/platform/micro-hubs', { method: 'POST', token: platformToken, body: { name, kind: 'college', role: 'super_admin' } });
-      assert.equal(result.status, 201); assert.equal(result.json.data.kind, 'micro_hub');
-      if (!hubA) hubA = result.json.data; else hubB = result.json.data;
+      const code = name.toLowerCase().replace(/ /g, '-');
+      const existing = await runAsPlatform(() => College.create({ name, code, slug: code, kind: 'micro_hub', status: 'active' }));
+      if (!hubA) hubA = JSON.parse(JSON.stringify(existing)); else hubB = JSON.parse(JSON.stringify(existing));
     }
     assert.notEqual(hubA._id, hubB._id);
   });
