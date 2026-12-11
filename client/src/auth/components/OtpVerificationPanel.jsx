@@ -129,7 +129,7 @@ export default function OtpVerificationPanel({
         return;
       }
 
-      const targetPath = user?.role === 'student' ? '/student' : user?.tenantKind === 'micro_hub' ? '/admin/micro-hub' : onSuccessRedirect;
+      const targetPath = user?.role === 'student' ? '/student' : user?.tenantKind === 'micro_hub' ? (user?.hubManagement ? '/teacher' : '/admin/micro-hub') : onSuccessRedirect;
       setTimeout(() => {
         window.location.href = targetPath;
       }, 1200);

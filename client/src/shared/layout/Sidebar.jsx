@@ -77,7 +77,14 @@ const Sidebar = ({ open = false, onClose = () => {} }) => {
   const menuRef = useRef(null);
 
   const hubAdmin = user?.tenantKind === 'micro_hub' && ['college_admin', 'admin'].includes(user?.role);
-  const navItems = hubAdmin ? [
+  const ownedStaff = user?.hubManagement && ['college_admin', 'teacher', 'admin'].includes(user?.role);
+  const navItems = ownedStaff ? [
+    { to: '/teacher', icon: LayoutDashboard, label: 'Dashboard', exact: true },
+    ...(['college_admin', 'admin'].includes(user.role) ? [{ to: '/teacher/faculty', icon: Users, label: 'Teachers & Co-admins' }] : []),
+    { to: '/teacher/students', icon: Users, label: 'Students' },
+    { to: '/teacher/tests', icon: FileCheck, label: 'Assessments' },
+    { to: '/teacher/questions', icon: BookOpen, label: 'Questions' },
+  ] : hubAdmin ? [
     { to: '/admin/micro-hub', icon: Shield, label: 'Micro Hub', exact: true },
     { to: '/teacher/tests', icon: FileCheck, label: 'Assessments' },
     { to: '/teacher/questions', icon: BookOpen, label: 'Questions' },

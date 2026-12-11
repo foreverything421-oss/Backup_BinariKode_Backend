@@ -1,3 +1,4 @@
+import MicroHubPage from '@/admin/features/micro-hub/MicroHubPage';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Users, Search, RefreshCw, Terminal,
@@ -22,7 +23,7 @@ const formatOnlineAgo = (iso) => {
   return `${Math.floor(diffSec / 60)}m ago`;
 };
 
-export default function TeacherStudentsPage() {
+function CollegeTeacherStudentsPage() {
   const { user } = useAuth();
   const isHod = user?.role === 'hod';
 
@@ -944,4 +945,9 @@ export default function TeacherStudentsPage() {
       )}
     </div>
   );
+}
+
+export default function TeacherStudentsPage() {
+  const { user } = useAuth();
+  return user?.hubManagement ? <MicroHubPage /> : <CollegeTeacherStudentsPage />;
 }

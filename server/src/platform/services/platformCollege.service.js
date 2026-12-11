@@ -144,6 +144,8 @@ const getCollegeById = async (collegeId) => {
 };
 
 const createCollege = async (platformUser, data) => {
+  if (data.organizationType === 'individual') return require('./ownedHub.service').createOwnedHub(platformUser, data);
+  if (data.organizationType !== undefined && data.organizationType !== 'college') throw new ApiError(400, 'Choose college or individual organisation onboarding.');
   return runAsPlatform(async () => {
     const {
       name,

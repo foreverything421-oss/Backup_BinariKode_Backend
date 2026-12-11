@@ -15,6 +15,7 @@ const PLAN_OPTIONS = [
 
 export const CreateOrganizationModal = ({ isOpen, onClose, onCreated }) => {
   const [formData, setFormData] = useState({
+    organizationType: 'college',
     name: '',
     code: '',
     slug: '',
@@ -55,9 +56,8 @@ export const CreateOrganizationModal = ({ isOpen, onClose, onCreated }) => {
   };
 
   const handleGeneratePassword = () => {
-    const prefix = formData.code ? formData.code.charAt(0).toUpperCase() + formData.code.slice(1, 4) : 'Campus';
-    const randNum = Math.floor(1000 + Math.random() * 9000);
-    const tempPass = `${prefix}@${randNum}!Adm`;
+    const random = crypto.getRandomValues(new Uint8Array(12));
+    const tempPass = `A9!${Array.from(random, (byte) => byte.toString(16).padStart(2, '0')).join('')}`;
     setFormData((prev) => ({ ...prev, adminPassword: tempPass }));
     toast.success('Generated temporary password!');
   };
@@ -74,6 +74,7 @@ export const CreateOrganizationModal = ({ isOpen, onClose, onCreated }) => {
       const selectedPlan = PLAN_OPTIONS.find((p) => p.code === formData.planCode) || PLAN_OPTIONS[0];
 
       const payload = {
+        organizationType: formData.organizationType,
         name: formData.name.trim(),
         code: formData.code.toLowerCase().trim(),
         slug: (formData.slug || formData.code).toLowerCase().trim(),
@@ -113,6 +114,7 @@ export const CreateOrganizationModal = ({ isOpen, onClose, onCreated }) => {
   const handleClose = () => {
     setCreatedResult(null);
     setFormData({
+      organizationType: 'college',
       name: '',
       code: '',
       slug: '',
@@ -141,7 +143,7 @@ export const CreateOrganizationModal = ({ isOpen, onClose, onCreated }) => {
                 {createdResult ? 'Organization Provisioned' : 'Onboard New Organization'}
               </h3>
               <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
-                {createdResult ? 'Share credentials with the campus administrator' : 'Configure tenant, initial admin, and Brevo dispatch'}
+                {createdResult ? 'Share credentials with the organisation administrator' : 'Configure tenant, initial admin, and Brevo dispatch'}
               </p>
             </div>
           </div>
@@ -228,6 +230,14 @@ export const CreateOrganizationModal = ({ isOpen, onClose, onCreated }) => {
           ) : (
             /* Creation Form */
             <form onSubmit={handleSubmit} className="space-y-4">
+              <label className="block text-sm font-semibold">Organisation type
+                <select aria-label="Organisation type" className="input mt-2" value={formData.organizationType} onChange={(event) => setFormData({ ...formData, organizationType: event.target.value })}>
+                  <option value="college">College or large institute</option>
+                  <option value="individual">Individual educator or small organisation</option>
+                </select>
+              </label>
+              {formData.organizationType === 'individual' && <p className="text-sm text-stone-500">The purchaser gets a teaching workspace to invite teachers and students, create assessments, and review submissions. Departments and HOD accounts are not required.</p>}
+
               {/* Organization Info */}
               <div className="space-y-3">
                 <h4 className="text-[11px] font-bold text-amber-800 dark:text-amber-400 uppercase tracking-wider flex items-center gap-1.5 font-ibm-mono">

@@ -1,3 +1,4 @@
+import MicroHubPage from '@/admin/features/micro-hub/MicroHubPage';
 import { useState, useEffect, useCallback } from 'react';
 import {
   Users, Mail, UserPlus, RefreshCw, Trash2, CheckCircle2,
@@ -8,7 +9,7 @@ import { useAuth } from '@/auth/hooks/useAuth';
 import BulkImportModal from '@/shared/components/BulkImportModal';
 import toast from 'react-hot-toast';
 
-export default function DepartmentFacultyPage() {
+function CollegeDepartmentFacultyPage() {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState('active'); // 'active' | 'pending'
   const [loading, setLoading] = useState(true);
@@ -550,4 +551,9 @@ export default function DepartmentFacultyPage() {
       />
     </div>
   );
+}
+
+export default function DepartmentFacultyPage() {
+  const { user } = useAuth();
+  return user?.hubManagement ? <MicroHubPage initialRole={user.role === 'teacher' ? 'student' : 'teacher'} /> : <CollegeDepartmentFacultyPage />;
 }

@@ -11,6 +11,8 @@ import toast from 'react-hot-toast';
 
 const TeacherDashboardPage = () => {
   const { user } = useAuth();
+  const flatTeam = user?.hubManagement === true;
+  const isManager = user?.role === 'hod' || (flatTeam && user?.role === 'college_admin');
   const [questions, setQuestions] = useState([]);
   const [totalQuestions, setTotalQuestions] = useState(0);
   const [studentCount, setStudentCount] = useState(0);
@@ -66,26 +68,27 @@ const TeacherDashboardPage = () => {
           <div className="flex items-center gap-2 mb-1">
             <h2 className="text-2xl font-extrabold text-stone-900 dark:text-stone-100 flex items-center gap-2.5 tracking-tight">
               <Terminal className="text-amber-700 dark:text-amber-400" size={24} />
-              {user?.role === 'hod' ? 'HOD & Faculty Overview' : 'Teacher Overview'}
+              {flatTeam ? 'Organisation Overview' : isManager ? 'HOD & Faculty Overview' : 'Teacher Overview'}
             </h2>
-            {user?.role === 'hod' && (
+            {isManager && (
               <span className="badge bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 text-[10px] font-semibold px-2 py-0.5 rounded font-ibm-mono">
-                HOD
+                {flatTeam ? 'TEAM ADMIN' : 'HOD'}
               </span>
             )}
           </div>
           <p className="text-stone-600 dark:text-stone-400 text-sm mt-0.5">
-            {user?.role === 'hod'
+            {flatTeam ? 'Invite your team and students, schedule assessments, and review their submissions.' : isManager
               ? 'Lead departmental curriculum, invite and oversee faculty, and track student code evaluations.'
               : 'Monitor curriculum challenges, scheduled assessments, and enrolled student cohorts.'}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
-          {user?.role === 'hod' && (
+          {isManager && (
             <Link to="/teacher/faculty" className="btn-primary btn-sm flex items-center gap-1.5">
               <UserPlus size={14} /> Invite Teacher
             </Link>
           )}
+          {flatTeam && <Link to="/teacher/students" className="btn-primary btn-sm"><UserPlus size={14} /> Add students</Link>}
           <Link to="/teacher/tests" className="btn-secondary btn-sm">
             <ClipboardCheck size={14} /> Assessments
           </Link>
@@ -107,7 +110,7 @@ const TeacherDashboardPage = () => {
       </div>
 
       {/* HOD Command Center Banner */}
-      {user?.role === 'hod' && (
+      {isManager && (
         <div className="card p-4.5 bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent border border-amber-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
             <div className="w-11 h-11 rounded-xl bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 border border-amber-500/30">
@@ -116,10 +119,10 @@ const TeacherDashboardPage = () => {
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100">
-                  Department Faculty &amp; Staff Management
+                  {flatTeam ? 'Teachers & Co-admins' : 'Department Faculty & Staff Management'}
                 </h3>
                 <span className="badge bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 text-[10px] font-semibold px-2 py-0.5 rounded">
-                  HOD Command Center
+                  {flatTeam ? 'Team Management' : 'HOD Command Center'}
                 </span>
               </div>
               <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
@@ -194,7 +197,7 @@ const TeacherDashboardPage = () => {
         <div className="lg:col-span-1 space-y-4">
           <h3 className="text-base font-bold text-stone-900 dark:text-stone-100">Course Actions</h3>
 
-          {user?.role === 'hod' && (
+          {isManager && (
             <Link to="/teacher/faculty" className="card p-4 hover:border-amber-600/50 hover:shadow-sm transition-all flex items-center justify-between group border-amber-500/30">
               <div className="flex items-center gap-3.5">
                 <div className="w-10 h-10 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center flex-shrink-0">
@@ -204,7 +207,7 @@ const TeacherDashboardPage = () => {
                   <p className="text-sm font-bold text-stone-900 dark:text-stone-100 group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors">
                     Faculty Roster &amp; Invites
                   </p>
-                  <p className="text-xs text-stone-500 dark:text-stone-400">Invite &amp; manage department teachers</p>
+                  <p className="text-xs text-stone-500 dark:text-stone-400">{flatTeam ? 'Invite & manage your teaching team' : 'Invite & manage department teachers'}</p>
                 </div>
               </div>
               <ChevronRight size={18} className="text-stone-400 group-hover:text-stone-700 dark:group-hover:text-stone-200 transition-transform group-hover:translate-x-0.5" />
