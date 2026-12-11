@@ -213,7 +213,7 @@ const StudentAssessmentLobbyPage = () => {
             <span className="text-stone-500 block mb-0.5">Questions</span>
             <span className="text-base font-bold text-stone-900 dark:text-stone-100 flex items-center gap-1.5">
               <Award size={16} className="text-amber-700" />
-              {assessment.questionCount} Challenges
+              {assessment.questionCount} Questions
             </span>
           </div>
 
@@ -265,13 +265,13 @@ const StudentAssessmentLobbyPage = () => {
             <li className="flex items-start gap-2">
               <span className="w-1.5 h-1.5 rounded-full bg-red-600 mt-1.5 flex-shrink-0" />
               <span>
-                <strong>Automatic Hard Submission on Strike 3:</strong> On your 3rd violation, your exam will be <strong>immediately locked and submitted</strong> with whatever code was written.
+                <strong>Automatic Hard Submission on Strike 3:</strong> On your 3rd violation, your exam will be <strong>immediately locked and submitted</strong> using your saved answers and code.
               </span>
             </li>
             <li className="flex items-start gap-2">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 mt-1.5 flex-shrink-0" />
               <span>
-                <strong>Zero-Loss Continuous Autosave:</strong> Every single keystroke is saved locally and synced to the cloud. You will never lose written code even if a crash occurs.
+                <strong>Continuous Autosave:</strong> Watch the save indicator while answering. If a save fails, retry before leaving the page.
               </span>
             </li>
           </ul>

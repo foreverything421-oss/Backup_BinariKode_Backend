@@ -225,7 +225,7 @@ const TeacherAssessmentResultsPage = () => {
 
         <div className="stat-card">
           <span className="stat-label">Question Pool</span>
-          <div className="stat-value">{assessment.questions?.length || 0}</div>
+          <div className="stat-value">{assessment.sections?.reduce((sum, section) => sum + section.questions.length, 0) || assessment.questions?.length || 0}</div>
           <p className="text-xs text-stone-500 font-ibm-mono">Challenges in assessment</p>
         </div>
       </div>
@@ -626,9 +626,15 @@ const TeacherAssessmentResultsPage = () => {
               {/* Code Submissions / Drafts Review */}
               <div>
                 <h4 className="text-xs font-bold uppercase tracking-wider text-stone-600 dark:text-stone-400 font-ibm-mono mb-2">
-                  Autosaved Code & Test Results
+                  Answers & Evaluation Results
                 </h4>
                 <div className="space-y-3">
+                  {selectedStudent.sectionResults?.map((section) => <div key={section.sectionId} className="flex justify-between rounded-lg p-3 bg-amber-500/10">
+                    <strong>{section.title}</strong><span>{section.score} / {section.maxScore} marks</span>
+                  </div>)}
+                  {selectedStudent.mcqResults?.map((result, index) => <div key={result.questionId} className="border border-stone-400/30 rounded-lg p-3">
+                    <span>MCQ {index + 1}</span><span className="float-right">{result.score} / {result.maxScore} marks</span>
+                  </div>)}
                   {selectedStudent.submissions?.map((sub, i) => (
                     <div
                       key={i}

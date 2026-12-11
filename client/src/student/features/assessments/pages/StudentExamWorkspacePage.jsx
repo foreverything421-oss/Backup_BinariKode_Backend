@@ -16,6 +16,8 @@ import useProctoringWatchdog from '../hooks/useProctoringWatchdog';
 import AssessmentLeaderboardModal from '../components/AssessmentLeaderboardModal';
 import toast from 'react-hot-toast';
 
+import { workspaceQuestions } from '../components/examSections.mjs';
+
 const VALID_LANGUAGES = ['java', 'python', 'cpp'];
 const normalizeLang = (lang) =>
   typeof lang === 'string' && VALID_LANGUAGES.includes(lang.toLowerCase()) ? lang.toLowerCase() : 'java';
@@ -67,6 +69,25 @@ const StudentExamWorkspacePage = () => {
   const [loading, setLoading] = useState(true);
   const [currentQuestionIdx, setCurrentQuestionIdx] = useState(0);
   const [showLeaderboard, setShowLeaderboard] = useState(false);
+
+  const [mcqAnswers, setMcqAnswers] = useState({});
+  const [mcqSaveStatus, setMcqSaveStatus] = useState({});
+  const mcqAnswersRef = useRef({});
+  const mcqSaveQueue = useRef(Promise.resolve());
+  const saveMcqAnswer = (questionId, selectedOptionIds) => {
+    if (isSubmittingRef.current || submittedOverviewRef.current) return;
+    mcqAnswersRef.current = { ...mcqAnswersRef.current, [questionId]: selectedOptionIds };
+    setMcqAnswers(mcqAnswersRef.current);
+    setMcqSaveStatus((previous) => ({ ...previous, [questionId]: 'saving' }));
+    mcqSaveQueue.current = mcqSaveQueue.current.catch(() => {}).then(async () => {
+      try {
+        await studentService.autosaveDraft(id, { questionId, selectedOptionIds });
+        if (mcqAnswersRef.current[questionId] === selectedOptionIds) setMcqSaveStatus((previous) => ({ ...previous, [questionId]: 'saved' }));
+      } catch {
+        if (mcqAnswersRef.current[questionId] === selectedOptionIds) setMcqSaveStatus((previous) => ({ ...previous, [questionId]: 'error' }));
+      }
+    });
+  };
 
   // Editor states per question
   const [codes, setCodes] = useState({}); // { [questionId]: sourceCode }
@@ -135,7 +156,7 @@ const StudentExamWorkspacePage = () => {
       const currentCodesMap = codesRef.current || {};
       const currentLangsMap = languagesRef.current || {};
 
-      const finalCodes = currentQList.map((q) => {
+      const finalCodes = currentQList.filter((q) => q.type !== 'mcq').map((q) => {
         let cached = undefined;
         try {
           const val = localStorage.getItem(`assessment_${id}_${q._id}_code`);
@@ -157,9 +178,11 @@ const StudentExamWorkspacePage = () => {
       });
 
       try {
+        await mcqSaveQueue.current;
         const res = await studentService.submitAssessment(id, {
           reason,
           finalCodes,
+          finalMcqAnswers: Object.entries(mcqAnswersRef.current).map(([questionId, selectedOptionIds]) => ({ questionId, selectedOptionIds })),
         });
         submittedOverviewRef.current = res.data.data;
         setSubmittedOverview(res.data.data);
@@ -211,7 +234,11 @@ const StudentExamWorkspacePage = () => {
       setLoading(true);
       try {
         const res = await studentService.startAssessment(id);
-        const data = res.data.data;
+        const rawData = res.data.data;
+        const data = { ...rawData, questions: workspaceQuestions(rawData) };
+        const restoredAnswers = Object.fromEntries((data.mcqAnswers || []).map((answer) => [answer.questionId, answer.selectedOptionIds]));
+        mcqAnswersRef.current = restoredAnswers;
+        setMcqAnswers(restoredAnswers);
         setSessionData(data);
 
         const initialSeconds = Math.max(0, Number(data.timeRemainingSeconds) || 0);
@@ -221,7 +248,7 @@ const StudentExamWorkspacePage = () => {
         const initialCodes = {};
         const initialLangs = {};
 
-        data.questions.forEach((q) => {
+        data.questions.filter((q) => q.type !== 'mcq').forEach((q) => {
           const rawCachedLang = localStorage.getItem(`assessment_${id}_${q._id}_language`);
           const lang = VALID_LANGUAGES.includes(rawCachedLang)
             ? rawCachedLang
@@ -654,8 +681,8 @@ const StudentExamWorkspacePage = () => {
             </h1>
             <p className="text-sm text-stone-500 dark:text-stone-400 mt-1">
               {submittedOverview.status === 'timed_out'
-                ? 'Exam timer elapsed. Your latest code drafts were saved and graded.'
-                : 'Your exam code has been successfully evaluated and stored.'}
+                ? 'Exam timer elapsed. Your saved answers were submitted.'
+                : 'Your assessment answers have been submitted.'}
             </p>
           </div>
 
@@ -669,12 +696,12 @@ const StudentExamWorkspacePage = () => {
             <div className="flex justify-between items-center text-stone-600 dark:text-stone-300">
               <span>Evaluated Total Score:</span>
               <span className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400">
-                {submittedOverview.totalScore} / {submittedOverview.maxScore} pts
+                {submittedOverview.resultsPending ? 'Results pending release' : `${submittedOverview.totalScore} / ${submittedOverview.maxScore} pts`}
               </span>
             </div>
             <div className="flex justify-between items-center text-stone-600 dark:text-stone-300 text-xs">
-              <span>Challenges Evaluated:</span>
-              <span>{submittedOverview.submissions?.length || 0} Challenges</span>
+              <span>Questions submitted:</span>
+              <span>{sessionData?.questions?.length || 0} Questions</span>
             </div>
           </div>
 
@@ -712,6 +739,7 @@ const StudentExamWorkspacePage = () => {
   if (!currentQ) return null;
 
   const qId = currentQ._id;
+  const activeSaveStatus = currentQ.type === 'mcq' ? (mcqSaveStatus[qId] === 'error' ? 'unsaved' : mcqSaveStatus[qId] || 'saved') : saveStatus;
   const currentCode = codes[qId] !== undefined ? codes[qId] : '';
   const currentLang = normalizeLang(languages[qId]);
   const currentRunResult = runResultsByQ[qId] || null;
@@ -724,7 +752,7 @@ const StudentExamWorkspacePage = () => {
   return (
     <div className="h-screen flex flex-col bg-[#f6f4ee] dark:bg-[#09090b] text-stone-900 dark:text-stone-100 font-ibm-sans overflow-hidden">
       {/* Top Assessment Header */}
-      <header className="h-14 bg-white dark:bg-[#141210] border-b border-[#e0dbce] dark:border-[#292524] px-4 flex items-center justify-between flex-shrink-0 z-30">
+      <header className="min-h-14 py-2 gap-2 flex-wrap bg-white dark:bg-[#141210] border-b border-[#e0dbce] dark:border-[#292524] px-4 flex items-center justify-between flex-shrink-0 z-30">
         <div className="flex items-center gap-3 min-w-0">
           <div className="flex items-center gap-2">
             <LogoBadge size={28} />
@@ -749,7 +777,7 @@ const StudentExamWorkspacePage = () => {
           {/* Question Selector Tabs */}
           <div className="flex items-center gap-1.5 ml-1 overflow-x-auto">
             {sessionData.questions.map((q, idx) => {
-              const hasCode = (codes[q._id] || '').trim().length > 0;
+              const hasCode = q.type === 'mcq' ? Boolean(mcqAnswers[q._id]?.length) : (codes[q._id] || '').trim().length > 0;
               const qSub = submitResultsByQ[q._id];
               const qAllPassed = Boolean(qSub?.allPassed);
               return (
@@ -780,18 +808,18 @@ const StudentExamWorkspacePage = () => {
         </div>
 
         {/* Center / Right Toolbar: Autosave status, Fullscreen Resume (non-blocking), Timer, Submit Assessment */}
-        <div className="flex items-center gap-2.5 font-ibm-mono text-xs shrink-0">
+        <div className="flex items-center gap-2.5 font-ibm-mono text-xs shrink-0 max-w-full overflow-x-auto">
           <span className="hidden xl:flex items-center gap-1 text-[11px] text-stone-400 dark:text-stone-500">
             <span
               className={`w-2 h-2 rounded-full ${
-                saveStatus === 'saved'
+                activeSaveStatus === 'saved'
                   ? 'bg-emerald-500'
-                  : saveStatus === 'saving'
+                  : activeSaveStatus === 'saving'
                   ? 'bg-amber-500 animate-ping'
                   : 'bg-stone-400'
               }`}
             />
-            {saveStatus === 'saved' ? 'Autosaved' : saveStatus === 'saving' ? 'Syncing...' : 'Unsaved'}
+            {activeSaveStatus === 'saved' ? 'Autosaved' : activeSaveStatus === 'saving' ? 'Syncing...' : 'Unsaved'}
           </span>
 
           {!isFullscreen && (
@@ -853,6 +881,28 @@ const StudentExamWorkspacePage = () => {
         </div>
       </header>
 
+      {sessionData.sections?.length > 0 && <nav aria-label="Exam sections" className="flex gap-2 p-2 overflow-x-auto border-b border-stone-400/30">
+        {sessionData.sections.map((section) => <button type="button" key={section.id} className={currentQ.sectionId === section.id ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'} onClick={() => setCurrentQuestionIdx(sessionData.questions.findIndex((question) => question.sectionId === section.id))}>{section.title}</button>)}
+      </nav>}
+      {currentQ.type === 'mcq' ? <main className="flex-1 overflow-y-auto p-4 sm:p-8"><div className="max-w-3xl mx-auto space-y-5">
+        <div className="flex justify-between gap-3"><span>{currentQ.sectionTitle} · Question {currentQuestionIdx + 1}</span><strong>{currentQ.points} marks</strong></div>
+        <h1 className="text-xl font-semibold whitespace-pre-wrap">{currentQ.text}</h1>
+        <p>{currentQ.answerMode === 'multiple' ? 'Select all correct answers.' : 'Select one answer.'}</p>
+        <fieldset className="space-y-3" disabled={isSubmitting || isTerminated || timeRemaining <= 0}>
+          <legend className="sr-only">Answer options</legend>
+          {currentQ.options.map((option) => <label key={option.id} className="flex gap-3 items-start border border-stone-400/40 rounded-lg p-4 cursor-pointer">
+            <input type={currentQ.answerMode === 'single' ? 'radio' : 'checkbox'} name={`mcq-${qId}`} checked={(mcqAnswers[qId] || []).includes(option.id)} onChange={() => {
+              const selected = mcqAnswersRef.current[qId] || [];
+              saveMcqAnswer(qId, currentQ.answerMode === 'single' ? [option.id] : selected.includes(option.id) ? selected.filter((value) => value !== option.id) : [...selected, option.id]);
+            }} /><span className="whitespace-pre-wrap">{option.text}</span>
+          </label>)}
+          <button type="button" className="btn-secondary btn-sm" onClick={() => saveMcqAnswer(qId, [])}>Clear answer</button>
+        </fieldset>
+        <div role="status">{mcqSaveStatus[qId] === 'saving' ? 'Saving answer…' : mcqSaveStatus[qId] === 'error' ? 'Answer could not be saved.' : mcqAnswers[qId] ? 'Answer saved' : 'Unanswered'}
+          {mcqSaveStatus[qId] === 'error' && <button type="button" className="btn-secondary btn-sm ml-2" disabled={isSubmitting || isTerminated || timeRemaining <= 0} onClick={() => saveMcqAnswer(qId, mcqAnswersRef.current[qId] || [])}>Retry save</button>}
+        </div>
+        {hasNextQuestion && <button type="button" className="btn-primary btn-sm" onClick={() => setCurrentQuestionIdx((index) => index + 1)}>Next question</button>}
+      </div></main> : <>
       {/* Main Dual Workspace Pane */}
       <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
         {/* Left Pane: Problem Description (Protected against copying) */}
@@ -1362,6 +1412,7 @@ const StudentExamWorkspacePage = () => {
         </div>
       </div>
 
+      </>}
       {/* Proctoring Fullscreen Blocking Overlay (when forceFullscreen is active) */}
       {sessionData?.proctoringConfig?.forceFullscreen !== false &&
         !isFullscreen &&
@@ -1490,10 +1541,19 @@ const StudentExamWorkspacePage = () => {
               </div>
             </div>
 
+            {sessionData.sections?.length > 0 && <div className="space-y-2 text-sm">
+              {sessionData.sections.map((section) => {
+                const questions = sessionData.questions.filter((question) => question.sectionId === section.id);
+                const unanswered = questions.filter((question) => question.type === 'mcq'
+                  ? !mcqAnswers[question._id]?.length
+                  : !(codes[question._id] || '').trim() || codes[question._id] === (question.starterCode?.[normalizeLang(languages[question._id])] || DEFAULT_STARTER_CODE[normalizeLang(languages[question._id])] || '')).length;
+                return <p key={section.id}>{section.title}: {unanswered} unanswered of {questions.length}</p>;
+              })}
+            </div>}
             <div className="bg-[#f6f4ee] dark:bg-[#1c1917] p-3 rounded-lg border border-[#e0dbce] dark:border-[#292524] space-y-2 text-xs font-ibm-mono">
               {sessionData.questions.map((q, idx) => {
                 const sub = submitResultsByQ[q._id];
-                const hasCode = (codes[q._id] || '').trim().length > 0;
+                const hasCode = q.type === 'mcq' ? Boolean(mcqAnswers[q._id]?.length) : (codes[q._id] || '').trim().length > 0;
                 return (
                   <div key={q._id} className="flex items-center justify-between gap-2">
                     <span className="text-stone-700 dark:text-stone-300 truncate">
@@ -1510,7 +1570,7 @@ const StudentExamWorkspacePage = () => {
                           : 'text-stone-400'
                       }`}
                     >
-                      {sub?.allPassed
+                      {q.type === 'mcq' ? (hasCode ? 'Answered' : 'Unanswered') : sub?.allPassed
                         ? 'All Passed'
                         : sub
                         ? `${sub.passedTests}/${sub.totalTests} Passed`

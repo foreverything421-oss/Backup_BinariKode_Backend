@@ -10,7 +10,10 @@ import teacherService from '@/teacher/services/teacherService';
 import { TableRowsSkeleton } from '@/shared/components/DashboardSkeletons';
 import toast from 'react-hot-toast';
 
+import AssessmentSectionBuilder, { newSection } from '../components/AssessmentSectionBuilder';
+
 const PICKER_PAGE_SIZE = 30;
+const toLocalDateTime = (date) => new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
 const TeacherAssessmentFormPage = () => {
   const { id } = useParams();
@@ -20,6 +23,8 @@ const TeacherAssessmentFormPage = () => {
 
   const DRAFT_KEY = `assessment_form_draft_${user?._id || 'user'}`;
 
+  const [resultsVisibility, setResultsVisibility] = useState('after_end');
+  const [assessmentStatus, setAssessmentStatus] = useState('published');
   const [loading, setLoading] = useState(false);
   const [fetchingQuestions, setFetchingQuestions] = useState(true);
   const [loadingMoreQuestions, setLoadingMoreQuestions] = useState(false);
@@ -55,7 +60,16 @@ const TeacherAssessmentFormPage = () => {
   const [startTime, setStartTime] = useState('');
   const [endTime, setEndTime] = useState('');
   const [durationMinutes, setDurationMinutes] = useState(60);
-  const [selectedQuestions, setSelectedQuestions] = useState([]); // [{ questionId, points }]
+  const [legacyQuestions, setLegacyQuestions] = useState([]);
+  const [examSections, setExamSections] = useState(null);
+  const [activeSectionId, setActiveSectionId] = useState(null);
+  const activeSection = examSections?.find((section) => section.id === activeSectionId);
+  const selectedQuestions = examSections ? (activeSection?.type === 'programming' ? activeSection.questions : []) : legacyQuestions;
+  const setSelectedQuestions = (value) => {
+    if (!examSections) return setLegacyQuestions(value);
+    setExamSections((previous) => previous.map((section) => section.id === activeSectionId && section.type === 'programming'
+      ? { ...section, questions: typeof value === 'function' ? value(section.questions) : value } : section));
+  }; // [{ questionId, points }]
   const [proctoringConfig, setProctoringConfig] = useState({
     maxWarnings: 2,
     forceFullscreen: true,
@@ -165,7 +179,7 @@ const TeacherAssessmentFormPage = () => {
 
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [hasMoreQuestions, fetchingQuestions, loadingMoreQuestions, questionPagination.page, fetchQuestionsList]);
+  }, [hasMoreQuestions, fetchingQuestions, loadingMoreQuestions, questionPagination.page, fetchQuestionsList, activeSectionId]);
 
   // Initial load: Fetch audience options + assessment details (if edit) or draft (if new)
   useEffect(() => {
@@ -190,12 +204,15 @@ const TeacherAssessmentFormPage = () => {
         if (isEditing) {
           const testRes = await teacherService.getAssessment(id);
           const t = testRes.data.data.assessment;
+          if (t.sections?.length) { setExamSections(t.sections); setActiveSectionId(t.sections[0].id); }
+          setAssessmentStatus(t.status || 'published');
+          setResultsVisibility(t.resultsVisibility || 'after_end');
           setTitle(t.title || '');
           setDescription(t.description || '');
-          setStartTime(t.startTime ? new Date(t.startTime).toISOString().slice(0, 16) : '');
-          setEndTime(t.endTime ? new Date(t.endTime).toISOString().slice(0, 16) : '');
+          setStartTime(t.startTime ? toLocalDateTime(new Date(t.startTime)) : '');
+          setEndTime(t.endTime ? toLocalDateTime(new Date(t.endTime)) : '');
           setDurationMinutes(t.durationMinutes || 60);
-          setSelectedQuestions(
+          setLegacyQuestions(
             t.questions?.map((q) => ({
               questionId: q.questionId?._id || q.questionId,
               points: q.points || 100,
@@ -237,19 +254,23 @@ const TeacherAssessmentFormPage = () => {
         } else {
           // Check if user has an unsubmitted draft saved in sessionStorage
           const savedDraft = sessionStorage.getItem(DRAFT_KEY);
+          let hasSavedSchedule = false;
           if (savedDraft) {
             try {
               const draft = JSON.parse(savedDraft);
-              if (draft.title || draft.selectedQuestions?.length > 0) {
+              if (draft.title || draft.selectedQuestions?.length > 0 || draft.examSections?.length) {
+                if (draft.examSections?.length) { setExamSections(draft.examSections); setActiveSectionId(draft.examSections[0].id); }
+                hasSavedSchedule = Boolean(draft.startTime && draft.endTime);
                 setTitle(draft.title || '');
                 setDescription(draft.description || '');
                 setStartTime(draft.startTime || '');
                 setEndTime(draft.endTime || '');
                 setDurationMinutes(draft.durationMinutes || 60);
-                setSelectedQuestions(draft.selectedQuestions || []);
+                setLegacyQuestions(draft.selectedQuestions || []);
                 if (draft.selectedQuestionDetails) {
                   setSelectedQuestionDetails(draft.selectedQuestionDetails);
                 }
+                if (draft.resultsVisibility) setResultsVisibility(draft.resultsVisibility);
                 if (draft.proctoringConfig) setProctoringConfig(draft.proctoringConfig);
                 if (typeof draft.revealFailedTestCase === 'boolean') setRevealFailedTestCase(draft.revealFailedTestCase);
                 if (draft.audienceMode) setAudienceMode(draft.audienceMode);
@@ -262,13 +283,13 @@ const TeacherAssessmentFormPage = () => {
           }
 
           // If no start/end time set yet, set defaults
-          if (!startTime) {
+          if (!hasSavedSchedule) {
             const now = new Date();
             now.setMinutes(now.getMinutes() + 30);
-            setStartTime(now.toISOString().slice(0, 16));
+            setStartTime(toLocalDateTime(now));
 
             const later = new Date(now.getTime() + 2 * 60 * 60 * 1000);
-            setEndTime(later.toISOString().slice(0, 16));
+            setEndTime(toLocalDateTime(later));
           }
         }
       } catch {
@@ -291,7 +312,9 @@ const TeacherAssessmentFormPage = () => {
       startTime,
       endTime,
       durationMinutes,
-      selectedQuestions,
+      resultsVisibility,
+      selectedQuestions: legacyQuestions,
+      examSections,
       selectedQuestionDetails,
       proctoringConfig,
       revealFailedTestCase,
@@ -309,7 +332,9 @@ const TeacherAssessmentFormPage = () => {
     startTime,
     endTime,
     durationMinutes,
-    selectedQuestions,
+    legacyQuestions,
+    resultsVisibility,
+    examSections,
     selectedQuestionDetails,
     proctoringConfig,
     revealFailedTestCase,
@@ -323,14 +348,16 @@ const TeacherAssessmentFormPage = () => {
   const clearDraft = () => {
     sessionStorage.removeItem(DRAFT_KEY);
     setHasRestoredDraft(false);
+    setExamSections(null);
+    setActiveSectionId(null);
+    setLegacyQuestions([]);
     setTitle('');
     setDescription('');
-    setSelectedQuestions([]);
     const now = new Date();
     now.setMinutes(now.getMinutes() + 30);
-    setStartTime(now.toISOString().slice(0, 16));
+    setStartTime(toLocalDateTime(now));
     const later = new Date(now.getTime() + 2 * 60 * 60 * 1000);
-    setEndTime(later.toISOString().slice(0, 16));
+    setEndTime(toLocalDateTime(later));
     setDurationMinutes(60);
     toast.success('Draft cleared.');
   };
@@ -369,6 +396,9 @@ const TeacherAssessmentFormPage = () => {
       }));
     }
 
+    if (examSections?.some((section) => section.id !== activeSectionId && section.type === 'programming' && section.questions.some((item) => item.questionId === qId))) {
+      toast.error('This question is already selected in another section.'); return;
+    }
     setSelectedQuestions((prev) => {
       const exists = prev.find((item) => item.questionId === qId);
       if (exists) {
@@ -383,6 +413,7 @@ const TeacherAssessmentFormPage = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const targetStatus = e.nativeEvent.submitter?.value || assessmentStatus;
     if (!title.trim()) {
       toast.error('Please enter a test title.');
       return;
@@ -395,7 +426,19 @@ const TeacherAssessmentFormPage = () => {
       toast.error('End time must be after start time.');
       return;
     }
-    if (selectedQuestions.length === 0) {
+    if (examSections) {
+      for (const section of examSections) {
+        if (!section.title.trim() || !section.questions.length) { toast.error('Every section needs a title and at least one question.'); return; }
+        if (section.type === 'mcq' && section.questions.some((question) =>
+          !question.text.trim() || !Number.isInteger(question.points) || question.points < 1 || question.points > 10000 ||
+          question.options.some((option) => !option.text.trim()) ||
+          new Set(question.options.map((option) => option.text.trim().toLowerCase())).size !== question.options.length ||
+          question.correctOptionIds.length < (question.answerMode === 'multiple' ? 2 : 1))) {
+          toast.error(`Check MCQ text, distinct options, marks, and correct answers in ${section.title}.`); return;
+        }
+      }
+    }
+    if (!examSections && selectedQuestions.length === 0) {
       toast.error('Please select at least 1 coding challenge for this assessment.');
       return;
     }
@@ -428,10 +471,11 @@ const TeacherAssessmentFormPage = () => {
       startTime: new Date(startTime).toISOString(),
       endTime: new Date(endTime).toISOString(),
       durationMinutes: parseInt(durationMinutes, 10),
-      questions: selectedQuestions,
+      ...(examSections ? { sections: examSections, status: targetStatus } : { questions: selectedQuestions }),
       audience,
       proctoringConfig,
       revealFailedTestCase,
+      resultsVisibility,
     };
 
     try {
@@ -441,7 +485,7 @@ const TeacherAssessmentFormPage = () => {
       } else {
         await teacherService.createAssessment(payload);
         sessionStorage.removeItem(DRAFT_KEY);
-        toast.success('Assessment scheduled successfully.');
+        toast.success(examSections && targetStatus === 'draft' ? 'Assessment draft saved.' : 'Assessment scheduled successfully.');
       }
       navigate('/teacher/tests');
     } catch (err) {
@@ -845,6 +889,22 @@ const TeacherAssessmentFormPage = () => {
           </div>
         </div>
 
+        {!examSections && <div className="card space-y-3">
+          <h3 className="font-bold">Organize this assessment into sections</h3>
+          <p className="text-sm text-stone-500">Choose MCQ or programming for each section. Your selected programming questions will be preserved.</p>
+          {['mcq', 'programming'].map((type) => <button key={type} type="button" className="btn-secondary btn-sm mr-2" onClick={() => {
+            const first = newSection(type, 1);
+            const sections = [first];
+            if (legacyQuestions.length) {
+              const coding = type === 'programming' ? first : newSection('programming', 2);
+              coding.questions = legacyQuestions;
+              if (type !== 'programming') sections.push(coding);
+            }
+            setExamSections(sections); setActiveSectionId(first.id);
+          }}>Start with {type === 'mcq' ? 'MCQ' : 'Programming'}</button>)}
+        </div>}
+        {examSections && <AssessmentSectionBuilder sections={examSections} activeId={activeSectionId} onChange={setExamSections} onSelect={setActiveSectionId} />}
+        {(!examSections || activeSection?.type === 'programming') && <>
         {/* Question Pool Selector */}
         <div className="card space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#e0dbce] dark:border-[#292524] pb-2">
@@ -1129,6 +1189,20 @@ const TeacherAssessmentFormPage = () => {
           )}
         </div>
 
+        </>}
+        {examSections && <div className="card space-y-3">
+          <label className="block">Result release
+            <select aria-label="Result release" className="input mt-2" value={resultsVisibility} onChange={(event) => setResultsVisibility(event.target.value)}>
+              <option value="after_end">After the assessment window ends</option>
+              <option value="immediate">Immediately after submission</option>
+              <option value="manual">Keep private until I release results</option>
+            </select>
+          </label>
+          <p className="text-sm text-stone-500">To release private results later, edit this assessment and choose immediately after submission.</p>
+          <div className="text-sm space-y-1" aria-label="Assessment summary">
+            {examSections.map((section) => <p key={section.id}>{section.title}: {section.questions.length} {section.type === 'mcq' ? 'MCQ' : 'programming'} questions · {section.questions.reduce((sum, question) => sum + (Number(question.points) || 0), 0)} marks</p>)}
+          </div>
+        </div>}
         {/* Submit Actions */}
         <div className="flex items-center justify-end gap-3 pt-4 border-t border-[#e0dbce] dark:border-[#292524]">
           <Link
@@ -1140,13 +1214,16 @@ const TeacherAssessmentFormPage = () => {
           >
             Cancel
           </Link>
+          {examSections && isEditing && assessmentStatus !== 'published' && <button type="submit" value="draft" disabled={loading} className="btn-secondary btn-sm">Save Draft</button>}
+          {examSections && !isEditing && <button type="submit" value="draft" disabled={loading} className="btn-secondary btn-sm">Save Draft</button>}
           <button
             type="submit"
+            value="published"
             disabled={loading}
             className="btn-primary btn-sm flex items-center gap-2 cursor-pointer"
           >
             <Save size={15} />
-            {loading ? 'Saving Assessment...' : isEditing ? 'Update Assessment' : 'Publish & Schedule'}
+            {loading ? 'Saving Assessment...' : isEditing && assessmentStatus === 'published' ? 'Update Assessment' : 'Publish & Schedule'}
           </button>
         </div>
       </form>

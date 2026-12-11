@@ -87,6 +87,8 @@ const TeacherAssessmentListPage = () => {
 
   const getStatusBadge = (status) => {
     switch (status) {
+      case 'draft':
+        return <span className="badge-pending">DRAFT</span>;
       case 'live':
         return (
           <span className="badge-running flex items-center gap-1.5 font-bold">
@@ -122,7 +124,7 @@ const TeacherAssessmentListPage = () => {
           <p className="text-stone-600 dark:text-stone-400 text-sm mt-1">
             {user?.role === 'hod'
               ? 'Oversee all assessments conducted by teachers in your department, schedule exams, and review live proctored submissions.'
-              : 'Author proctored coding assessments, set timing windows, and review automated evaluations.'}
+              : 'Create assessments with MCQ and programming sections, set timing windows, and review evaluations.'}
           </p>
         </div>
         <div>
@@ -149,6 +151,7 @@ const TeacherAssessmentListPage = () => {
         <div className="flex items-center gap-1 bg-[#f6f4ee] dark:bg-[#1c1917] p-1 rounded-lg border border-[#e0dbce] dark:border-[#292524]">
           {[
             { label: 'All', value: 'all' },
+            { label: 'Drafts', value: 'draft' },
             { label: 'Live Now', value: 'live' },
             { label: 'Upcoming', value: 'upcoming' },
             { label: 'Completed', value: 'completed' },
