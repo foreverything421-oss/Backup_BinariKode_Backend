@@ -34,7 +34,8 @@ const recordViolation = asyncHandler(async (req, res) => {
   const result = await assessmentService.recordViolation(
     req.user._id,
     req.params.id,
-    req.body
+    req.body,
+    req.user
   );
   return res.status(200).json(new ApiResponse(200, result, 'Violation logged.'));
 });

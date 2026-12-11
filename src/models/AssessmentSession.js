@@ -39,7 +39,7 @@ const sessionSubmissionSchema = new mongoose.Schema(
     },
     sourceCode: {
       type: String,
-      required: true,
+      default: '',
     },
     language: {
       type: String,
@@ -110,6 +110,9 @@ const assessmentSessionSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    evaluatedAt: { type: Date, default: null },
+    mutationToken: { type: String, default: null, select: false },
+    mutationLockUntil: { type: Date, default: null, select: false },
     status: {
       type: String,
       enum: Object.values(SESSION_STATUS),
@@ -121,6 +124,23 @@ const assessmentSessionSchema = new mongoose.Schema(
     },
     drafts: {
       type: [draftSchema],
+      default: [],
+    },
+    mcqAnswers: {
+      type: [new mongoose.Schema({
+        questionId: { type: String, required: true },
+        selectedOptionIds: { type: [String], default: [] },
+        lastSavedAt: { type: Date, default: Date.now },
+      }, { _id: false })],
+      default: [],
+    },
+    mcqResults: {
+      type: [new mongoose.Schema({
+        sectionId: String,
+        questionId: String,
+        score: Number,
+        maxScore: Number,
+      }, { _id: false })],
       default: [],
     },
     submissions: {
@@ -154,6 +174,7 @@ assessmentSessionSchema.index({ collegeId: 1, assessmentId: 1, studentId: 1 }, {
 assessmentSessionSchema.index({ collegeId: 1, assessmentId: 1, status: 1 });
 assessmentSessionSchema.index({ collegeId: 1, assessmentId: 1, totalScore: -1, submittedAt: 1 });
 assessmentSessionSchema.index({ collegeId: 1, studentId: 1, createdAt: -1 });
+assessmentSessionSchema.index({ evaluatedAt: 1, status: 1, expiresAt: 1 });
 
 // Apply multi-tenant isolation plugin
 assessmentSessionSchema.plugin(tenantScopePlugin);

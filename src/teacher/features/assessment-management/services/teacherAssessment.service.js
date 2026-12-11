@@ -1,3 +1,4 @@
+const { normalizeSections, sectionScores } = require('../../../../shared/policies/assessmentSections');
 const Assessment = require('../../../../models/Assessment');
 const AssessmentSession = require('../../../../models/AssessmentSession');
 const Question = require('../../../../models/Question');
@@ -29,6 +30,7 @@ const buildScopedAssessmentQuery = (user, assessmentId) => {
     return query;
   }
   query.teacherId = user._id;
+  if (user.collegeId) query.collegeId = user.collegeId;
   return query;
 };
 
@@ -46,7 +48,7 @@ const createAssessment = async (userOrId, data) => {
     startTime,
     endTime,
     durationMinutes,
-    questions,
+    questions: legacyQuestions,
     proctoringConfig,
     audience,
     registration,
@@ -96,6 +98,14 @@ const createAssessment = async (userOrId, data) => {
     }
   }
 
+  const sections = data.sections === undefined ? undefined : normalizeSections(data.sections);
+  if (sections && legacyQuestions !== undefined) {
+    throw new ApiError(400, 'Send sections or questions, not both.');
+  }
+  const questions = sections
+    ? sections.filter((section) => section.type === 'programming').flatMap((section) => section.questions)
+    : legacyQuestions;
+
   // Validate questions exist and build frozen snapshots
   const formattedQuestions = [];
   const questionSnapshots = [];
@@ -136,6 +146,7 @@ const createAssessment = async (userOrId, data) => {
     startTime: start,
     endTime: end,
     durationMinutes: parseInt(durationMinutes, 10),
+    sections,
     questions: formattedQuestions,
     questionSnapshots,
     audience: audienceConfig,
@@ -258,7 +269,9 @@ const listTeacherAssessments = async (userOrId, queryParams = {}) => {
     const enriched = assessments.map((test) => {
       const stat = statsMap[test._id.toString()] || { sessionCount: 0, completedCount: 0 };
       let liveStatus = 'upcoming';
-      if (now >= new Date(test.startTime) && now <= new Date(test.endTime)) {
+      if (test.status === ASSESSMENT_STATUS.DRAFT) {
+        liveStatus = 'draft';
+      } else if (now >= new Date(test.startTime) && now <= new Date(test.endTime)) {
         liveStatus = 'live';
       } else if (now > new Date(test.endTime)) {
         liveStatus = 'completed';
@@ -360,12 +373,43 @@ const updateTeacherAssessment = async (userOrId, assessmentId, updateData) => {
     throw new ApiError(404, 'Assessment not found.');
   }
 
+  updateData = { ...updateData };
+  // A form can update result release without changing frozen content or scheduling.
+  if (assessment.sections && updateData.sections !== undefined) {
+    const currentSections = normalizeSections(assessment.sections.map((section) => ({
+      ...section.toObject(),
+      questions: section.questions.map((question) => ({ ...question.toObject(), questionId: question.questionId?.toString() })),
+    })));
+    if (JSON.stringify(normalizeSections(updateData.sections)) === JSON.stringify(currentSections)) delete updateData.sections;
+    if (updateData.startTime !== undefined && new Date(updateData.startTime).getTime() === new Date(assessment.startTime).getTime()) delete updateData.startTime;
+    if (updateData.durationMinutes === assessment.durationMinutes) delete updateData.durationMinutes;
+  }
+
+  if (updateData.sections !== undefined && updateData.questions !== undefined) {
+    throw new ApiError(400, 'Send sections or questions, not both.');
+  }
+  const nextSections = updateData.sections === undefined ? assessment.sections : normalizeSections(updateData.sections);
+  if (assessment.sections && updateData.questions !== undefined) {
+    throw new ApiError(400, 'Update programming questions through their sections.');
+  }
+  if (updateData.sections !== undefined) {
+    if (await AssessmentSession.exists({ assessmentId: assessment._id })) {
+      throw new ApiError(400, 'Cannot modify sections after a student has started.');
+    }
+    updateData = {
+      ...updateData,
+      sections: nextSections,
+      questions: nextSections.filter((section) => section.type === 'programming').flatMap((section) => section.questions),
+    };
+  }
+
   const now = new Date();
   const isLive = now >= new Date(assessment.startTime) && now <= new Date(assessment.endTime);
 
   if (
     isLive &&
-    (updateData.questions !== undefined ||
+    (updateData.sections !== undefined ||
+      updateData.questions !== undefined ||
       updateData.startTime !== undefined ||
       updateData.durationMinutes !== undefined)
   ) {
@@ -382,6 +426,7 @@ const updateTeacherAssessment = async (userOrId, assessmentId, updateData) => {
     'endTime',
     'durationMinutes',
     'questions',
+    'sections',
     'proctoringConfig',
     'audience',
     'registration',
@@ -594,6 +639,8 @@ const getAssessmentResults = async (userOrId, assessmentId) => {
           totalScore: s.totalScore,
           maxScore: s.maxScore,
           submissions: s.submissions || [],
+          mcqResults: s.mcqResults || [],
+          sectionResults: sectionScores(assessment.sections, s.submissions, s.mcqResults),
           draftsCount: s.drafts?.length || 0,
         };
       }),
@@ -666,6 +713,8 @@ const unterminateStudentSession = async (userOrId, assessmentId, sessionId) => {
   session.status = SESSION_STATUS.IN_PROGRESS;
   session.terminationReason = null;
   session.submittedAt = null;
+  session.evaluatedAt = null;
+  session.mcqResults = [];
   session.warningCount = 0;
   session.expiresAt = newExpiresAt;
   await session.save();
