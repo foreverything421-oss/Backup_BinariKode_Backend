@@ -9,6 +9,7 @@ const path = require('path');
 const readline = require('readline');
 const { execSync } = require('child_process');
 const { getStarterTemplates } = require('../templates/starterTemplates');
+const { decodeHtmlEntities } = require('../core/decodeHtmlEntities');
 
 const cleanHtml = (html = '') => {
   return html
@@ -19,11 +20,7 @@ const cleanHtml = (html = '') => {
     .replace(/<sub>(.*?)<\/sub>/gi, '_$1')
     .replace(/<code>(.*?)<\/code>/gi, '`$1`')
     .replace(/<[^>]+>/g, ' ')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&amp;/g, '&')
-    .replace(/&nbsp;/g, ' ')
+    .replace(/&(?:#(?:x[0-9a-f]+|\d+)|[a-z]+);/gi, (entity) => decodeHtmlEntities(entity))
     .replace(/\s+/g, ' ')
     .trim();
 };
@@ -35,17 +32,12 @@ const extractConstraints = (html = '') => {
     const liRegex = /<li>(.*?)<\/li>/gi;
     let liMatch;
     while ((liMatch = liRegex.exec(match[1])) !== null) {
-      const text = liMatch[1]
+      const text = decodeHtmlEntities(liMatch[1]
         .replace(/<sup>(.*?)<\/sup>/gi, '^$1')
         .replace(/<sub>(.*?)<\/sub>/gi, '_$1')
         .replace(/<code>(.*?)<\/code>/gi, '`$1`')
         .replace(/<[^>]+>/g, '')
-        .replace(/&lt;/g, '<')
-        .replace(/&gt;/g, '>')
-        .replace(/&quot;/g, '"')
-        .replace(/&amp;/g, '&')
-        .replace(/&nbsp;/g, ' ')
-        .trim();
+        .trim());
       if (text) constraints.push(text);
     }
   }
@@ -175,9 +167,9 @@ const extractExamples = (html = '') => {
   const regex = /<strong>Input:<\/strong>\s*([\s\S]*?)\n<strong>Output:<\/strong>\s*([\s\S]*?)(?:\n<strong>Explanation:<\/strong>([\s\S]*?))?<\/pre>/gi;
   let match;
   while ((match = regex.exec(html)) !== null) {
-    const rawInput = match[1].replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim();
-    const rawOutput = match[2].replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim();
-    const rawExplanation = match[3] ? match[3].replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim() : '';
+    const rawInput = decodeHtmlEntities(match[1].replace(/<[^>]+>/g, '')).trim();
+    const rawOutput = decodeHtmlEntities(match[2].replace(/<[^>]+>/g, '')).trim();
+    const rawExplanation = match[3] ? decodeHtmlEntities(match[3].replace(/<[^>]+>/g, '')).trim() : '';
 
     if (rawInput && rawOutput) {
       const parsedIn = parseLeetCodeInput(rawInput);
@@ -300,15 +292,6 @@ const fetchHuggingFaceProblems = async ({
 
         if (testCases.length === 0) continue;
 
-        // If only 1 testcase is present, duplicate as hidden test case to ensure multi-case evaluation
-        if (testCases.length === 1) {
-          testCases.push({
-            input: testCases[0].input,
-            expectedOutput: testCases[0].expectedOutput,
-            isHidden: true,
-          });
-        }
-
         const formattedExamples = examples
           .map((ex) => ({
             input: ex.stdin.trim(),
@@ -357,4 +340,6 @@ const fetchHuggingFaceProblems = async ({
 
 module.exports = {
   fetchHuggingFaceProblems,
+  cleanHtml,
+  extractExamples,
 };
