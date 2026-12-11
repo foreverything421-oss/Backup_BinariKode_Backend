@@ -47,6 +47,7 @@ const upload = multer({
 
 // All department portal routes require authentication, HOD/CollegeAdmin role, and department scope guard
 router.use(authenticate, authorize('hod', 'college_admin'), scopeGuard());
+router.use(require('../../shared/middleware/microHubAccess').hubManagementGuard);
 
 router.get('/overview', getOverview);
 router.get('/seats', async (req, res, next) => {

@@ -95,7 +95,7 @@ const RegisterPage = () => {
           localStorage.setItem('collegeCode', data.user.collegeCode);
         }
         toast.success('Registration completed successfully! Welcome to BinariKode.');
-        window.location.href = '/student';
+        window.location.href = ['college_admin', 'admin'].includes(data.user?.role) ? '/admin/micro-hub' : '/student';
         return;
       }
 
@@ -364,7 +364,7 @@ const RegisterPage = () => {
                 </>
               ) : (
                 <>
-                  <UserPlus size={16} /> Create account &amp; Verify Email
+                  <UserPlus size={16} /> Create account
                 </>
               )}
             </button>

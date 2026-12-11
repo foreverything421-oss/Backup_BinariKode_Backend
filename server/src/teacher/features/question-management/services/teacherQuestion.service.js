@@ -15,6 +15,7 @@ const defaultStarterCode = {
 
 const canUserModifyQuestion = (question, user) => {
   if (!question || !user) return false;
+  if (user.role === 'super_admin' && user.collegeId && String(user.collegeId) === String(question.collegeId)) return true;
   if (question.createdBy && question.createdBy.toString() === user._id.toString()) return true;
   if (user.role === 'college_admin' || user.role === 'admin') return true;
   if (

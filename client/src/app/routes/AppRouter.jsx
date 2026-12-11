@@ -89,7 +89,7 @@ const AppRouter = () => {
           <Route
             path="/teacher/*"
             element={
-              <ProtectedRoute allowedRoles={['teacher']}>
+              <ProtectedRoute allowedRoles={['teacher', 'admin']}>
                 <TeacherRoutes />
               </ProtectedRoute>
             }

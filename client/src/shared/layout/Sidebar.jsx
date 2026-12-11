@@ -12,6 +12,7 @@ import toast from 'react-hot-toast';
 
 const NAV_ITEMS = {
   super_admin: [
+    { to: '/admin/micro-hub', icon: Shield, label: 'Micro Hub' },
     { to: '/admin/questions', icon: BookOpen, label: 'Questions' },
     { to: '/admin', icon: Building2, label: 'Organizations Hub', exact: true },
     { to: '/admin/assessments', icon: FileCheck, label: 'Assessments' },
@@ -75,7 +76,13 @@ const Sidebar = ({ open = false, onClose = () => {} }) => {
   const menuTimeoutRef = useRef(null);
   const menuRef = useRef(null);
 
-  const navItems = NAV_ITEMS[user?.role] || [];
+  const hubAdmin = user?.tenantKind === 'micro_hub' && ['super_admin', 'college_admin', 'admin'].includes(user?.role);
+  const navItems = hubAdmin ? [
+    { to: '/admin/micro-hub', icon: Shield, label: 'Micro Hub', exact: true },
+    { to: '/teacher/tests', icon: FileCheck, label: 'Assessments' },
+    { to: '/teacher/questions', icon: BookOpen, label: 'Questions' },
+    ...(user.role === 'super_admin' ? [{ to: '/admin', icon: Building2, label: 'Organizations Hub', exact: true }] : []),
+  ] : (NAV_ITEMS[user?.role] || []).filter((item) => user?.tenantKind !== 'micro_hub' || !['/student/questions', '/student/solve-later'].includes(item.to));
 
   const isActive = (to, exact) =>
     exact ? location.pathname === to : location.pathname.startsWith(to);

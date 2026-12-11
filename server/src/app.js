@@ -102,6 +102,7 @@ app.use('/api/v1', (req, res, next) => {
 });
 
 app.use('/api/v1/platform', platformRoutes);
+app.use('/api/v1/micro-hub', require('./platform/routes/microHubTenant.routes'));
 app.use(
   '/api/v1/notifications',
   require('./shared/middleware/authenticate'),

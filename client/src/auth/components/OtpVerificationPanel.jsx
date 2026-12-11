@@ -124,12 +124,12 @@ export default function OtpVerificationPanel({
       toast.success('Email verified successfully! Welcome to BinariKode.');
 
       // If user is a student whose academic profile is not yet filled, trigger profile setup immediately!
-      if (user?.role === 'student' && (!user.rollNumber || !user.passingYear || !user.section)) {
+      if (user?.role === 'student' && user.tenantKind !== 'micro_hub' && (!user.rollNumber || !user.passingYear || !user.section)) {
         setStudentUser(user);
         return;
       }
 
-      const targetPath = user?.role === 'student' ? '/student' : onSuccessRedirect;
+      const targetPath = user?.role === 'student' ? '/student' : user?.tenantKind === 'micro_hub' ? '/admin/micro-hub' : onSuccessRedirect;
       setTimeout(() => {
         window.location.href = targetPath;
       }, 1200);

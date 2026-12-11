@@ -1,3 +1,4 @@
+import MicroHubPage from '../features/micro-hub/MicroHubPage';
 import { Routes, Route } from 'react-router-dom';
 import PlatformQuestionsPage, { PlatformQuestionForm } from '../features/questions/PlatformQuestionsPage';
 import NotificationsPage from '@/shared/pages/NotificationsPage';
@@ -13,6 +14,7 @@ import TeacherAssessmentResultsPage from '@/teacher/features/assessments/pages/T
 export const AdminRoutes = () => (
   <DashboardLayout>
     <Routes>
+      <Route path="/micro-hub" element={<MicroHubPage />} />
       <Route path="/questions" element={<PlatformQuestionsPage />} />
       <Route path="/questions/new" element={<PlatformQuestionForm />} />
       <Route path="/questions/:id/edit" element={<PlatformQuestionForm />} />

@@ -12,6 +12,7 @@ const assessmentController = require('../../teacher/features/assessment-manageme
 
 // All admin routes require authentication and 'college_admin' / 'admin' role
 router.use(authenticate, authorize('college_admin'));
+router.use(require('../../shared/middleware/microHubAccess').hubManagementGuard);
 
 // Assessment oversight for College Admin
 router.get('/assessments', assessmentController.getMyAssessments);

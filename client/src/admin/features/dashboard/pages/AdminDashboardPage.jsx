@@ -1,3 +1,4 @@
+import MicroHubPage from '../../micro-hub/MicroHubPage';
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -51,10 +52,12 @@ const AdminDashboardPage = () => {
   };
 
   useEffect(() => {
-    if (!isSuperAdmin || viewMode === 'campus') {
+    if (user?.tenantKind !== 'micro_hub' && (!isSuperAdmin || viewMode === 'campus')) {
       loadDashboardData();
     }
   }, [viewMode, isSuperAdmin]);
+
+  if (!isSuperAdmin && user?.tenantKind === 'micro_hub') return <MicroHubPage />;
 
   // If Super Admin and not manually toggled to campus view, show the Multi-Tenant Organizations Hub
   if (isSuperAdmin && viewMode !== 'campus') {

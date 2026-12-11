@@ -45,7 +45,7 @@ export const ProtectedRoute = ({ children, allowedRoles }) => {
 
   // Intercept students whose academic profile (rollNumber, passingYear, section) is incomplete
   if (
-    user.role === 'student' &&
+    user.role === 'student' && user.tenantKind !== 'micro_hub' &&
     (!user.rollNumber || !user.passingYear || !user.section)
   ) {
     return (

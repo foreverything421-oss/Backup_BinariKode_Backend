@@ -20,6 +20,10 @@ const setAuthCookie = (res, token) => {
  */
 const register = asyncHandler(async (req, res) => {
   const result = await authService.registerUser(req.body);
+  if (!result.user || typeof result.user.toJSON !== 'function') {
+    if (result.token) setAuthCookie(res, result.token);
+    return res.status(201).json(new ApiResponse(201, result, result.message));
+  }
 
   if (result.requiresVerification) {
     return res.status(201).json(
@@ -82,15 +86,17 @@ const me = asyncHandler(async (req, res) => {
       3600,
       async () => {
         const College = require('../../models/College');
-        return College.findById(req.user.collegeId).select('code slug name status').lean();
+        return College.findById(req.user.collegeId).select('code slug name status kind').lean();
       }
     );
     if (college) {
+      userObj.tenantKind = college.kind || 'college';
       userObj.collegeCode = college.code;
       userObj.collegeSlug = college.slug;
       userObj.collegeName = college.name;
     }
   }
+  if (req.tenant?.kind === 'micro_hub') { userObj.tenantKind = 'micro_hub'; userObj.collegeCode = req.tenant.code; }
   return res.status(200).json(new ApiResponse(200, userObj, 'Profile fetched.'));
 });
 
@@ -134,7 +140,8 @@ const setFirstTimePassword = asyncHandler(async (req, res) => {
  * POST /auth/register-teacher
  */
 const registerTeacher = asyncHandler(async (req, res) => {
-  const result = await authService.registerTeacher(req.body);
+  const result = await authService.registerTeacher(req.body, req.tenant?._id);
+  if (result.token) setAuthCookie(res, result.token);
   return res.status(201).json(new ApiResponse(201, result, result.message));
 });
 
