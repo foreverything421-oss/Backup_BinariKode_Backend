@@ -663,67 +663,6 @@ const CodingWorkspacePage = () => {
                           </pre>
                         )}
 
-                        {/* Test case cards */}
-                        <div className="space-y-2 mt-2">
-                          {submissionResult.testResults?.map((t) => (
-                            <div
-                              key={t.testCaseIndex}
-                              className={`p-2.5 rounded-lg border shadow-sm ${
-                                t.passed
-                                  ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/40 text-emerald-800 dark:text-emerald-400'
-                                  : 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900/40 text-rose-800 dark:text-rose-400'
-                              }`}
-                            >
-                              <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-2">
-                                  {t.passed ? <CheckCircle2 size={14} /> : <XCircle size={14} />}
-                                  <span className="font-ibm-sans">
-                                    Test Case #{t.testCaseIndex} {t.isHidden ? '(Hidden Test)' : '(Visible Test)'}
-                                  </span>
-                                </div>
-                                <span className="font-bold text-[11px] uppercase font-ibm-mono">
-                                  {t.passed ? 'Passed' : t.error || 'Failed'}
-                                </span>
-                              </div>
-                              {!t.passed && t.testCaseIndex !== submissionResult.firstFailedTest?.testCaseIndex && (t.input !== undefined || t.expectedOutput !== undefined || t.actualOutput !== undefined || t.error) && (
-                                <div className="mt-2 pt-2 border-t border-rose-200/60 dark:border-rose-900/40 space-y-1.5 text-xs">
-                                  {t.input !== undefined && (
-                                    <div>
-                                      <span className="text-stone-500 dark:text-stone-400 font-medium block">Input:</span>
-                                      <pre className="bg-white dark:bg-[#141210] p-1.5 rounded border border-rose-200 dark:border-rose-900/40 text-stone-800 dark:text-stone-200 whitespace-pre-wrap font-ibm-mono">
-                                        {t.input || '(empty)'}
-                                      </pre>
-                                    </div>
-                                  )}
-                                  {t.expectedOutput !== undefined && (
-                                    <div>
-                                      <span className="text-stone-500 dark:text-stone-400 font-medium block">Expected Output:</span>
-                                      <pre className="bg-white dark:bg-[#141210] p-1.5 rounded border border-emerald-200 dark:border-emerald-900/40 text-emerald-800 dark:text-emerald-300 whitespace-pre-wrap font-ibm-mono">
-                                        {t.expectedOutput}
-                                      </pre>
-                                    </div>
-                                  )}
-                                  {t.actualOutput !== undefined && (
-                                    <div>
-                                      <span className="text-stone-500 dark:text-stone-400 font-medium block">Your Output:</span>
-                                      <pre className="bg-white dark:bg-[#141210] p-1.5 rounded border border-rose-200 dark:border-rose-900/40 text-rose-800 dark:text-rose-300 whitespace-pre-wrap font-ibm-mono">
-                                        {t.actualOutput || '(no output)'}
-                                      </pre>
-                                    </div>
-                                  )}
-                                  {t.error && t.error !== 'Wrong Answer' && (
-                                    <div>
-                                      <span className="text-rose-600 dark:text-rose-400 font-medium block">Error:</span>
-                                      <pre className="bg-rose-100/50 dark:bg-rose-950/50 p-1.5 rounded text-rose-700 dark:text-rose-300 whitespace-pre-wrap font-ibm-mono">
-                                        {t.error}
-                                      </pre>
-                                    </div>
-                                  )}
-                                </div>
-                              )}
-                            </div>
-                          ))}
-                        </div>
                       </div>
                     ) : (
                       <p className="text-stone-500 dark:text-stone-400 font-ibm-sans">Click &quot;Submit&quot; to evaluate your code against the full test suite.</p>

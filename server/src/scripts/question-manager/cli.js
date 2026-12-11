@@ -15,6 +15,7 @@ const { CURATED_QUESTIONS } = require('./seed/curatedQuestions');
 const { getStarterTemplates } = require('./templates/starterTemplates');
 const { verifyQuestionInSandbox } = require('./core/sandboxVerifier');
 const { fetchHuggingFaceProblems } = require('./adapters/huggingfaceAdapter');
+const { auditQuestion } = require('./core/questionAudit');
 
 const run = async () => {
   const args = process.argv.slice(2);
@@ -70,6 +71,16 @@ const run = async () => {
       process.stdout.write(`  [${i + 1}/${questionsToProcess.length}] Verifying "${q.title}"... `);
     }
 
+    // Imported examples are not proof of correctness or adequate hidden coverage.
+    // Leave imported questions out until independently prepared cases are available.
+    if (isHuggingFace) {
+      const issues = auditQuestion(q).issues;
+      if (issues.length) {
+        if (verbose) console.log(`⚠️ SKIPPED (${issues.join(', ')})`);
+        continue;
+      }
+    }
+
     // If question has a standalone CP main driver, verify against sandbox
     const hasMainDriver =
       q.referenceSolution &&
@@ -77,6 +88,10 @@ const run = async () => {
         q.referenceSolution.includes('int main(') ||
         q.referenceSolution.includes('__main__'));
 
+    if (isHuggingFace && !hasMainDriver) {
+      if (verbose) console.log('⚠️ SKIPPED (no runnable stdin/stdout reference solution)');
+      continue;
+    }
     if (hasMainDriver) {
       const check = await verifyQuestionInSandbox(q);
       if (!check.passed) {

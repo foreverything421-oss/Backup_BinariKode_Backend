@@ -5,7 +5,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import Editor from '@monaco-editor/react';
 import {
-  Terminal, Clock, Play, Send, CheckCircle2, XCircle,
+  Terminal, Clock, Play, Send, CheckCircle2,
   ChevronRight, Maximize2, RotateCcw, Check,
   Sun, Moon, Trophy, Copy, ClipboardPaste, ShieldCheck, ShieldAlert, UploadCloud
 } from 'lucide-react';
@@ -1259,57 +1259,6 @@ const StudentExamWorkspacePage = () => {
                         </pre>
                       )}
 
-                      {Array.isArray(currentSubmitResult.testResults) &&
-                        currentSubmitResult.testResults.length > 0 && (
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                            {currentSubmitResult.testResults.map((t) => (
-                              <div
-                                key={t.testCaseIndex}
-                                className={`p-2.5 rounded-lg border ${
-                                  t.passed
-                                    ? 'bg-emerald-50/70 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-900/60'
-                                    : 'bg-rose-50/70 dark:bg-rose-950/20 border-rose-200 dark:border-rose-900/60'
-                                }`}
-                              >
-                                <div className="flex items-center justify-between gap-2 font-semibold">
-                                  <span className="text-stone-800 dark:text-stone-200">
-                                    Test Case #{t.testCaseIndex}{' '}
-                                    <span className="text-[10px] text-stone-500">
-                                      ({t.isHidden ? 'Hidden' : 'Sample'})
-                                    </span>
-                                  </span>
-                                  <span
-                                    className={`inline-flex items-center gap-1 ${
-                                      t.passed
-                                        ? 'text-emerald-700 dark:text-emerald-400'
-                                        : 'text-rose-700 dark:text-rose-400'
-                                    }`}
-                                  >
-                                    {t.passed ? <CheckCircle2 size={12} /> : <XCircle size={12} />}
-                                    {t.passed ? 'Passed' : t.error || 'Failed'}
-                                  </span>
-                                </div>
-                                {!t.isHidden && !t.passed && t.expectedOutput !== undefined && t.testCaseIndex !== currentSubmitResult.firstFailedTest?.testCaseIndex && (
-                                  <div className="mt-1.5 space-y-1 text-[11px]">
-                                    {t.input !== undefined && (
-                                      <div className="text-stone-500 truncate">
-                                        Input: <span className="text-stone-800 dark:text-stone-200">{t.input}</span>
-                                      </div>
-                                    )}
-                                    <div className="text-emerald-700 dark:text-emerald-400 truncate">
-                                      Expected: {t.expectedOutput}
-                                    </div>
-                                    {t.actualOutput !== undefined && (
-                                      <div className="text-rose-700 dark:text-rose-400 truncate">
-                                        Actual: {t.actualOutput || '(empty)'}
-                                      </div>
-                                    )}
-                                  </div>
-                                )}
-                              </div>
-                            ))}
-                          </div>
-                        )}
                     </div>
                   ) : (
                     <span className="text-stone-400">
