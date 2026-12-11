@@ -126,6 +126,7 @@ test('all passing: no firstFailedTest', async () => {
 test('assessment submit passes the teacher setting through', async (t) => {
   for (const reveal of [false, true]) {
     const session = { status: 'in_progress', expiresAt: new Date(Date.now() + 60000), drafts: [], submissions: [], save: async () => {} };
+    t.mock.method(Session, 'updateOne', async () => ({ matchedCount: 1 }));
     t.mock.method(Session, 'findOne', async () => session);
     t.mock.method(Assessment, 'findById', () => ({ populate: () => ({ lean: async () => ({
       revealFailedTestCase: reveal,

@@ -5,6 +5,24 @@ const {
   RESULTS_VISIBILITY,
 } = require('../shared/utils/constants');
 const tenantScopePlugin = require('../shared/plugins/tenantScope');
+const { normalizeSections } = require('../shared/policies/assessmentSections');
+
+const sectionQuestionSchema = new mongoose.Schema({
+  id: { type: String, required() { return !this.questionId; } },
+  questionId: { type: mongoose.Schema.Types.ObjectId, ref: 'Question' },
+  text: String,
+  points: { type: Number, min: 1, max: 10000 },
+  answerMode: { type: String, enum: ['single', 'multiple'] },
+  options: { type: [new mongoose.Schema({ id: String, text: String }, { _id: false })], default: undefined },
+  correctOptionIds: { type: [String], default: undefined },
+}, { _id: false });
+
+const sectionSchema = new mongoose.Schema({
+  id: { type: String, required: true },
+  title: { type: String, required: true, maxlength: 150 },
+  type: { type: String, enum: ['mcq', 'programming'], required: true },
+  questions: { type: [sectionQuestionSchema], default: [] },
+}, { _id: false });
 
 const assessmentQuestionSchema = new mongoose.Schema(
   {
@@ -187,6 +205,26 @@ const assessmentSchema = new mongoose.Schema(
     questions: {
       type: [assessmentQuestionSchema],
       default: [],
+    },
+    sections: {
+      type: [sectionSchema],
+      default: undefined,
+      validate: {
+        validator(value) {
+          if (value === undefined) return true;
+          try {
+            normalizeSections(value.map((section) => ({
+              ...section.toObject(),
+              questions: section.questions.map((question) => ({
+                ...question.toObject(),
+                questionId: question.questionId?.toString(),
+              })),
+            })));
+            return true;
+          } catch { return false; }
+        },
+        message: 'Invalid assessment sections.',
+      },
     },
     questionSnapshots: {
       type: [questionSnapshotSchema],

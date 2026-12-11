@@ -1,3 +1,5 @@
+const { randomUUID } = require('node:crypto');
+const { studentSections, validateMcqAnswers, gradeMcqSections, sectionResultsVisible, studentSectionResult } = require('../../../../shared/policies/assessmentSections');
 const { proctoringViolation: notifyProctoringViolation } = require('../../../../shared/services/notificationEvents');
 const Assessment = require('../../../../models/Assessment');
 const AssessmentSession = require('../../../../models/AssessmentSession');
@@ -6,6 +8,43 @@ const Question = require('../../../../models/Question');
 const ApiError = require('../../../../shared/utils/ApiError');
 const cacheService = require('../../../../shared/services/cacheService');
 const { redis, isRedisConnected } = require('../../../../shared/config/redis');
+
+// MongoDB is the authoritative lock when Redis is offline or multiple servers handle a session.
+const withSessionMutation = async (studentId, assessmentId, callback) => {
+  const lockKey = `lock:assessment:submit:${assessmentId}:${studentId}`;
+  const lockToken = await cacheService.acquireLock(lockKey, 300);
+  if (!lockToken) throw new ApiError(409, 'An answer save or submission is being processed. Please retry.');
+  const mutationToken = randomUUID();
+  let claimed = false;
+  let heartbeat;
+  try {
+    const result = await AssessmentSession.updateOne({
+      assessmentId, studentId,
+      $or: [{ mutationLockUntil: null }, { mutationLockUntil: { $lte: new Date() } }],
+    }, { $set: { mutationToken, mutationLockUntil: new Date(Date.now() + 300000) } });
+    if (!result.matchedCount) {
+      if (!await AssessmentSession.exists({ assessmentId, studentId })) throw new ApiError(404, 'Assessment session not found.');
+      throw new ApiError(409, 'An answer save or submission is being processed. Please retry.');
+    }
+    claimed = true;
+    heartbeat = setInterval(() => {
+      AssessmentSession.updateOne({ assessmentId, studentId, mutationToken }, {
+        $set: { mutationLockUntil: new Date(Date.now() + 300000) },
+      }).catch(() => {});
+    }, 30000);
+    heartbeat.unref();
+    return await callback(mutationToken);
+  } finally {
+    clearInterval(heartbeat);
+    try {
+      if (claimed) await AssessmentSession.updateOne({ assessmentId, studentId, mutationToken }, {
+        $set: { mutationToken: null, mutationLockUntil: null },
+      });
+    } finally {
+      await cacheService.releaseLock(lockKey, lockToken);
+    }
+  }
+};
 
 const draftHashKey = (assessmentId, studentId) => `exam:drafts:${assessmentId}:${studentId}`;
 const draftSyncKey = (assessmentId, studentId) => `exam:draft_sync:${assessmentId}:${studentId}`;
@@ -85,7 +124,7 @@ const listStudentAssessments = async (studentOrId, queryParams = {}) => {
 
     const assessments = await Assessment.find(filter)
       .select(
-        'title description startTime endTime durationMinutes teacherId createdBy questions.points questionSnapshots.points proctoringConfig registration registeredStudents audience'
+        'title description startTime endTime durationMinutes teacherId createdBy questions.points questionSnapshots.points sections.questions.points resultsVisibility proctoringConfig registration registeredStudents audience'
       )
       .populate('teacherId', 'fullName email')
       .populate('createdBy', 'fullName email')
@@ -143,8 +182,9 @@ const listStudentAssessments = async (studentOrId, queryParams = {}) => {
         teacherEmail,
         createdBy: test.createdBy?._id || test.createdBy,
         creatorName: teacherName,
-        questionCount: test.questionSnapshots?.length || test.questions?.length || 0,
+        questionCount: test.sections?.reduce((sum, section) => sum + section.questions.length, 0) || test.questionSnapshots?.length || test.questions?.length || 0,
         totalPoints:
+          test.sections?.reduce((sum, section) => sum + section.questions.reduce((points, question) => points + question.points, 0), 0) ||
           test.questionSnapshots?.reduce((sum, q) => sum + (q.points || 100), 0) ||
           test.questions?.reduce((sum, q) => sum + (q.points || 100), 0) ||
           0,
@@ -154,7 +194,7 @@ const listStudentAssessments = async (studentOrId, queryParams = {}) => {
         sessionStatus: session?.status || null,
         sessionStartedAt: session?.startedAt || null,
         sessionExpiresAt: session?.expiresAt || null,
-        finalScore: session?.totalScore ?? null,
+        finalScore: sectionResultsVisible(test) ? session?.totalScore ?? null : null,
         maxScore: session?.maxScore ?? null,
       };
 
@@ -262,7 +302,7 @@ const registerForAssessment = async (userOrId, assessmentId) => {
 const startAssessment = async (studentId, assessmentId, user) => {
   // Cache published assessment metadata so 500 concurrent starts share 1 DB read
   const examCacheKey = `cache:assessment:exam:${assessmentId}`;
-  const assessment = await cacheService.remember(examCacheKey, 120, async () => {
+  const assessment = await cacheService.remember(examCacheKey, 5, async () => {
     return Assessment.findOne({
       _id: assessmentId,
       status: ASSESSMENT_STATUS.PUBLISHED,
@@ -376,6 +416,7 @@ const startAssessment = async (studentId, assessmentId, user) => {
   // Guard session creation with a per-student lock so double-clicks cannot race E11000
   const startLockKey = `lock:assessment:start:${assessmentId}:${studentId}`;
   const startLockToken = await cacheService.acquireLock(startLockKey, 15);
+  if (!startLockToken) throw new ApiError(409, 'Assessment is starting. Please retry.');
   let session;
   try {
     session = await AssessmentSession.findOne({ assessmentId, studentId });
@@ -411,7 +452,8 @@ const startAssessment = async (studentId, assessmentId, user) => {
         lastSavedAt: now,
       }));
 
-      const maxScore = questionList.reduce((sum, item) => sum + (item.points || 50), 0);
+      const maxScore = questionList.reduce((sum, item) => sum + (item.points || 50), 0) +
+        (assessment.sections || []).filter((section) => section.type === 'mcq').reduce((sum, section) => sum + section.questions.reduce((points, question) => points + question.points, 0), 0);
 
       session = await AssessmentSession.create({
         assessmentId,
@@ -481,8 +523,10 @@ const startAssessment = async (studentId, assessmentId, user) => {
     maxWarnings: assessment.proctoringConfig?.maxWarnings ?? 2,
     proctoringConfig: assessment.proctoringConfig,
     revealFailedTestCase: Boolean(assessment.revealFailedTestCase),
+    sections: assessment.sections ? studentSections(assessment.sections) : undefined,
+    mcqAnswers: session.mcqAnswers || [],
     questions: questionsPayload,
-    questionSubmissions: (session.submissions || []).map((sub) => ({
+    questionSubmissions: (sectionResultsVisible(assessment) ? session.submissions || [] : []).map((sub) => ({
       questionId: sub.questionId,
       submissionId: sub.submissionId,
       language: sub.language,
@@ -562,12 +606,13 @@ const runAssessmentQuestionSample = async (
   });
 };
 
-const submitAssessmentQuestionCode = async (
+const evaluateAssessmentQuestionCode = async (
   studentId,
   assessmentId,
   questionId,
   user,
-  { sourceCode, language = 'java' }
+  { sourceCode, language = 'java' },
+  mutationToken
 ) => {
   if (!sourceCode || !sourceCode.trim()) {
     throw new ApiError(400, 'Source code cannot be empty.');
@@ -649,6 +694,7 @@ const submitAssessmentQuestionCode = async (
     session.submissions.push(entry);
   }
 
+  session.$where = { mutationToken };
   session.totalScore = (session.submissions || []).reduce((sum, s) => sum + (s.score || 0), 0);
   await session.save();
 
@@ -670,9 +716,36 @@ const submitAssessmentQuestionCode = async (
   };
 };
 
-const autosaveDraft = async (studentId, assessmentId, { questionId, code, language }) => {
+const submitAssessmentQuestionCode = (studentId, assessmentId, questionId, user, payload) =>
+  withSessionMutation(studentId, assessmentId, (mutationToken) => evaluateAssessmentQuestionCode(studentId, assessmentId, questionId, user, payload, mutationToken));
+
+const autosaveDraftUnlocked = async (studentId, assessmentId, { questionId, code, language, selectedOptionIds }, mutationToken) => {
+  if (selectedOptionIds !== undefined) {
+    const assessment = await Assessment.findById(assessmentId).select('sections').lean();
+    if (!assessment) throw new ApiError(404, 'Assessment not found.');
+    const [answer] = validateMcqAnswers(assessment.sections, [{ questionId, selectedOptionIds }]);
+    const session = await AssessmentSession.findOne({ assessmentId, studentId });
+    if (!session) throw new ApiError(404, 'Assessment session not found.');
+    if (session.status !== SESSION_STATUS.IN_PROGRESS || Date.now() >= new Date(session.expiresAt).getTime()) {
+      throw new ApiError(403, 'Cannot save answers after the session ends.');
+    }
+    // Conditional update prevents a concurrent termination from accepting a late answer.
+    const answers = (session.mcqAnswers || []).filter((item) => item.questionId !== questionId);
+    answers.push({ ...answer, lastSavedAt: new Date() });
+    const result = await AssessmentSession.updateOne({
+      _id: session._id, mutationToken, status: SESSION_STATUS.IN_PROGRESS, expiresAt: { $gt: new Date() },
+    }, { $set: { mcqAnswers: answers } });
+    if (!result.matchedCount) throw new ApiError(403, 'Session ended before the answer was saved.');
+    return { success: true, savedAt: new Date() };
+  }
+
   if (!questionId) {
     throw new ApiError(400, 'questionId is required.');
+  }
+
+  const assessment = await Assessment.findById(assessmentId).select('questions questionSnapshots.questionId').lean();
+  if (!assessment || !(assessment.questions || []).some((question) => String(question.questionId) === String(questionId))) {
+    throw new ApiError(400, 'Question does not belong to this assessment.');
   }
 
   // Buffer in Redis when connected and flush to MongoDB at most every 30s per student
@@ -718,6 +791,7 @@ const autosaveDraft = async (studentId, assessmentId, { questionId, code, langua
         const sessionDoc = await AssessmentSession.findOne({ assessmentId, studentId });
         if (sessionDoc && sessionDoc.status === SESSION_STATUS.IN_PROGRESS) {
           await mergeBufferedDrafts(assessmentId, studentId, sessionDoc);
+          sessionDoc.$where = { mutationToken };
           await sessionDoc.save();
         }
       }
@@ -742,6 +816,7 @@ const autosaveDraft = async (studentId, assessmentId, { questionId, code, langua
     session.status = SESSION_STATUS.TIMED_OUT;
     session.submittedAt = session.expiresAt;
     session.terminationReason = 'timed_out';
+    session.$where = { mutationToken };
     await session.save();
 
     // Invalidate leaderboard cache and results cache so next request immediately sees latest ranking
@@ -769,11 +844,15 @@ const autosaveDraft = async (studentId, assessmentId, { questionId, code, langua
     });
   }
 
+  session.$where = { mutationToken };
   await session.save();
   return { success: true, savedAt: now };
 };
 
-const recordViolation = async (studentId, assessmentId, { type }) => {
+const autosaveDraft = (studentId, assessmentId, payload) =>
+  withSessionMutation(studentId, assessmentId, (mutationToken) => autosaveDraftUnlocked(studentId, assessmentId, payload, mutationToken));
+
+const recordViolationUnlocked = async (studentId, assessmentId, { type }, mutationToken) => {
   const validTypes = Object.values(VIOLATION_TYPES);
   if (!validTypes.includes(type)) {
     throw new ApiError(400, `Invalid violation type: ${type}`);
@@ -816,6 +895,7 @@ const recordViolation = async (studentId, assessmentId, { type }) => {
     isTerminated = true;
   }
 
+  session.$where = { mutationToken };
   await session.save();
 
   notifyProctoringViolation({ assessment, session, studentId, type, strikeNumber, terminated: isTerminated });
@@ -834,30 +914,34 @@ const recordViolation = async (studentId, assessmentId, { type }) => {
   };
 };
 
-// One final submission at a time per student: parallel requests would evaluate and score the exam twice
-const submitAssessment = async (studentId, assessmentId, user, payload) => {
-  const lockKey = `lock:assessment:submit:${assessmentId}:${studentId}`;
-  const lockToken = await cacheService.acquireLock(lockKey, 300);
-  if (!lockToken) {
-    throw new ApiError(409, 'Your submission is already being processed.');
+const recordViolation = async (studentId, assessmentId, payload, user) => {
+  const result = await withSessionMutation(studentId, assessmentId, (mutationToken) => recordViolationUnlocked(studentId, assessmentId, payload, mutationToken));
+  if (result.isTerminated && user) {
+    await submitAssessment(studentId, assessmentId, user, { reason: 'proctoring_limit_reached' });
   }
-  try {
-    return await evaluateAndSubmitAssessment(studentId, assessmentId, user, payload || {});
-  } finally {
-    await cacheService.releaseLock(lockKey, lockToken);
-  }
+  return result;
 };
 
-const evaluateAndSubmitAssessment = async (studentId, assessmentId, user, { finalCodes, reason }) => {
+const submitAssessment = (studentId, assessmentId, user, payload) =>
+  withSessionMutation(studentId, assessmentId, async (mutationToken) => {
+    const result = await evaluateAndSubmitAssessment(studentId, assessmentId, user, payload || {}, mutationToken);
+    const assessment = await Assessment.findById(assessmentId).select('sections resultsVisibility endTime').lean();
+    return assessment ? studentSectionResult(assessment, result) : result;
+  });
+
+const evaluateAndSubmitAssessment = async (studentId, assessmentId, user, { finalCodes, reason, finalMcqAnswers }, mutationToken) => {
   const session = await AssessmentSession.findOne({ assessmentId, studentId });
   if (!session) {
     throw new ApiError(404, 'Assessment session not found.');
   }
 
-  if (session.status !== SESSION_STATUS.IN_PROGRESS && session.status !== SESSION_STATUS.TERMINATED_PROCTOR) {
+  if (session.evaluatedAt || (session.status !== SESSION_STATUS.IN_PROGRESS && session.status !== SESSION_STATUS.TERMINATED_PROCTOR && session.status !== SESSION_STATUS.TIMED_OUT)) {
     return {
       message: 'Assessment already submitted.',
-      session,
+      status: session.status, terminationReason: session.terminationReason,
+      totalScore: session.totalScore, maxScore: session.maxScore,
+      submittedAt: session.submittedAt, submissions: session.submissions || [],
+      mcqResults: session.mcqResults || [],
     };
   }
 
@@ -872,6 +956,7 @@ const evaluateAndSubmitAssessment = async (studentId, assessmentId, user, { fina
 
   // Already evaluated terminated session guard (prevent duplicate evaluation runs)
   if (
+    !assessment.sections &&
     session.status === SESSION_STATUS.TERMINATED_PROCTOR &&
     session.submissions &&
     session.submissions.length > 0 &&
@@ -926,6 +1011,13 @@ const evaluateAndSubmitAssessment = async (studentId, assessmentId, user, { fina
     });
   }
 
+  if (finalMcqAnswers !== undefined && session.status === SESSION_STATUS.IN_PROGRESS && now.getTime() <= expiresAtMs) {
+    const answers = validateMcqAnswers(assessment.sections, finalMcqAnswers);
+    const merged = new Map((session.mcqAnswers || []).map((answer) => [answer.questionId, answer]));
+    answers.forEach((answer) => merged.set(answer.questionId, { ...answer, lastSavedAt: now }));
+    session.mcqAnswers = [...merged.values()];
+  }
+
   // Clamp effective submission timestamp so late/reopen submissions never inflate duration
   const clampedSubmittedAt = now.getTime() > expiresAtMs ? new Date(expiresAtMs) : now;
 
@@ -937,7 +1029,7 @@ const evaluateAndSubmitAssessment = async (studentId, assessmentId, user, { fina
     session.submittedAt = session.submittedAt
       ? new Date(Math.min(new Date(session.submittedAt).getTime(), expiresAtMs))
       : clampedSubmittedAt;
-  } else if (now.getTime() > expiresAtMs || (reason === 'timed_out' && now.getTime() >= expiresAtMs - graceWindowMs)) {
+  } else if (session.status === SESSION_STATUS.TIMED_OUT || now.getTime() > expiresAtMs || (reason === 'timed_out' && now.getTime() >= expiresAtMs - graceWindowMs)) {
     session.status = SESSION_STATUS.TIMED_OUT;
     session.terminationReason = 'timed_out';
     session.submittedAt = new Date(expiresAtMs);
@@ -1035,12 +1127,17 @@ const evaluateAndSubmitAssessment = async (studentId, assessmentId, user, { fina
   }
 
   session.submissions = submissionsList;
-  session.totalScore = totalScore;
+  session.mcqResults = gradeMcqSections(assessment.sections, session.mcqAnswers || []);
+  session.totalScore = totalScore + session.mcqResults.reduce((sum, result) => sum + result.score, 0);
   session.maxScore = questionsToEvaluate.reduce(
     (sum, item) => sum + (item.points || DIFFICULTY_POINTS[item.difficulty] || 50),
     0
   );
 
+  session.maxScore += session.mcqResults.reduce((sum, result) => sum + result.maxScore, 0);
+
+  session.evaluatedAt = new Date();
+  session.$where = { mutationToken };
   await session.save();
   clearBufferedDrafts(assessmentId, studentId).catch(() => {});
 
@@ -1058,6 +1155,7 @@ const evaluateAndSubmitAssessment = async (studentId, assessmentId, user, { fina
     maxScore: session.maxScore,
     submittedAt: session.submittedAt,
     submissions: session.submissions,
+    mcqResults: session.mcqResults,
   };
 };
 
@@ -1117,8 +1215,8 @@ const getAssessmentLeaderboard = async (assessmentId, userOrId) => {
         const rawEnd = new Date(s.submittedAt || s.expiresAt).getTime();
         const endTime = Math.min(rawEnd, expiresMs);
         const timeTakenSeconds = Math.max(0, Math.floor((endTime - startTime) / 1000));
-        const questionsSolved = (s.submissions || []).filter((sub) => (sub.score || 0) > 0).length;
-        const totalQuestions = (s.submissions || []).length || (assessment.questions || []).length;
+        const questionsSolved = [...(s.submissions || []), ...(s.mcqResults || [])].filter((sub) => (sub.score || 0) > 0).length;
+        const totalQuestions = assessment.sections?.reduce((sum, section) => sum + section.questions.length, 0) || (s.submissions || []).length || (assessment.questions || []).length;
 
         return {
           sessionId: s._id,
@@ -1177,7 +1275,7 @@ const getAssessmentLeaderboard = async (assessmentId, userOrId) => {
 };
 
 const getStudentSession = async (studentId, assessmentId) => {
-  const assessment = await Assessment.findById(assessmentId).select('startTime').lean();
+  const assessment = await Assessment.findById(assessmentId).select('startTime sections resultsVisibility endTime').lean();
   if (!assessment || new Date() < new Date(assessment.startTime)) {
     return null;
   }
@@ -1199,7 +1297,7 @@ const getStudentSession = async (studentId, assessmentId) => {
   );
 
   return {
-    ...session,
+    ...studentSectionResult(assessment, session),
     serverTime: now.toISOString(),
     timeRemainingSeconds,
   };

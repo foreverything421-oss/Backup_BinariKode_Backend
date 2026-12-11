@@ -5,6 +5,7 @@ const connectDB = require('./src/shared/config/db');
 const { redis } = require('./src/shared/config/redis');
 const app = require('./src/app');
 const { startNotificationScheduler, stopNotificationScheduler } = require('./src/shared/jobs/notificationJobs');
+const { startAssessmentScheduler, stopAssessmentScheduler } = require('./src/shared/jobs/assessmentJobs');
 const { initJudgeQueue, closeJudgeQueue } = require('./src/shared/services/judgeQueue');
 const { runCodeDirect } = require('./src/shared/services/judgeService');
 
@@ -22,6 +23,7 @@ const startServer = async () => {
     console.log(`🚀 Server running on http://localhost:${PORT}`);
     console.log(`🌍 Environment: ${process.env.NODE_ENV || 'development'}`);
     startNotificationScheduler();
+    startAssessmentScheduler();
     initJudgeQueue(runCodeDirect).catch(() => {});
   });
 
@@ -63,6 +65,7 @@ const startServer = async () => {
 
     try {
       stopNotificationScheduler();
+      stopAssessmentScheduler();
 
       await closeServer();
       console.log('🛑 HTTP server closed (in-flight requests finished)');
