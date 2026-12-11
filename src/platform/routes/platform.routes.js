@@ -36,7 +36,9 @@ router.get('/analytics/audit-logs', platformAnalyticsController.getAuditLogs);
 
 // Colleges lifecycle & management
 router.get('/colleges', platformCollegeController.getColleges);
-router.post('/colleges', platformCollegeController.createCollege);
+router.post('/colleges', require('express-validator').body('adminEmail')
+  .if(require('express-validator').body('organizationType').equals('individual')).isEmail().normalizeEmail(),
+require('../../shared/middleware/validate'), platformCollegeController.createCollege);
 router.get('/colleges/recycle-bin', platformCollegeController.getRecycleBin);
 router.get('/colleges/:id', platformCollegeController.getCollege);
 router.patch('/colleges/:id', platformCollegeController.updateCollege);

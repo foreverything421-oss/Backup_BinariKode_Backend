@@ -1,5 +1,5 @@
 const crypto = require('crypto');
-const { assertHubMembership } = require('../../shared/policies/microHubPolicy');
+const { assertHubMembership, hubMetadata } = require('../../shared/policies/microHubPolicy');
 const User = require('../../models/User');
 const College = require('../../models/College');
 const AuthorizedEmail = require('../../models/AuthorizedEmail');
@@ -171,7 +171,7 @@ const authenticateUser = async ({ email, password }) => {
   let college = null;
   if (user.collegeId && user.role !== 'super_admin') {
     await runAsPlatform(async () => {
-      college = await College.findById(user.collegeId).select('status name code slug kind').lean();
+      college = await College.findById(user.collegeId).select('status name code slug kind ownerId').lean();
     });
     if (college && (college.status === 'suspended' || college.status === 'deleted')) {
       throw new ApiError(
@@ -220,6 +220,7 @@ const authenticateUser = async ({ email, password }) => {
 
   const userObj = user.toJSON();
   if (college) {
+    Object.assign(userObj, hubMetadata(user, college));
     userObj.tenantKind = college.kind || 'college';
     userObj.collegeCode = college.code;
     userObj.collegeSlug = college.slug;
@@ -341,7 +342,7 @@ const setFirstTimePassword = async ({ userId, newPassword, currentPassword }) =>
   let college = null;
   if (user.collegeId) {
     await runAsPlatform(async () => {
-      college = await College.findById(user.collegeId).select('name code slug status').lean();
+      college = await College.findById(user.collegeId).select('name code slug status kind ownerId').lean();
     });
   }
 
@@ -366,6 +367,7 @@ const setFirstTimePassword = async ({ userId, newPassword, currentPassword }) =>
 
   const userObj = user.toJSON();
   if (college) {
+    Object.assign(userObj, hubMetadata(user, college));
     userObj.tenantKind = college.kind || 'college';
     userObj.collegeCode = college.code;
     userObj.collegeSlug = college.slug;
@@ -425,7 +427,7 @@ const registerTeacher = async ({ fullName, email, password, confirmPassword }, r
         (allowEntry.invitationExpiresAt && new Date(allowEntry.invitationExpiresAt) <= new Date()))) {
       throw new ApiError(403, 'This hub invitation is inactive or expired.');
     }
-    if (!(isHub ? ['college_admin', 'student'] : ['teacher', 'student']).includes(allowEntry.role)) {
+    if (!(isHub ? (registrationCollege.ownerId ? ['college_admin', 'teacher', 'student'] : ['college_admin', 'student']) : ['teacher', 'student']).includes(allowEntry.role)) {
       throw new ApiError(403, 'This registration channel is for authorized faculty and students.');
     }
 
@@ -470,7 +472,7 @@ const registerTeacher = async ({ fullName, email, password, confirmPassword }, r
         meta: { invitedBy: allowEntry.invitedBy },
       });
       const token = signJWT({ userId: user._id, collegeId: user.collegeId, role: user.role, tokenVersion: user.tokenVersion || 0 });
-      return { requiresVerification: false, token, user: { ...user.toJSON(), tenantKind: 'micro_hub', collegeCode: registrationCollege.code }, message: 'Registration complete. You can sign in.' };
+      return { requiresVerification: false, token, user: { ...user.toJSON(), ...hubMetadata(user, registrationCollege), tenantKind: 'micro_hub', collegeCode: registrationCollege.code }, message: 'Registration complete. You can sign in.' };
     }
 
     // 4. Generate 6-digit OTP for email verification (dispatched to both teachers and students)
@@ -658,6 +660,7 @@ const verifyOtp = async ({ email, otp }) => {
     const college = await College.findById(user.collegeId).lean();
     const userObj = user.toJSON();
     if (college) {
+      Object.assign(userObj, hubMetadata(user, college));
       userObj.tenantKind = college.kind || 'college';
       userObj.collegeCode = college.code;
       userObj.collegeSlug = college.slug;
