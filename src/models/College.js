@@ -72,6 +72,7 @@ const settingsSchema = new mongoose.Schema(
 
 const collegeSchema = new mongoose.Schema(
   {
+    kind: { type: String, enum: ['college', 'micro_hub'], default: 'college', immutable: true },
     name: {
       type: String,
       required: [true, 'College name is required'],

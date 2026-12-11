@@ -103,6 +103,7 @@ const authenticate = asyncHandler(async (req, res, next) => {
   if (!user.isEmailVerified) {
     throw new ApiError(403, 'Please verify your email address before accessing this resource.');
   }
+  await require('../policies/microHubPolicy').assertHubMembership(user, req.tenant);
 
   req.user = user;
   recordUserActivity(user);
