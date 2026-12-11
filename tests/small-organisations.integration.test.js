@@ -169,4 +169,54 @@ test('small organisation onboarding and staff security', { skip: !uri }, async (
     const result = await request('/micro-hub/invitations/batch', { method: 'POST', token: changed.data.data.token, body: { emails: ['tiny1@example.net', 'tiny2@example.net'], role: 'student' } });
     assert.equal(result.status, 200); assert.equal(result.data.data.inserted.length, 1); assert.equal(result.data.data.errors.length, 1);
   });
+
+  await t.test('platform login and oversight ignore stale or deleted workspace headers', async () => {
+    const deleted = await College.create({ name: 'Deleted workspace', code: 'deleted-team', slug: 'deleted-team', status: 'deleted' });
+    for (const college of [hub.code, deleted.code, 'missing-organisation']) {
+      const login = await request('/auth/login', { method: 'POST', college, body: { email: 'platform@example.net', password } });
+      assert.equal(login.status, 200, JSON.stringify(login.data));
+      assert.equal(login.data.data.role, 'super_admin');
+      assert.equal((await request('/auth/me', { token: platformToken, college })).status, 200);
+      const users = await request('/admin/users?limit=100', { token: platformToken, college });
+      assert.equal(users.status, 200, JSON.stringify(users.data));
+      assert.ok(users.data.data.users.some((user) => user.email === 'owner@example.net'));
+      assert.ok(users.data.data.users.some((user) => user.email === 'tinyowner@example.net'));
+      const emails = await request('/admin/authorized-emails?limit=100', { token: platformToken, college });
+      assert.equal(emails.status, 200, JSON.stringify(emails.data));
+      assert.ok(emails.data.data.authorizedEmails.some((entry) => entry.email === 'tinyowner@example.net'));
+      assert.equal((await request('/admin/departments', { token: platformToken, college })).status, 200);
+      assert.equal((await request('/admin/assessments', { token: platformToken, college })).status, 200);
+      const stats = await request('/admin/stats', { token: platformToken, college });
+      assert.equal(stats.status, 200);
+      assert.equal(stats.data.data.totalUsers, await runAsPlatform(async () => User.countDocuments({})));
+    }
+    const filtered = await request(`/admin/users?collegeId=${hub._id}`, { token: platformToken, college: deleted.code });
+    assert.equal(filtered.status, 200); assert.ok(filtered.data.data.users.length);
+    assert.ok(filtered.data.data.users.every((user) => user.collegeId._id === hub._id));
+    assert.equal((await request('/admin/users', { token: ownerToken, college: deleted.code })).status, 403);
+    assert.equal((await request('/admin/users', { college: deleted.code })).status, 403);
+    const forged = jwt.sign({ role: 'super_admin', isPlatform: true, platformUserId: new mongoose.Types.ObjectId() }, 'wrong-secret');
+    assert.notEqual((await request('/admin/users', { token: forged, college: deleted.code })).status, 200);
+    const revoked = jwt.sign({ role: 'super_admin', isPlatform: true, platformUserId: jwt.verify(platformToken, process.env.JWT_SECRET).platformUserId, tokenVersion: 99 }, process.env.JWT_SECRET);
+    assert.equal((await request('/admin/users', { token: revoked, college: deleted.code })).status, 401);
+
+    // Older super-admin accounts live in User and may still reference a deleted college.
+    await runAsPlatform(async () => User.create({ collegeId: deleted._id, email: 'legacy-admin@example.net', fullName: 'Legacy platform admin', role: 'super_admin', passwordHash: await User.hashPassword(password), isActive: true, isEmailVerified: true }));
+    const legacy = await request('/auth/login', { method: 'POST', college: deleted.code, body: { email: 'legacy-admin@example.net', password } });
+    assert.equal(legacy.status, 200);
+    const legacyUsers = await request('/admin/users', { token: legacy.data.data.token, college: deleted.code });
+    assert.equal(legacyUsers.status, 200);
+    assert.ok(legacyUsers.data.data.users.some((user) => user.email === 'owner@example.net'));
+    assert.equal((await request('/platform/colleges', { token: legacy.data.data.token, college: deleted.code })).status, 200);
+  });
+
+  await t.test('global login still rejects deleted, cancelled and suspended tenant accounts', async () => {
+    for (const status of ['deleted', 'cancelled', 'suspended']) {
+      const college = await College.create({ name: `Blocked ${status}`, code: `blocked-${status}`, slug: `blocked-${status}`, status });
+      await runAsPlatform(async () => User.create({ collegeId: college._id, fullName: 'Blocked account', email: `${status}@example.net`, passwordHash: await User.hashPassword(password), role: 'college_admin', isActive: true, isEmailVerified: true }));
+      const login = await request('/auth/login', { method: 'POST', college: 'missing-organisation', body: { email: `${status}@example.net`, password } });
+      assert.equal(login.status, 403, JSON.stringify(login.data));
+    }
+    assert.equal((await request('/auth/login', { method: 'POST', college: 'missing-organisation', body: { email: 'platform@example.net', password: 'WrongPassword123!' } })).status, 401);
+  });
 });

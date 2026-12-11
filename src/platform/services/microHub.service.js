@@ -1,4 +1,3 @@
-const { randomUUID } = require('node:crypto');
 const mongoose = require('mongoose');
 const College = require('../../models/College');
 const AuthorizedEmail = require('../../models/AuthorizedEmail');
@@ -35,19 +34,6 @@ const listHubs = (actor) => {
   requireSuper(actor);
   return runAsPlatform(() => College.find({ kind: 'micro_hub', status: { $nin: ['deleted', 'cancelled'] } })
     .select('name code slug kind status ownerId createdAt').sort({ createdAt: -1 }).limit(100).lean());
-};
-
-const createHub = (actor, { name } = {}) => {
-  requireSuper(actor);
-  if (typeof name !== 'string' || name.trim().length < 3 || name.length > 150) throw new ApiError(400, 'Hub name must contain 3 to 150 characters.');
-  return runAsPlatform(async () => {
-    const code = `hub-${randomUUID().slice(0, 12)}`;
-    const hub = await College.create({ name: name.trim(), code, slug: code, kind: 'micro_hub', status: 'active',
-      plan: { code: 'micro-hub', expiresAt: null }, settings: { allowStudentSelfRegister: false },
-    });
-    await audit(actor, hub, 'MICRO_HUB_CREATED', hub._id);
-    return hub;
-  });
 };
 
 const listInvitations = (actor, hubId, page = 1) => {
@@ -109,4 +95,4 @@ const updateInvitation = (actor, hubId, invitationId, changes = {}) => {
     return { _id: entry._id, isActive: entry.isActive, requireOtp: entry.requireOtp, status: entry.status };
   });
 };
-module.exports = { listHubs, createHub, listInvitations, invite, updateInvitation, authorizeRoster };
+module.exports = { listHubs, listInvitations, invite, updateInvitation, authorizeRoster };

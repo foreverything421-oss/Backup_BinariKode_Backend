@@ -143,6 +143,19 @@ const PUBLIC_AUTH_PATHS = new Set([
  * to an isolated AsyncLocalStorage tenant context.
  */
 const resolveTenant = asyncHandler(async (req, res, next) => {
+  // Login proves the account globally; a leftover workspace must not prevent it.
+  const routePath = req.path.replace(/\/$/, '');
+  if (routePath === '/auth/login' || (req.baseUrl === '/api/v1/auth' && routePath === '/login')) {
+    return runWithTenantContext({ isPlatform: true }, () => next());
+  }
+  const sessionToken = req.cookies?.token || (req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : null);
+  const session = verifyTokenSafe(sessionToken);
+  // Authenticate downstream before exposing data. Workspace headers never scope
+  // platform oversight or the platform administrator's own session endpoints.
+  if (session && (session.isPlatform || session.role === 'super_admin') &&
+      (/^\/auth(?:\/|$)/.test(req.path) || (req.method === 'GET' && /^\/(admin|college)(?:\/|$)/.test(req.path)))) {
+    return runWithTenantContext({ isPlatform: true }, () => next());
+  }
   const isAuthRoute =
     req.baseUrl === '/api/v1/auth' ||
     req.originalUrl?.includes('/api/v1/auth') ||
