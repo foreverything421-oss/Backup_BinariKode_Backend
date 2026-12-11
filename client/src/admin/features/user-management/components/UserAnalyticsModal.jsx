@@ -5,6 +5,8 @@ import {
 } from 'lucide-react';
 import { adminService } from '@/admin/services/adminService';
 import toast from 'react-hot-toast';
+import { useAuth } from '@/auth/hooks/useAuth';
+import StudentQuestionActivity from '@/shared/components/StudentQuestionActivity';
 
 export const formatDurationCompact = (seconds = 0) => {
   const s = Math.max(0, Math.floor(seconds));
@@ -48,6 +50,7 @@ const formatTimeOnly = (iso) => {
 };
 
 export const UserAnalyticsModal = ({ userId, onClose }) => {
+  const { user: viewer } = useAuth();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const onCloseRef = useRef(onClose);
@@ -136,6 +139,7 @@ export const UserAnalyticsModal = ({ userId, onClose }) => {
               <button
                 type="button"
                 onClick={onClose}
+                aria-label="Close user analytics"
                 className="p-1.5 rounded-lg text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer"
               >
                 <X size={18} />
@@ -248,6 +252,8 @@ export const UserAnalyticsModal = ({ userId, onClose }) => {
                 </p>
               </div>
             </div>
+
+            {viewer?.role === 'super_admin' && <StudentQuestionActivity key={userId} userId={userId} fetchActivity={adminService.getStudentQuestionActivity} />}
 
             {/* Date / Day-Wise Breakdown */}
             <div className="space-y-3">

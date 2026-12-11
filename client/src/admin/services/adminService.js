@@ -13,6 +13,7 @@ export const adminService = {
   deleteAuthorizedEmail: (id) => api.delete(`/admin/authorized-emails/${id}`),
   getUsers: (params) => api.get('/admin/users', { params }),
   getUserAnalytics: (id) => api.get(`/admin/users/${id}/analytics`),
+  getStudentQuestionActivity: (id, params) => api.get(`/admin/users/${id}/question-activity`, { params }),
   getRankings: (params) => api.get('/admin/rankings', { params }),
 
   // Department Management with HOD Provisioning

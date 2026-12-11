@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import StudentQuestionActivity from './StudentQuestionActivity';
 import {
   Trophy,
   Award,
@@ -54,12 +55,14 @@ function RankBadge({ rank, variant = 'college' }) {
 
 export default function StudentRankingsPanel({
   fetchRankings,
+  fetchStudentActivity,
   showDepartmentSummary = true,
   initialDepartmentId = '',
   title = 'Student & Department Rankings',
   subtitle = 'Live leaderboard ranked by unique accepted problems solved and earliest solve time.',
 }) {
   const [data, setData] = useState(null);
+  const [selectedStudent, setSelectedStudent] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -331,7 +334,7 @@ export default function StudentRankingsPanel({
                     </td>
                     <td className="py-3 px-4">
                       <div className="font-semibold text-stone-900 dark:text-stone-100">
-                        {s.fullName}
+                        {fetchStudentActivity ? <button type="button" className="text-amber-700 dark:text-amber-400 hover:underline text-left" onClick={() => setSelectedStudent(s)} aria-label={`View question activity for ${s.fullName}`}>{s.fullName}</button> : s.fullName}
                       </div>
                       <div className="text-xs text-stone-500 dark:text-stone-400 font-ibm-mono">
                         {s.email}
@@ -399,6 +402,12 @@ export default function StudentRankingsPanel({
           </div>
         )}
       </div>
+      {selectedStudent && <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70" onClick={() => setSelectedStudent(null)}>
+        <div role="dialog" aria-modal="true" aria-label={`${selectedStudent.fullName} question activity`} className="card w-full max-w-4xl max-h-[90vh] overflow-y-auto p-5 space-y-4" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => { if (event.key === 'Escape') setSelectedStudent(null); }}>
+          <div className="flex justify-between gap-3"><h3 className="font-bold">{selectedStudent.fullName} — Question activity</h3><button autoFocus type="button" className="btn-secondary btn-sm" onClick={() => setSelectedStudent(null)}>Close activity</button></div>
+          <StudentQuestionActivity key={selectedStudent._id} userId={selectedStudent._id} fetchActivity={fetchStudentActivity} />
+        </div>
+      </div>}
     </div>
   );
 }

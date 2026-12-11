@@ -704,7 +704,8 @@ function CollegeTeacherStudentsPage() {
               fetchRankings={(params) => teacherService.getStudentRankings(params)}
               showDepartmentSummary={false}
               title="Department Student Rankings"
-              subtitle="Students in your department ranked by Department Rank and overall College Rank."
+              fetchStudentActivity={isHod ? teacherService.getStudentQuestionActivity : undefined}
+              subtitle={isHod ? 'Click a student name to view attempted questions and solved counts.' : 'Students in your department ranked by Department Rank and overall College Rank.'}
             />
           </div>
         )}
