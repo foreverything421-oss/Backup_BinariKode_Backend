@@ -12,7 +12,7 @@
 - `college_admin` remains a tenant role. Owning a Micro Hub never grants platform access.
 - The owner ID comes from platform provisioning, never registration input. An existing tenant cannot be converted or claimed through a profile update.
 - Staff roster actions use the authenticated tenant ID. Submitted department IDs and foreign organisation IDs do not change scope.
-- Existing platform-managed hubs have no owner ID and keep their existing super-admin-only invitation controls.
+- Existing platform-managed hubs have no owner ID and keep their data and access checks. Standalone hub creation is retired (HTTP 410); the old dashboard URL redirects to Organisations Hub. New small organisations are onboarded with an owner through the organisation form. Super admins manage their teams from the organisation detail page.
 - Student registration remains email-based inside Micro Hubs, with the invitation determining role and verification policy. College academic-profile requirements remain unchanged.
 - Staff share the organisation's students and assessments; code execution and hidden-test protection use the existing assessment session rules.
 
@@ -22,7 +22,7 @@ Use a disposable local MongoDB instance for the owned-hub integration tests, nev
 
 Completed checks:
 
-- 35 passing integration tests across small organisations, existing Micro Hubs and section assessments, including rollback, duplicate-owner races, quota errors, tenant isolation, OTP, revocation and grading.
+- 37 passing integration tests across small organisations, existing Micro Hub data and section assessments, including rollback, duplicate-owner races, quota errors, tenant isolation, OTP, revocation, grading, stale workspace login and global super-admin directories.
 - 37 passing focused assessment, MCQ, custom-input and failed-testcase tests.
 - Chromium checks in `client/tests/small-organisations-browser.cjs`, `micro-hub-browser.cjs` and `assessment-browser.cjs`: onboarding payload, owner and teacher controls, mobile layout, original college HOD overview, restored platform navigation, registration and assessment workflows.
 - Production frontend build and focused lint (no errors; existing component warnings remain).
@@ -30,3 +30,7 @@ Completed checks:
 Run database checks with `SMALL_ORG_TEST_MONGODB_URI`, `MICRO_HUB_TEST_MONGODB_URI` and `ASSESSMENT_TEST_MONGODB_URI` pointing to disposable local MongoDB, using `node --test server/tests/small-organisations.integration.test.js server/tests/micro-hub.integration.test.js server/tests/assessment-sections.integration.test.js`. Each suite creates and drops its own test database.
 
 Run browser checks against local Vite using `ASSESSMENT_BROWSER_URL` and `ASSESSMENT_PLAYWRIGHT_MODULE` (path to installed Playwright Core). Production deployment, real email delivery and live payment processing are outside these local checks. This onboarding provisions a purchaser's workspace; it does not add a payment checkout.
+
+## Platform access correction
+
+Login authenticates the email/password globally before checking the authenticated account's organisation state. A saved header for a deleted or missing workspace cannot prevent platform login. Deleted, cancelled and suspended tenant accounts remain blocked. Verified super-admin sessions read admin directories in platform context, while explicit `collegeId` directory filters still work. Tenant accounts retain their existing isolation checks. The browser clears the saved tenant on successful super-admin login and omits workspace headers from login and platform API requests.

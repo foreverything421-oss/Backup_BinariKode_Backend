@@ -95,7 +95,7 @@ const RegisterPage = () => {
           localStorage.setItem('collegeCode', data.user.collegeCode);
         }
         toast.success('Registration completed successfully! Welcome to BinariKode.');
-        window.location.href = data.user?.role === 'teacher' ? '/teacher' : ['college_admin', 'admin'].includes(data.user?.role) ? (data.user?.hubManagement ? '/teacher' : '/admin/micro-hub') : '/student';
+        window.location.href = data.user?.role === 'teacher' ? '/teacher' : ['college_admin', 'admin'].includes(data.user?.role) ? (data.user?.hubManagement ? '/teacher' : '/admin') : '/student';
         return;
       }
 

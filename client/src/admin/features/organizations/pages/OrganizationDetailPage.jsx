@@ -156,6 +156,7 @@ export const OrganizationDetailPage = () => {
             <ArrowLeft size={14} /> Back to Organizations Hub
           </Link>
           <div className="flex items-center gap-2">
+            {college.kind === 'micro_hub' && <Link to={`/admin/organizations/${id}/team`} className="btn-primary btn-sm">Team & Students</Link>}
             <button onClick={loadCollegeData} className="btn-secondary btn-sm">
               <RefreshCw size={13} /> Refresh
             </button>

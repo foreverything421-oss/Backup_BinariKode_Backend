@@ -33,13 +33,13 @@ export default function SuperAdminAssessmentTarget({ children }) {
   return <div className="space-y-5">
     <section className="card space-y-4">
       <h2 className="font-bold">Who can see this assessment?</h2>
-      <p className="text-sm text-stone-500">Choose one destination. Only eligible students in that Micro Hub or college will see the assessment.</p>
+      <p className="text-sm text-stone-500">Choose one organisation. Only its eligible students will see the assessment.</p>
       {error && <p role="alert" className="text-red-600">{error}</p>}
       {loading ? <p>Loading destinations…</p> : <div className="grid sm:grid-cols-2 gap-4">
         <label>Assessment audience<select aria-label="Assessment audience" className="input mt-1" value={kind} disabled={Boolean(id)} onChange={(event) => { setKind(event.target.value); setSelectedId(''); }}>
-          <option value="college">College assessment</option><option value="micro_hub">Micro Hub assessment</option>
+          <option value="college">College assessment</option><option value="micro_hub">Small organisation assessment</option>
         </select></label>
-        <label>{kind === 'micro_hub' ? 'Micro Hub' : 'College'}<select aria-label="Assessment destination" className="input mt-1" value={selectedId} disabled={Boolean(id) && Boolean(selected)} onChange={(event) => {
+        <label>{kind === 'micro_hub' ? 'Small organisation' : 'College'}<select aria-label="Assessment destination" className="input mt-1" value={selectedId} disabled={Boolean(id) && Boolean(selected)} onChange={(event) => {
           const college = organizations.find((item) => item._id === event.target.value);
           if (!college) { setSelectedId(''); return; }
           localStorage.setItem('collegeCode', college.code);

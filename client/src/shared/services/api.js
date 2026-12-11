@@ -31,7 +31,11 @@ api.interceptors.request.use(
         localStorage.getItem('collegeCode') ||
         sessionStorage.getItem('collegeCode');
 
-      if (storedCollegeCode && !config.headers['X-College-Code']) {
+      const isGlobalRequest = /^\/?(?:platform(?:\/|$)|auth\/login(?:\?|$))/.test(config.url || '');
+      if (isGlobalRequest) {
+        delete config.headers['X-College-Code'];
+        delete config.headers['x-college-code'];
+      } else if (storedCollegeCode && !config.headers['X-College-Code']) {
         config.headers['X-College-Code'] = storedCollegeCode;
       }
 

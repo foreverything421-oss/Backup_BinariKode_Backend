@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const { chromium } = require(process.env.ASSESSMENT_PLAYWRIGHT_MODULE || 'playwright-core');
 const base = process.env.ASSESSMENT_BROWSER_URL || 'http://127.0.0.1:5178';
-const hub = { _id: 'hub1', name: 'Interview Hub', code: 'hub-interview', kind: 'micro_hub', status: 'active' };
+const hub = { ownerId: 'owner1', _id: 'hub1', name: 'Interview Hub', code: 'hub-interview', kind: 'micro_hub', status: 'active' };
 
 async function main() {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', headless: true, args: ['--no-sandbox'] });
@@ -10,7 +10,7 @@ async function main() {
     async function session(initialRole, otpRequired = false, registrationRole = 'college_admin') {
       const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
       const page = await context.newPage();
-      let role = initialRole; let hubs = []; const members = []; const requests = []; const errors = [];
+      let role = initialRole; const members = []; const requests = []; const errors = [];
       const user = () => ({ _id: 'member1', fullName: 'Hub Member', email: 'member@example.net', role,
         tenantKind: 'micro_hub', collegeCode: hub.code, collegeId: hub._id });
       page.on('pageerror', (error) => errors.push(error.message));
@@ -22,13 +22,18 @@ async function main() {
         if (path.endsWith('/auth/me')) {
           if (!role) return route.fulfill({ status: 401, json: { message: 'Not signed in.' } });
           data = user();
-        } else if (path.endsWith('/platform/micro-hubs')) {
-          if (request.method() === 'POST') { hubs.push(hub); data = hub; } else data = hubs;
-        } else if (path.endsWith('/platform/colleges')) data = { colleges: [hub, { _id: 'college1', name: 'Example College', code: 'example-college', kind: 'college', status: 'active' }], pagination: { totalPages: 1 } };
+        } else if (path.endsWith('/platform/colleges/hub1')) data = { college: hub };
+        else if (path.endsWith('/platform/colleges')) data = { colleges: [hub, { _id: 'college1', name: 'Example College', code: 'example-college', kind: 'college', status: 'active' }], pagination: { totalPages: 1 } };
         else if (path.endsWith('/platform/questions')) data = { questions: [{ _id: 'bank1', title: 'Platform bank question', difficulty: 'Easy', status: 'published', collegeId: 'college1' }], pagination: { total: 2040, totalPages: 82 } };
         else if (path.endsWith('/teacher/assessments/audience-options')) data = { departments: [], passingYears: [], sections: [] };
         else if (path.endsWith('/teacher/questions/tags')) data = { tags: [] };
         else if (path.endsWith('/teacher/questions')) data = { questions: [{ _id: 'abcdefabcdefabcdefabcdef', title: request.headers()['x-college-code'] === 'example-college' ? 'College-only question' : 'Hub-only question', difficulty: 'Easy' }], pagination: { page: 1, total: 1, totalPages: 1 } };
+        else if (path.endsWith('/auth/login')) {
+          assert.equal(request.headers()['x-college-code'], undefined);
+          role = 'super_admin'; data = { ...user(), token: 'fixture-token' };
+        }
+        else if (path.endsWith('/admin/users')) data = { users: [{ _id: 'user1', fullName: 'Other college student', email: 'other@example.net', role: 'student', isActive: true, collegeId: { _id: 'college1', name: 'Example College' } }], pagination: { page: 1, total: 1, totalPages: 1 } };
+        else if (path.endsWith('/admin/authorized-emails')) data = { authorizedEmails: [{ _id: 'email1', email: 'other@example.net', role: 'student', isActive: true, collegeId: { _id: 'college1', name: 'Example College' } }], pagination: { page: 1, total: 1, totalPages: 1 } };
         else if (path.endsWith('/admin/departments')) data = [];
         else if (path.endsWith('/admin/assessments')) data = { assessments: [{ _id: 'other-exam', title: 'Other institution live exam', liveStatus: 'live', durationMinutes: 30, collegeId: { _id: 'other-college', name: 'Other institution' }, startTime: new Date(), endTime: new Date(Date.now() + 3600000) }], pagination: { page: 1, total: 1, totalPages: 1 } };
         else if (path.endsWith('/invitations')) {
@@ -56,9 +61,8 @@ async function main() {
     }
 
     const admin = await session('super_admin');
-    await admin.page.goto(`${base}/admin/micro-hub`);
-    await admin.page.getByLabel('New hub name').fill(hub.name);
-    await admin.page.getByRole('button', { name: 'Create Micro Hub', exact: true }).click();
+    await admin.page.goto(`${base}/admin/organizations/hub1/team`);
+    assert.equal(await admin.page.getByRole('link', { name: 'Micro Hub', exact: true }).count(), 0);
     await admin.page.getByRole('heading', { name: 'Onboard by email', exact: true }).waitFor();
     await admin.page.getByLabel('Email', { exact: true }).fill('coadmin@example.net');
     await admin.page.getByLabel('Access', { exact: true }).selectOption('college_admin');
@@ -106,7 +110,26 @@ async function main() {
     assert.equal(admin.requests.at(-1).targetCollegeId, 'college1');
     assert.deepEqual(admin.errors, []);
     await admin.context.close();
-    console.log('PASS super admin hub creation, restored navigation, global questions/assessments, and audience selection');
+    console.log('PASS organisation team management, global navigation/questions/assessments, and audience selection');
+
+    const login = await session(null);
+    await login.page.goto(`${base}/login`);
+    await login.page.evaluate(() => localStorage.setItem('collegeCode', 'deleted-organisation'));
+    await login.page.getByLabel('Email address', { exact: true }).fill('platform@example.net');
+    await login.page.getByLabel('Password', { exact: true }).fill('TestPassword123!');
+    await login.page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await login.page.waitForURL('**/admin');
+    assert.equal(await login.page.evaluate(() => localStorage.getItem('collegeCode')), null);
+    await login.page.goto(`${base}/admin/micro-hub`);
+    await login.page.waitForURL('**/admin');
+    assert.equal(await login.page.getByRole('link', { name: 'Micro Hub', exact: true }).count(), 0);
+    for (const path of ['/admin/users', '/admin/emails']) {
+      await login.page.goto(`${base}${path}`);
+      await login.page.getByText('other@example.net', { exact: true }).waitFor();
+    }
+    assert.deepEqual(login.errors, []);
+    await login.context.close();
+    console.log('PASS login clears deleted workspace selection, old hub link redirects and global directories render');
 
     const coadmin = await session('college_admin');
     await coadmin.page.goto(`${base}/admin`);
@@ -132,7 +155,7 @@ async function main() {
         await page.locator('input[inputmode="numeric"]').first().waitFor();
         await page.locator('input[inputmode="numeric"]').first().pressSequentially('123456');
       }
-      await page.waitForURL('**/admin/micro-hub');
+      await page.waitForURL('**/admin');
       await page.getByRole('button', { name: 'Manage assessments', exact: true }).waitFor();
       assert.deepEqual(registration.errors, []);
       await registration.context.close();

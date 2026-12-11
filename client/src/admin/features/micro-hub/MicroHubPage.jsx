@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useParams } from 'react-router-dom';
 import { useAuth } from '@/auth/hooks/useAuth';
 import api from '@/shared/services/api';
 import toast from 'react-hot-toast';
 
 export default function MicroHubPage({ initialRole = 'student' }) {
   const { user } = useAuth();
+  const { id: organizationId } = useParams();
   const isSuper = user?.role === 'super_admin';
   const manageOwn = !isSuper && user?.hubManagement;
   const canManage = isSuper || manageOwn;
@@ -13,7 +15,6 @@ export default function MicroHubPage({ initialRole = 'student' }) {
   const invitationBase = useCallback((id) => isSuper ? `/platform/micro-hubs/${id}/invitations` : '/micro-hub/invitations', [isSuper]);
   const [hubs, setHubs] = useState([]);
   const [hubId, setHubId] = useState('');
-  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [role, setRole] = useState(initialRole);
   const [requireOtp, setRequireOtp] = useState(true);
@@ -24,13 +25,14 @@ export default function MicroHubPage({ initialRole = 'student' }) {
 
   useEffect(() => {
     let cancelled = false;
-    api.get(isSuper ? '/platform/micro-hubs' : '/micro-hub').then(({ data }) => {
+    api.get(isSuper ? `/platform/colleges/${organizationId}` : '/micro-hub').then(({ data }) => {
       if (cancelled) return;
-      const items = isSuper ? data.data : [data.data];
+      const items = isSuper ? [data.data.college] : [data.data];
+      if (isSuper && items[0]?.kind !== 'micro_hub') throw new Error('Team onboarding is available for small organisations.');
       setHubs(items); setHubId(items[0]?._id || '');
-    }).catch((err) => { if (!cancelled) setError(err.message || 'Could not load Micro Hub.'); });
+    }).catch((err) => { if (!cancelled) setError(err.message || 'Could not load organisation.'); });
     return () => { cancelled = true; };
-  }, [isSuper]);
+  }, [isSuper, organizationId]);
 
   useEffect(() => {
     if (!canManage || !hubId) return;
@@ -56,17 +58,11 @@ export default function MicroHubPage({ initialRole = 'student' }) {
     window.location.assign(`${path}${path.includes('?') ? '&' : '?'}college=${encodeURIComponent(selected.code)}`);
   };
   return <div className="space-y-6">
-    <div><h1 className="text-2xl font-bold">{manageOwn ? 'Team & Students' : 'Micro Hub'}</h1><p className="text-sm text-stone-500 mt-2">An isolated workspace for your students, co-admins, and assessments.</p></div>
+    <div><h1 className="text-2xl font-bold">{canManage ? 'Team & Students' : 'Organisation workspace'}</h1><p className="text-sm text-stone-500 mt-2">An isolated workspace for your students, co-admins, and assessments.</p></div>
     {error && <p role="alert" className="text-red-600 border border-red-400 rounded-lg p-3">{error}</p>}
-    {isSuper && <form className="card flex gap-3 items-end flex-wrap" onSubmit={(event) => {
-      event.preventDefault(); run(async () => {
-        const { data } = await api.post('/platform/micro-hubs', { name });
-        setHubs((previous) => [data.data, ...previous]); setHubId(data.data._id); setName(''); toast.success('Micro Hub created.');
-      });
-    }}><label className="flex-1 min-w-0">New hub name<input required minLength={3} maxLength={150} className="input mt-1" value={name} onChange={(event) => setName(event.target.value)} /></label><button disabled={busy} className="btn-primary">Create Micro Hub</button></form>}
     {hubs.length > 0 && <div className="card space-y-4">
-      <label className="block">Selected hub<select aria-label="Selected hub" className="input mt-1" value={hubId} disabled={busy || !isSuper} onChange={(event) => setHubId(event.target.value)}>{hubs.map((hub) => <option value={hub._id} key={hub._id}>{hub.name}</option>)}</select></label>
-      <p className="text-sm text-stone-500">Questions, assessments, students, and results stay inside this hub.</p>
+      <p className="font-semibold">{selected?.name}</p>
+      <p className="text-sm text-stone-500">Questions, assessments, students, and results stay inside this organisation.</p>
       <div className="flex gap-3 flex-wrap"><button disabled={!selected} className="btn-primary" onClick={() => openWorkspace('/teacher/tests')}>Manage assessments</button><button disabled={!selected} className="btn-secondary" onClick={() => openWorkspace(isSuper ? `/admin/questions?collegeId=${selected._id}&hub=1` : '/teacher/questions')}>Manage questions</button></div>
     </div>}
     {canManage && hubId && <>

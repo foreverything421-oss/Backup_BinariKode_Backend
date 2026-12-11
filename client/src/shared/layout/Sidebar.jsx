@@ -12,7 +12,6 @@ import toast from 'react-hot-toast';
 
 const NAV_ITEMS = {
   super_admin: [
-    { to: '/admin/micro-hub', icon: Shield, label: 'Micro Hub' },
     { to: '/admin/questions', icon: BookOpen, label: 'Questions' },
     { to: '/admin', icon: Building2, label: 'Organizations Hub', exact: true },
     { to: '/admin/assessments', icon: FileCheck, label: 'Assessments' },
@@ -85,7 +84,7 @@ const Sidebar = ({ open = false, onClose = () => {} }) => {
     { to: '/teacher/tests', icon: FileCheck, label: 'Assessments' },
     { to: '/teacher/questions', icon: BookOpen, label: 'Questions' },
   ] : hubAdmin ? [
-    { to: '/admin/micro-hub', icon: Shield, label: 'Micro Hub', exact: true },
+    { to: '/admin', icon: LayoutDashboard, label: 'Dashboard', exact: true },
     { to: '/teacher/tests', icon: FileCheck, label: 'Assessments' },
     { to: '/teacher/questions', icon: BookOpen, label: 'Questions' },
   ] : (NAV_ITEMS[user?.role] || []).filter((item) => user?.tenantKind !== 'micro_hub' || !['/student/questions', '/student/solve-later'].includes(item.to));

@@ -228,7 +228,6 @@ export const SuperAdminDashboardHub = ({ onSwitchToCampusView }) => {
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
-          <Link to="/admin/micro-hub" className="btn-primary btn-sm">Micro Hub</Link>
           {onSwitchToCampusView && (
             <button
               onClick={onSwitchToCampusView}

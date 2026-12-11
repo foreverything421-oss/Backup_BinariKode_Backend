@@ -51,6 +51,10 @@ export const AuthProvider = ({ children }) => {
       if (data?.data?.collegeCode) {
         localStorage.setItem('collegeCode', data.data.collegeCode);
       }
+      if (data?.data?.role === 'super_admin') {
+        localStorage.removeItem('collegeCode');
+        sessionStorage.removeItem('collegeCode');
+      }
       dispatch({ type: 'SET_USER', payload: data.data });
       return data.data;
     } catch (err) {
