@@ -189,4 +189,43 @@ test('Micro Hub HTTP security and onboarding', { skip: !uri }, async (t) => {
     const registered = await register('micro.hub+invite@gmail.com', hubA);
     assert.equal(registered.status, 201); assert.equal(registered.json.data.requiresVerification, false);
   });
+
+  await t.test('super admin retains platform questions, registered users and all-institution assessment oversight', async () => {
+    const college = await College.findOne({ code: 'regular-college' });
+    const bankQuestion = await request('/platform/questions', { method: 'POST', token: platformToken, college: hubA.code,
+      body: { collegeId: college._id, title: 'College bank question', description: 'Print the supplied number.', difficulty: 'Easy', status: 'published' } });
+    assert.equal(bankQuestion.status, 201);
+    const allQuestions = await request('/platform/questions', { token: platformToken, college: hubA.code });
+    assert.equal(allQuestions.status, 200);
+    assert.ok(allQuestions.json.data.questions.some((question) => question._id === bankQuestion.json.data._id));
+    assert.equal((await request('/admin/users', { token: platformToken, college: hubA.code })).status, 200);
+    assert.equal((await request('/admin/authorized-emails', { token: platformToken, college: hubA.code })).status, 200);
+    const examPayload = { title: 'College audience assessment', startTime: new Date(Date.now() - 1000), endTime: new Date(Date.now() + 3600000), durationMinutes: 30,
+      sections: [{ id: 'cs1', title: 'MCQ', type: 'mcq', questions: [{ id: 'cq1', text: 'Choose A', points: 20, answerMode: 'single', options: [{ id: 'ca', text: 'A' }, { id: 'cb', text: 'B' }], correctOptionIds: ['ca'] }] }], targetCollegeId: String(college._id) };
+    const created = await request('/teacher/assessments', { method: 'POST', token: platformToken, college: college.code, body: examPayload });
+    assert.equal(created.status, 201); assert.equal(created.json.data.collegeId, String(college._id));
+    const hubCreated = await request('/teacher/assessments', { method: 'POST', token: platformToken, college: hubA.code,
+      body: { ...examPayload, title: 'Super admin hub assessment', targetCollegeId: hubA._id } });
+    assert.equal(hubCreated.status, 201); assert.equal(hubCreated.json.data.collegeId, hubA._id);
+    const overview = await request('/admin/assessments', { token: platformToken, college: hubA.code });
+    assert.equal(overview.status, 200);
+    assert.ok(overview.json.data.assessments.some((assessment) => assessment._id === created.json.data._id));
+    assert.ok(overview.json.data.assessments.some((assessment) => assessment.collegeId?._id === hubA._id || assessment.collegeId === hubA._id));
+    assert.equal((await request('/teacher/assessments', { method: 'POST', token: platformToken, college: hubA.code, body: examPayload })).status, 400);
+    assert.equal((await request('/teacher/assessments', { method: 'POST', token: adminToken, body: examPayload })).status, 403);
+    await runAsPlatform(async () => User.updateOne({ email: 'regular@example.net' }, { $set: { rollNumber: 'R1', passingYear: 2026, section: 'A', isProfileComplete: true } }));
+    const regularStudent = await runAsPlatform(async () => User.findOne({ email: 'regular@example.net' }).lean());
+    const regularToken = jwt.sign({ userId: regularStudent._id, collegeId: college._id, role: 'student', tokenVersion: 0 }, process.env.JWT_SECRET);
+    const list = await request('/student/assessments', { token: regularToken });
+    assert.equal(list.status, 200);
+    assert.ok(list.json.data.live.some((assessment) => assessment._id === created.json.data._id));
+    assert.ok(list.json.data.live.every((assessment) => assessment.title !== 'Micro Hub MCQ exam'));
+    assert.ok(!list.json.data.live.some((assessment) => assessment._id === hubCreated.json.data._id));
+    const hubStudent = await runAsPlatform(async () => User.findOne({ email: 'otp@example.net' }).lean());
+    const hubToken = jwt.sign({ userId: hubStudent._id, collegeId: hubA._id, role: 'student', tokenVersion: 0 }, process.env.JWT_SECRET);
+    const hubList = await request('/student/assessments', { token: hubToken });
+    assert.equal(hubList.status, 200);
+    assert.ok(hubList.json.data.live.some((assessment) => assessment._id === hubCreated.json.data._id));
+    assert.ok(!hubList.json.data.live.some((assessment) => assessment._id === created.json.data._id));
+  });
 });
