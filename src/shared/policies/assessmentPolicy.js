@@ -15,6 +15,7 @@ const { AUDIENCE_SCOPE } = require('../utils/constants');
  */
 function isStudentEligibleForAssessment(assessment, student) {
   if (!assessment || !student) return false;
+  if (assessment.collegeId && student.collegeId && String(assessment.collegeId) !== String(student.collegeId)) return false;
 
   const audience = assessment.audience || { scope: AUDIENCE_SCOPE.COLLEGE };
 

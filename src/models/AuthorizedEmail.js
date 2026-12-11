@@ -56,6 +56,8 @@ const authorizedEmailSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    requireOtp: { type: Boolean, default: true },
+    microHubEmail: { type: String, select: false },
     status: {
       type: String,
       enum: ['invited', 'registered', 'revoked'],
@@ -88,6 +90,7 @@ const authorizedEmailSchema = new mongoose.Schema(
 
 // Compound indexes for tenant-isolated allowlist
 authorizedEmailSchema.index({ collegeId: 1, email: 1 }, { unique: true });
+authorizedEmailSchema.index({ microHubEmail: 1 }, { unique: true, sparse: true });
 authorizedEmailSchema.index({ collegeId: 1, role: 1, isActive: 1 });
 authorizedEmailSchema.index({ collegeId: 1, departmentId: 1 });
 

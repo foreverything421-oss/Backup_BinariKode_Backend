@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const { assertHubMembership } = require('../../shared/policies/microHubPolicy');
 const User = require('../../models/User');
 const College = require('../../models/College');
 const AuthorizedEmail = require('../../models/AuthorizedEmail');
@@ -36,6 +37,11 @@ const registerUser = async ({ email, password, fullName }) => {
       409,
       'This account has already been directly provisioned with credentials. Please log in directly.'
     );
+  }
+
+  const registrationCollege = await College.findById(allowEntry.collegeId).lean();
+  if (registrationCollege?.kind === 'micro_hub') {
+    return registerTeacher({ email, password, confirmPassword: password, fullName }, allowEntry.collegeId);
   }
 
   // 2. Check not already registered
@@ -165,7 +171,7 @@ const authenticateUser = async ({ email, password }) => {
   let college = null;
   if (user.collegeId && user.role !== 'super_admin') {
     await runAsPlatform(async () => {
-      college = await College.findById(user.collegeId).select('status name code slug').lean();
+      college = await College.findById(user.collegeId).select('status name code slug kind').lean();
     });
     if (college && (college.status === 'suspended' || college.status === 'deleted')) {
       throw new ApiError(
@@ -176,6 +182,8 @@ const authenticateUser = async ({ email, password }) => {
       );
     }
   }
+
+  if (college?.kind === 'micro_hub') await runAsPlatform(() => assertHubMembership(user, college));
 
   if (!isPlatformUser && !user.isEmailVerified) {
     throw new ApiError(403, 'Please verify your email before logging in.');
@@ -212,6 +220,7 @@ const authenticateUser = async ({ email, password }) => {
 
   const userObj = user.toJSON();
   if (college) {
+    userObj.tenantKind = college.kind || 'college';
     userObj.collegeCode = college.code;
     userObj.collegeSlug = college.slug;
     userObj.collegeName = college.name;
@@ -357,6 +366,7 @@ const setFirstTimePassword = async ({ userId, newPassword, currentPassword }) =>
 
   const userObj = user.toJSON();
   if (college) {
+    userObj.tenantKind = college.kind || 'college';
     userObj.collegeCode = college.code;
     userObj.collegeSlug = college.slug;
     userObj.collegeName = college.name;
@@ -370,7 +380,7 @@ const setFirstTimePassword = async ({ userId, newPassword, currentPassword }) =>
  * Requires name, email, password, and matching confirmPassword.
  * Generates a 6-digit cryptographic OTP and dispatches verification email.
  */
-const registerTeacher = async ({ fullName, email, password, confirmPassword }) => {
+const registerTeacher = async ({ fullName, email, password, confirmPassword }, requestedCollegeId) => {
   return runAsPlatform(async () => {
     const normalizedEmail = (email || '').toLowerCase().trim();
     const trimmedName = (fullName || '').trim();
@@ -395,11 +405,12 @@ const registerTeacher = async ({ fullName, email, password, confirmPassword }) =
       throw new ApiError(400, 'Password must be at least 8 characters long.');
     }
 
-    // 1. Verify invitation / allowlist
-    const allowEntry = await AuthorizedEmail.findOne({
-      email: normalizedEmail,
-      isActive: true,
-    });
+    // Registration binds to a server-resolved tenant, never a role or OTP flag in the request body.
+    const candidates = await AuthorizedEmail.find({ email: normalizedEmail, isActive: true,
+      ...(requestedCollegeId ? { collegeId: requestedCollegeId } : {}),
+    }).limit(2);
+    if (candidates.length > 1) throw new ApiError(409, 'Use the registration link supplied by your administrator.');
+    const allowEntry = candidates[0];
 
     if (!allowEntry) {
       throw new ApiError(
@@ -408,7 +419,13 @@ const registerTeacher = async ({ fullName, email, password, confirmPassword }) =
       );
     }
 
-    if (!['teacher', 'student'].includes(allowEntry.role)) {
+    const registrationCollege = await College.findById(allowEntry.collegeId).lean();
+    const isHub = registrationCollege?.kind === 'micro_hub';
+    if (isHub && (!['active', 'trial'].includes(registrationCollege.status) || allowEntry.status === 'revoked' ||
+        (allowEntry.invitationExpiresAt && new Date(allowEntry.invitationExpiresAt) <= new Date()))) {
+      throw new ApiError(403, 'This hub invitation is inactive or expired.');
+    }
+    if (!(isHub ? ['college_admin', 'student'] : ['teacher', 'student']).includes(allowEntry.role)) {
       throw new ApiError(403, 'This registration channel is for authorized faculty and students.');
     }
 
@@ -426,12 +443,35 @@ const registerTeacher = async ({ fullName, email, password, confirmPassword }) =
 
     // 2. Check existing user
     let existingUser = await User.findOne({ email: normalizedEmail });
-    if (existingUser && existingUser.isEmailVerified) {
+    if (existingUser && String(existingUser.collegeId) !== String(allowEntry.collegeId)) {
+      throw new ApiError(409, 'This email belongs to an account in another workspace.');
+    }
+    if (existingUser && (existingUser.isEmailVerified || !existingUser.isActive || existingUser.isDeleted)) {
       throw new ApiError(409, 'An account with this email already exists. Please log in.');
     }
 
     // 3. Hash password
     const passwordHash = await User.hashPassword(password);
+
+    if (isHub && allowEntry.requireOtp === false) {
+      const values = {
+        collegeId: allowEntry.collegeId, departmentId: null, email: normalizedEmail, fullName: trimmedName,
+        passwordHash, role: allowEntry.role, isEmailVerified: true, isProfileComplete: true, isActive: true,
+        emailVerificationOtpHash: null, emailVerificationOtpExpires: null,
+        emailVerificationTokenHash: null, emailVerificationExpires: null,
+      };
+      const user = existingUser ? Object.assign(existingUser, values) : new User(values);
+      await user.save();
+      await assertHubMembership(user, registrationCollege);
+      await AuthorizedEmail.updateOne({ _id: allowEntry._id, isActive: true }, { $set: { provisioned: true, status: 'registered', fullName: trimmedName } });
+      const AuditLog = require('../../models/AuditLog');
+      await AuditLog.create({ collegeId: user.collegeId, actorId: user._id, actorRole: user.role,
+        action: 'MICRO_HUB_REGISTERED_WITHOUT_OTP', targetType: 'User', targetId: user._id,
+        meta: { invitedBy: allowEntry.invitedBy },
+      });
+      const token = signJWT({ userId: user._id, collegeId: user.collegeId, role: user.role, tokenVersion: user.tokenVersion || 0 });
+      return { requiresVerification: false, token, user: { ...user.toJSON(), tenantKind: 'micro_hub', collegeCode: registrationCollege.code }, message: 'Registration complete. You can sign in.' };
+    }
 
     // 4. Generate 6-digit OTP for email verification (dispatched to both teachers and students)
     const rawOtp = crypto.randomInt(100000, 1000000).toString();
@@ -524,6 +564,11 @@ const verifyOtp = async ({ email, otp }) => {
     if (user.isEmailVerified) {
       throw new ApiError(400, 'Your email is already verified. Please sign in directly.');
     }
+    const verificationCollege = await College.findById(user.collegeId).lean();
+    if (verificationCollege?.kind === 'micro_hub') {
+      if (!['active', 'trial'].includes(verificationCollege.status)) throw new ApiError(403, 'This hub is inactive.');
+      await assertHubMembership(user, verificationCollege);
+    }
 
     // Check Expiration
     if (!user.emailVerificationOtpExpires || user.emailVerificationOtpExpires < new Date()) {
@@ -577,7 +622,7 @@ const verifyOtp = async ({ email, otp }) => {
     user.emailVerificationOtpExpires = null;
     user.emailVerificationOtpAttempts = 0;
     if (user.role === 'student') {
-      user.isProfileComplete = Boolean(user.rollNumber && user.passingYear && user.section);
+      user.isProfileComplete = verificationCollege?.kind === 'micro_hub' || Boolean(user.rollNumber && user.passingYear && user.section);
     } else {
       user.isProfileComplete = true;
     }
@@ -613,6 +658,7 @@ const verifyOtp = async ({ email, otp }) => {
     const college = await College.findById(user.collegeId).lean();
     const userObj = user.toJSON();
     if (college) {
+      userObj.tenantKind = college.kind || 'college';
       userObj.collegeCode = college.code;
       userObj.collegeSlug = college.slug;
       userObj.collegeName = college.name;
@@ -647,6 +693,12 @@ const resendOtp = async ({ email }) => {
 
     if (user.isEmailVerified) {
       throw new ApiError(400, 'Your email is already verified. Please sign in directly.');
+    }
+
+    const verificationCollege = await College.findById(user.collegeId).lean();
+    if (verificationCollege?.kind === 'micro_hub') {
+      if (!['active', 'trial'].includes(verificationCollege.status)) throw new ApiError(403, 'This hub is inactive.');
+      await assertHubMembership(user, verificationCollege);
     }
 
     const now = Date.now();

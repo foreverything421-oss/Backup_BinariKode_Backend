@@ -12,6 +12,7 @@ const assessmentRoutes = require('../features/assessment-management/routes/teach
 
 // Teacher routes require authentication and teacher or admin role
 router.use(authenticate, authorize('teacher', 'admin'));
+router.use(require('../../shared/middleware/microHubAccess').hubAuthor);
 
 // Compose feature routers
 router.use('/', questionRoutes);

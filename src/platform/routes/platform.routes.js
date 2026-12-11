@@ -12,6 +12,7 @@ router.post('/auth/login', loginLimiter, platformAuthController.login);
 
 // ─── Protected Super Admin Platform Routes ─────────────────────────────────
 router.use(authenticatePlatform);
+router.use('/micro-hubs', require('./microHub.routes'));
 router.use('/questions', require('./platformQuestion.routes'));
 
 // Super admin notifications (platform-level inbox, no college)

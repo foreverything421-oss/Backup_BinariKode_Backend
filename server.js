@@ -18,6 +18,7 @@ const startServer = async () => {
   await connectDB();
   // Ensure bookmark uniqueness is enforced before accepting concurrent saves.
   await require('./src/models/SavedQuestion').createIndexes();
+  await require('./src/models/AuthorizedEmail').createIndexes();
 
   const server = app.listen(PORT, () => {
     console.log(`🚀 Server running on http://localhost:${PORT}`);

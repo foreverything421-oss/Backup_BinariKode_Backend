@@ -15,7 +15,7 @@ router.use(authenticate);
 
 // Enforce mandatory academic profile completion for students
 router.use((req, res, next) => {
-  if (req.user && req.user.role === 'student') {
+  if (req.user && req.user.role === 'student' && req.tenant?.kind !== 'micro_hub') {
     const isComplete =
       req.user.isProfileComplete ||
       Boolean(req.user.rollNumber && req.user.passingYear && req.user.section);
