@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import StudentQuestionActivity from './StudentQuestionActivity';
+import { useInfiniteScroll } from '@/shared/hooks/useInfiniteScroll';
 import {
   Trophy,
   Award,
@@ -7,8 +8,6 @@ import {
   Building2,
   Users,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   Loader2,
   X,
 } from 'lucide-react';
@@ -65,6 +64,11 @@ export default function StudentRankingsPanel({
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const fetching = useRef(false);
+  const fetchRef = useRef(fetchRankings);
+  useEffect(() => { fetchRef.current = fetchRankings; }, [fetchRankings]);
 
   const [departmentId, setDepartmentId] = useState(initialDepartmentId);
   const [searchInput, setSearchInput] = useState('');
@@ -81,28 +85,30 @@ export default function StudentRankingsPanel({
     return () => clearTimeout(timer);
   }, [searchInput]);
 
-  const loadRankings = useCallback(async () => {
-    if (!fetchRankings) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const params = { page, limit };
-      if (departmentId) params.departmentId = departmentId;
-      if (search) params.search = search;
-
-      const res = await fetchRankings(params);
-      const payload = res?.data?.data || res?.data || res;
-      setData(payload);
-    } catch (err) {
-      setError(err?.response?.data?.message || err?.message || 'Failed to load rankings');
-    } finally {
-      setLoading(false);
-    }
-  }, [fetchRankings, page, limit, departmentId, search]);
-
   useEffect(() => {
-    loadRankings();
-  }, [loadRankings]);
+    let cancelled = false;
+    fetching.current = true;
+    setLoading(page === 1); setLoadingMore(page > 1); setError(null);
+    const params = { page, limit };
+    if (departmentId) params.departmentId = departmentId;
+    if (search) params.search = search;
+    fetchRef.current(params).then((res) => {
+      if (cancelled) return;
+      const payload = res?.data?.data || res?.data || res;
+      setData((previous) => {
+        if (page === 1) return payload;
+        const seen = new Set((previous?.students || []).map((student) => student._id));
+        return { ...payload, students: [...(previous?.students || []), ...(payload.students || []).filter((student) => !seen.has(student._id))] };
+      });
+    }).catch((err) => { if (!cancelled) setError(err?.response?.data?.message || err?.message || 'Failed to load rankings'); })
+      .finally(() => { if (!cancelled) { fetching.current = false; setLoading(false); setLoadingMore(false); } });
+    return () => { cancelled = true; };
+  }, [page, departmentId, search, retry]);
+
+  const sentinel = useInfiniteScroll({
+    hasMore: !error && (data?.pagination?.page || 1) < (data?.pagination?.totalPages || 1), loading, loadingMore,
+    onLoadMore: () => { if (!fetching.current) { fetching.current = true; setPage((value) => value + 1); } },
+  });
 
   const handleSelectDepartment = (deptId) => {
     setDepartmentId((prev) => (prev === deptId ? '' : deptId));
@@ -375,32 +381,10 @@ export default function StudentRankingsPanel({
           </table>
         </div>
 
-        {/* Pagination */}
-        {pagination.totalPages > 1 && (
-          <div className="px-4 py-3 border-t border-stone-200 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-950/30 flex items-center justify-between text-xs text-stone-600 dark:text-stone-400 font-ibm-mono">
-            <span>
-              Page {pagination.page} of {pagination.totalPages} ({pagination.total} students)
-            </span>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                disabled={pagination.page <= 1 || loading}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="p-1.5 rounded-md border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 disabled:opacity-40 hover:bg-stone-100 dark:hover:bg-stone-800"
-              >
-                <ChevronLeft size={14} />
-              </button>
-              <button
-                type="button"
-                disabled={pagination.page >= pagination.totalPages || loading}
-                onClick={() => setPage((p) => Math.min(pagination.totalPages, p + 1))}
-                className="p-1.5 rounded-md border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 disabled:opacity-40 hover:bg-stone-100 dark:hover:bg-stone-800"
-              >
-                <ChevronRight size={14} />
-              </button>
-            </div>
-          </div>
-        )}
+        <div ref={sentinel} className="px-4 py-3 border-t border-stone-300/30 text-xs text-stone-500">
+          {loadingMore ? 'Loading more students…' : `Loaded ${students.length} of ${pagination.total} students${students.length >= pagination.total ? ' · All students loaded' : ''}`}
+          {error && <button className="btn-secondary btn-sm ml-2" onClick={() => setRetry((value) => value + 1)}>Retry rankings</button>}
+        </div>
       </div>
       {selectedStudent && <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70" onClick={() => setSelectedStudent(null)}>
         <div role="dialog" aria-modal="true" aria-label={`${selectedStudent.fullName} question activity`} className="card w-full max-w-4xl max-h-[90vh] overflow-y-auto p-5 space-y-4" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => { if (event.key === 'Escape') setSelectedStudent(null); }}>

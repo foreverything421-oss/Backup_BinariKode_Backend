@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
   Building2, Users, Shield, ArrowLeft, Ban, CheckCircle2,
@@ -9,6 +9,7 @@ import platformService from '@/admin/services/platformService';
 import toast from 'react-hot-toast';
 import PlanEditorCard from '../components/PlanEditorCard';
 import StudentRankingsPanel from '@/shared/components/StudentRankingsPanel';
+import { useInfiniteScroll } from '@/shared/hooks/useInfiniteScroll';
 
 export const OrganizationDetailPage = () => {
   const { id } = useParams();
@@ -18,6 +19,12 @@ export const OrganizationDetailPage = () => {
   const [users, setUsers] = useState([]);
   const [usersTotal, setUsersTotal] = useState(0);
   const [usersPage, setUsersPage] = useState(1);
+  const [usersPagination, setUsersPagination] = useState({ page: 1, totalPages: 1 });
+  const [submittedSearch, setSubmittedSearch] = useState('');
+  const [usersReload, setUsersReload] = useState(0);
+  const [usersLoadingMore, setUsersLoadingMore] = useState(false);
+  const [usersError, setUsersError] = useState('');
+  const usersFetching = useRef(false);
   const [editPlanSignal, setEditPlanSignal] = useState(0);
   const [activeTab, setActiveTab] = useState('users'); // 'users' | 'departments' | 'plan' | 'audit'
 
@@ -46,39 +53,44 @@ export const OrganizationDetailPage = () => {
     }
   };
 
-  const loadUsers = async () => {
-    setUsersLoading(true);
-    try {
-      const res = await platformService.getOrganizationUsers(id, {
-        page: usersPage,
-        limit: 15,
-        search: userSearch || undefined,
-        role: userRole || undefined,
-        status: userStatus || undefined,
-      });
-      setUsers(res.data.users || []);
-      setUsersTotal(res.data.pagination?.total || 0);
-    } catch (err) {
-      toast.error('Failed to load organization users.');
-    } finally {
-      setUsersLoading(false);
-    }
-  };
+  const loadUsers = () => { setUsersPage(1); setUsersReload((value) => value + 1); };
 
   useEffect(() => {
+    setUsersPage(1);
     loadCollegeData();
   }, [id]);
 
   useEffect(() => {
-    if (activeTab === 'users') {
-      loadUsers();
-    }
-  }, [id, usersPage, userRole, userStatus]);
+    if (activeTab !== 'users') return;
+    let cancelled = false;
+    usersFetching.current = true;
+    if (usersPage === 1) setUsers([]);
+    setUsersLoading(usersPage === 1); setUsersLoadingMore(usersPage > 1); setUsersError('');
+    platformService.getOrganizationUsers(id, {
+      page: usersPage, limit: 25, search: submittedSearch || undefined,
+      role: userRole || undefined, status: userStatus || undefined,
+    }).then((res) => {
+      if (cancelled) return;
+      setUsers((previous) => {
+        if (usersPage === 1) return res.data.users || [];
+        const seen = new Set(previous.map((user) => user._id));
+        return [...previous, ...(res.data.users || []).filter((user) => !seen.has(user._id))];
+      });
+      setUsersTotal(res.data.pagination.total);
+      setUsersPagination(res.data.pagination);
+    }).catch((err) => { if (!cancelled) setUsersError(err.message || 'Failed to load organization users.'); })
+      .finally(() => { if (!cancelled) { usersFetching.current = false; setUsersLoading(false); setUsersLoadingMore(false); } });
+    return () => { cancelled = true; };
+  }, [id, activeTab, usersPage, userRole, userStatus, submittedSearch, usersReload]);
 
-  const handleSearchSubmit = (e) => {
-    e.preventDefault();
-    setUsersPage(1);
-    loadUsers();
+  const usersSentinel = useInfiniteScroll({
+    hasMore: activeTab === 'users' && !usersError && usersPagination.page < usersPagination.totalPages,
+    loading: loading || usersLoading, loadingMore: usersLoadingMore,
+    onLoadMore: () => { if (!usersFetching.current) { usersFetching.current = true; setUsersPage((value) => value + 1); } },
+  });
+
+  const handleSearchSubmit = (event) => {
+    event.preventDefault(); setSubmittedSearch(userSearch.trim()); setUsersPage(1);
   };
 
   const handleToggleSuspend = async () => {
@@ -157,7 +169,7 @@ export const OrganizationDetailPage = () => {
           </Link>
           <div className="flex items-center gap-2">
             {college.kind === 'micro_hub' && <Link to={`/admin/organizations/${id}/team`} className="btn-primary btn-sm">Team & Students</Link>}
-            <button onClick={loadCollegeData} className="btn-secondary btn-sm">
+            <button onClick={() => { loadCollegeData(); loadUsers(); }} className="btn-secondary btn-sm">
               <RefreshCw size={13} /> Refresh
             </button>
             <button
@@ -455,6 +467,10 @@ export const OrganizationDetailPage = () => {
                 </table>
               </div>
             )}
+            <div className="p-4 text-xs text-stone-500" ref={usersSentinel}>
+              {usersError ? <p role="alert">{usersError} <button className="btn-secondary btn-sm" onClick={() => setUsersReload((value) => value + 1)}>Retry users</button></p>
+                : usersLoadingMore ? 'Loading more users…' : `Loaded ${users.length} of ${usersTotal} users${users.length >= usersTotal ? ' · All users loaded' : ''}`}
+            </div>
           </div>
         </div>
       )}
@@ -499,17 +515,6 @@ export const OrganizationDetailPage = () => {
               </tbody>
             </table>
           )}
-        </div>
-      )}
-
-      {/* Tab 5: Student & Department Rankings */}
-      {activeTab === 'rankings' && (
-        <div className="bg-white dark:bg-[#141210] border border-[#e0dbce] dark:border-[#292524] rounded-xl p-5 shadow-2xs">
-          <StudentRankingsPanel
-            fetchRankings={(params) => platformService.getOrganizationRankings(id, params)}
-            showDepartmentSummary={true}
-            title={`${college.name} — Student & Department Rankings`}
-          />
         </div>
       )}
 
@@ -581,6 +586,7 @@ export const OrganizationDetailPage = () => {
       {activeTab === 'rankings' && (
         <div className="bg-white dark:bg-[#141210] border border-[#e0dbce] dark:border-[#292524] rounded-xl p-5 shadow-2xs">
           <StudentRankingsPanel
+            key={id}
             fetchRankings={(params) => platformService.getOrganizationRankings(id, params)}
             showDepartmentSummary={true}
             title={`${college.name} — Student & Department Rankings`}
