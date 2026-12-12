@@ -377,7 +377,7 @@ const getCollegeUsers = async (collegeId, queryParams = {}) => {
       User.find(query)
         .populate('departmentId', 'name code')
         .select('-passwordHash')
-        .sort({ createdAt: -1 })
+        .sort({ createdAt: -1, _id: -1 })
         .skip(skip)
         .limit(limit)
         .lean(),
