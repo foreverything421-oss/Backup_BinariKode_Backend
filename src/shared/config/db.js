@@ -1,5 +1,12 @@
 const mongoose = require('mongoose');
 
+// Index creation is a deliberate, reviewed operation (see sharedBankIndexes.js and the production runbook), never a side
+// effect of booting the app against a shared database: an index whose options differ from the live one raises
+// IndexKeySpecsConflict (86) and would otherwise crash startup. Opt in explicitly with MONGOOSE_AUTO_INDEX=true
+// (e.g. for a disposable local database). Tests do not use this connector and keep their own index setup.
+const AUTO_INDEX = process.env.MONGOOSE_AUTO_INDEX === 'true';
+mongoose.set('autoIndex', AUTO_INDEX);
+
 const connectDB = async () => {
   const maxRetries = 5;
   let retries = 0;
@@ -8,6 +15,7 @@ const connectDB = async () => {
     try {
       const conn = await mongoose.connect(process.env.MONGODB_URI, {
         dbName: process.env.DB_NAME || 'college-coding-platform',
+        autoIndex: AUTO_INDEX,
         maxPoolSize: 50,
         minPoolSize: 2,
         socketTimeoutMS: 45000,
