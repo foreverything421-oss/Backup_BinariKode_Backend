@@ -30,7 +30,7 @@ const payload = () => ({ title: 'Section assessment', startTime: new Date(Date.n
 before(async () => {
   if (!uri) return;
   if (!/^mongodb:\/\/(127\.0\.0\.1|localhost):\d+\/?$/.test(uri)) throw new Error('Use an isolated local MongoDB URI without a database name.');
-  await mongoose.connect(uri, { dbName, serverSelectionTimeoutMS: 5000 });
+  await mongoose.connect(uri, { dbName, directConnection: true, serverSelectionTimeoutMS: 5000 });
   await User.collection.insertMany([{ ...teacher, fullName: 'Teacher' }, { ...student, fullName: 'Student' }]);
 });
 after(async () => {

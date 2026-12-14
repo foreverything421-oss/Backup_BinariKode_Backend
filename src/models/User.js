@@ -10,13 +10,17 @@ const userSchema = new mongoose.Schema(
       ref: 'College',
       required: [
         function () {
-          return this.role !== 'super_admin';
+          return this.role !== 'super_admin' && this.accountType !== 'independent';
         },
         'College ID is required',
       ],
       default: null,
       index: true,
     },
+    // Account identity is separate from optional institution membership and subscription entitlement.
+    accountType: { type: String, enum: ['institution', 'independent'], default: 'institution' },
+    subscriptionTier: { type: String, enum: ['free', 'premium'], default: 'free' },
+    subscriptionExpiresAt: { type: Date, default: null },
     email: {
       type: String,
       required: [true, 'Email is required'],

@@ -14,6 +14,7 @@ router.post('/auth/login', loginLimiter, platformAuthController.login);
 router.use(authenticatePlatform);
 router.use('/micro-hubs', require('./microHub.routes'));
 router.use('/questions', require('./platformQuestion.routes'));
+router.use('/global-questions', require('./globalQuestion.routes'));
 
 // Super admin notifications (platform-level inbox, no college)
 router.use(
@@ -53,5 +54,24 @@ router.get('/colleges/:id/rankings', platformCollegeController.getCollegeRanking
 router.get('/colleges/:id/usage', platformAnalyticsController.getCollegeUsage);
 router.post('/colleges/:id/impersonate', platformCollegeController.impersonate);
 router.get('/colleges/:id/export', platformCollegeController.exportData);
+router.post(
+  '/colleges/:id/provision-questions',
+  require('../middleware/classificationWriteGuard'),
+  require('express-validator').param('id').isMongoId(),
+  require('express-validator').body('mode').optional().isIn(['dry_run', 'apply']),
+  require('../../shared/middleware/validate'),
+  async (req, res, next) => {
+    try {
+      const { provisionCollegeQuestions } = require('../services/institutionSync.service');
+      const result = await provisionCollegeQuestions(req.params.id, req.platformUser._id, {
+        mode: req.body?.mode || 'apply',
+        trigger: 'retry',
+      });
+      res.json(new (require('../../shared/utils/ApiResponse'))(200, result, 'Institution provisioning executed.'));
+    } catch (err) {
+      next(err);
+    }
+  }
+);
 
 module.exports = router;

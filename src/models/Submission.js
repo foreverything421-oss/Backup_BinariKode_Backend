@@ -43,18 +43,35 @@ const submissionSchema = new mongoose.Schema(
     collegeId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'College',
-      required: [true, 'College ID is required'],
+      required: [function () { return this.ownerType !== 'independent'; }, 'College ID is required'],
+      default: undefined,
       index: true,
     },
+    // Independent learners own records directly; no fabricated college is ever used.
+    ownerType: { type: String, enum: ['college', 'independent'], default: 'college' },
     questionId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Question',
-      required: true,
+      required() { return !this.questionRef?.masterQuestionId; },
+    },
+    questionRef: {
+      kind: { type: String, enum: ['global', 'faculty', 'legacy'] },
+      masterQuestionId: { type: String, default: null },
+      facultyQuestionId: { type: mongoose.Schema.Types.ObjectId, ref: 'Question', default: null },
+      legacyQuestionId: { type: mongoose.Schema.Types.ObjectId, ref: 'Question', default: null },
+      version: { type: Number, min: 1 },
+      contentHash: { type: String, default: null },
+      testSuiteHash: { type: String, default: null },
     },
     questionVersion: {
       type: Number,
       default: 1,
     },
+    mode: { type: String, enum: ['practice', 'assessment'], default: undefined },
+    // Set before disclosing debugging data; later mastery must query exposure history.
+    debuggingFeedbackExposed: { type: Boolean, default: false },
+    assistedDebugging: { type: Boolean, default: false },
+    evidencePolicyVersion: { type: Number, default: undefined },
     studentId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
@@ -101,6 +118,12 @@ submissionSchema.index({ collegeId: 1, status: 1, studentId: 1, questionId: 1, c
 submissionSchema.index({ studentId: 1, questionId: 1, status: 1 });
 submissionSchema.index({ studentId: 1, createdAt: -1 });
 submissionSchema.index({ questionId: 1, studentId: 1, createdAt: -1 });
+submissionSchema.index({ studentId: 1, 'questionRef.masterQuestionId': 1, status: 1, createdAt: -1 });
+submissionSchema.pre('validate', function () {
+  if (this.ownerType === 'independent' && (this.collegeId || this.questionRef?.kind !== 'global')) {
+    throw new Error('Independent learners may only own global-question records without a college.');
+  }
+});
 
 // Apply multi-tenant isolation plugin
 submissionSchema.plugin(tenantScopePlugin);

@@ -1,5 +1,5 @@
 const ApiError = require('../../../../shared/utils/ApiError');
-const idPattern = /^[a-fA-F0-9]{24}$/;
+const idPattern = /^(?:[a-fA-F0-9]{24}|mq_[a-z0-9-]{1,120})$/;
 module.exports = (kind) => (req, res, next) => {
   const allowed = kind === 'list' ? ['page', 'limit'] : kind === 'status' ? ['questionIds'] : [];
   if (Object.keys(req.query).some(key => !allowed.includes(key)) ||

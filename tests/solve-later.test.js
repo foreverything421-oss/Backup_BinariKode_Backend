@@ -112,6 +112,8 @@ test('status returns only visible IDs, never bookmark or question content', asyn
 });
 
 test('list scopes both collections and filters visibility before pagination and totals', async t => {
+  // Routing probe: no global-bank bookmarks exist, so the legacy pipeline under test is used.
+  t.mock.method(SavedQuestion, 'exists', async () => null);
   t.mock.method(SavedQuestion, 'aggregate', async pipeline => {
     assert.equal(String(pipeline[0].$match.studentId), String(user._id));
     const lookup = pipeline[1].$lookup;

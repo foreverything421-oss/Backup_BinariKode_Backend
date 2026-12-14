@@ -1,3 +1,4 @@
+const { isPublicSample } = require('../../../../shared/policies/testCasePolicy');
 const Question = require('../../../../models/Question');
 const ApiError = require('../../../../shared/utils/ApiError');
 const { runCode, runBatch } = require('../../../../shared/services/judgeService');
@@ -125,7 +126,6 @@ const executeCustomCode = async (
     user = null,
     collegeSettings = {},
     questionOverride = null,
-    sampleOnly = true,
   }
 ) => {
   if (typeof customMode !== 'boolean' || typeof customInput !== 'string' || Buffer.byteLength(customInput, 'utf8') > 65536) {
@@ -145,7 +145,11 @@ const executeCustomCode = async (
     ? questionOverride.frozenContent
       ? { ...questionOverride.frozenContent, ...questionOverride }
       : questionOverride
-    : await Question.findById(questionId).lean();
+    : (require('../../../../shared/services/questionResolver').sharedBankEnabled() || String(questionId).startsWith('mq_'))
+      ? (await require('../../../../shared/services/questionResolver').resolveQuestion(questionId, {
+        user, collegeSettings, purpose: 'practice', allowHistoricalGlobal: true,
+      })).question
+      : await Question.findById(questionId).lean();
 
   if (!question) {
     throw new ApiError(404, 'Question not found.');
@@ -181,7 +185,7 @@ const executeCustomCode = async (
         targetExpected = matchedEx.output;
       } else {
         const matchedTc = question.testCases?.find(
-          (tc) => !tc.isHidden && (tc.input || '').replace(/\r\n/g, '\n').trim() === inputNorm
+          (tc) => isPublicSample(tc) && (tc.input || '').replace(/\r\n/g, '\n').trim() === inputNorm
         );
         if (matchedTc) {
           targetExpected = matchedTc.expectedOutput;
@@ -212,16 +216,14 @@ const executeCustomCode = async (
   }
 
   // Without custom stdin, run normal/sample (visible) test cases only
-  const publicTestCases = (question.testCases || []).filter((tc) => !tc.isHidden);
+  const publicTestCases = (question.testCases || []).filter(isPublicSample).map(tc => ({ ...tc, isHidden: false }));
   const exampleTestCases = (question.examples || []).map((ex) => ({
     input: ex.input || '',
     expectedOutput: ex.output || '',
     isHidden: false,
   }));
 
-  const targetCases = sampleOnly
-    ? (publicTestCases.length > 0 ? publicTestCases : exampleTestCases)
-    : (question.testCases || []);
+  const targetCases = publicTestCases.length > 0 ? publicTestCases : exampleTestCases;
 
   if (targetCases.length === 0) {
     const result = await runCode(sourceCode, language, '', timeLimitMs, memoryLimitKb, { priority: 1 });

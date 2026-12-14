@@ -1,0 +1,2246 @@
+{
+  "version": 1,
+  "officialLevels": [
+    "beginner",
+    "intermediate",
+    "advanced"
+  ],
+  "stages": [
+    "foundation",
+    "core_learning"
+  ],
+  "difficultyBands": [
+    {
+      "min": 1,
+      "max": 4,
+      "label": "Easy"
+    },
+    {
+      "min": 5,
+      "max": 8,
+      "label": "Medium"
+    },
+    {
+      "min": 9,
+      "max": 10,
+      "label": "Hard"
+    }
+  ],
+  "usage": [
+    "foundation-learning",
+    "core-learning",
+    "additional-practice",
+    "adaptive-practice",
+    "remedial-practice",
+    "revision",
+    "diagnostic-assessment",
+    "foundation-assessment",
+    "topic-assessment",
+    "promotion-assessment",
+    "unrestricted-practice",
+    "teacher-assessment"
+  ],
+  "pools": [
+    "public_practice",
+    "reserved_assessment",
+    "private_teacher"
+  ],
+  "topics": [
+    {
+      "id": "programming-basics",
+      "title": "Programming basics",
+      "level": "beginner",
+      "stage": "foundation",
+      "prerequisites": [],
+      "subtopics": [
+        {
+          "id": "programming-basics.program-execution",
+          "title": "Program execution",
+          "objectiveId": "programming-basics.program-execution.apply",
+          "objective": "Explain and independently apply program execution in programming basics problems."
+        },
+        {
+          "id": "programming-basics.printing",
+          "title": "Printing",
+          "objectiveId": "programming-basics.printing.apply",
+          "objective": "Explain and independently apply printing in programming basics problems."
+        },
+        {
+          "id": "programming-basics.syntax",
+          "title": "Syntax",
+          "objectiveId": "programming-basics.syntax.apply",
+          "objective": "Explain and independently apply syntax in programming basics problems."
+        }
+      ],
+      "order": 1
+    },
+    {
+      "id": "variables",
+      "title": "Variables and data types",
+      "level": "beginner",
+      "stage": "foundation",
+      "prerequisites": [
+        "programming-basics"
+      ],
+      "subtopics": [
+        {
+          "id": "variables.integers",
+          "title": "Integers",
+          "objectiveId": "variables.integers.apply",
+          "objective": "Explain and independently apply integers in variables and data types problems."
+        },
+        {
+          "id": "variables.floating-point",
+          "title": "Floating point",
+          "objectiveId": "variables.floating-point.apply",
+          "objective": "Explain and independently apply floating point in variables and data types problems."
+        },
+        {
+          "id": "variables.characters",
+          "title": "Characters",
+          "objectiveId": "variables.characters.apply",
+          "objective": "Explain and independently apply characters in variables and data types problems."
+        },
+        {
+          "id": "variables.booleans",
+          "title": "Booleans",
+          "objectiveId": "variables.booleans.apply",
+          "objective": "Explain and independently apply booleans in variables and data types problems."
+        },
+        {
+          "id": "variables.strings",
+          "title": "Strings",
+          "objectiveId": "variables.strings.apply",
+          "objective": "Explain and independently apply strings in variables and data types problems."
+        },
+        {
+          "id": "variables.type-conversion",
+          "title": "Type conversion",
+          "objectiveId": "variables.type-conversion.apply",
+          "objective": "Explain and independently apply type conversion in variables and data types problems."
+        },
+        {
+          "id": "variables.assignment",
+          "title": "Assignment",
+          "objectiveId": "variables.assignment.apply",
+          "objective": "Explain and independently apply assignment in variables and data types problems."
+        },
+        {
+          "id": "variables.swapping",
+          "title": "Swapping",
+          "objectiveId": "variables.swapping.apply",
+          "objective": "Explain and independently apply swapping in variables and data types problems."
+        }
+      ],
+      "order": 2
+    },
+    {
+      "id": "input-output",
+      "title": "Input and output",
+      "level": "beginner",
+      "stage": "foundation",
+      "prerequisites": [
+        "variables"
+      ],
+      "subtopics": [
+        {
+          "id": "input-output.reading-values",
+          "title": "Reading values",
+          "objectiveId": "input-output.reading-values.apply",
+          "objective": "Explain and independently apply reading values in input and output problems."
+        },
+        {
+          "id": "input-output.reading-lines",
+          "title": "Reading lines",
+          "objectiveId": "input-output.reading-lines.apply",
+          "objective": "Explain and independently apply reading lines in input and output problems."
+        },
+        {
+          "id": "input-output.decimal-formatting",
+          "title": "Decimal formatting",
+          "objectiveId": "input-output.decimal-formatting.apply",
+          "objective": "Explain and independently apply decimal formatting in input and output problems."
+        },
+        {
+          "id": "input-output.output-formatting",
+          "title": "Output formatting",
+          "objectiveId": "input-output.output-formatting.apply",
+          "objective": "Explain and independently apply output formatting in input and output problems."
+        }
+      ],
+      "order": 3
+    },
+    {
+      "id": "operators",
+      "title": "Operators",
+      "level": "beginner",
+      "stage": "foundation",
+      "prerequisites": [
+        "input-output"
+      ],
+      "subtopics": [
+        {
+          "id": "operators.arithmetic",
+          "title": "Arithmetic",
+          "objectiveId": "operators.arithmetic.apply",
+          "objective": "Explain and independently apply arithmetic in operators problems."
+        },
+        {
+          "id": "operators.comparison",
+          "title": "Comparison",
+          "objectiveId": "operators.comparison.apply",
+          "objective": "Explain and independently apply comparison in operators problems."
+        },
+        {
+          "id": "operators.logical-operators",
+          "title": "Logical operators",
+          "objectiveId": "operators.logical-operators.apply",
+          "objective": "Explain and independently apply logical operators in operators problems."
+        },
+        {
+          "id": "operators.modulo",
+          "title": "Modulo",
+          "objectiveId": "operators.modulo.apply",
+          "objective": "Explain and independently apply modulo in operators problems."
+        },
+        {
+          "id": "operators.precedence",
+          "title": "Precedence",
+          "objectiveId": "operators.precedence.apply",
+          "objective": "Explain and independently apply precedence in operators problems."
+        }
+      ],
+      "order": 4
+    },
+    {
+      "id": "conditions",
+      "title": "Conditional statements",
+      "level": "beginner",
+      "stage": "foundation",
+      "prerequisites": [
+        "operators"
+      ],
+      "subtopics": [
+        {
+          "id": "conditions.if-else",
+          "title": "If else",
+          "objectiveId": "conditions.if-else.apply",
+          "objective": "Explain and independently apply if else in conditional statements problems."
+        },
+        {
+          "id": "conditions.nested-conditions",
+          "title": "Nested conditions",
+          "objectiveId": "conditions.nested-conditions.apply",
+          "objective": "Explain and independently apply nested conditions in conditional statements problems."
+        },
+        {
+          "id": "conditions.multiway-selection",
+          "title": "Multiway selection",
+          "objectiveId": "conditions.multiway-selection.apply",
+          "objective": "Explain and independently apply multiway selection in conditional statements problems."
+        }
+      ],
+      "order": 5
+    },
+    {
+      "id": "loops",
+      "title": "Loops",
+      "level": "beginner",
+      "stage": "foundation",
+      "prerequisites": [
+        "conditions"
+      ],
+      "subtopics": [
+        {
+          "id": "loops.for-loops",
+          "title": "For loops",
+          "objectiveId": "loops.for-loops.apply",
+          "objective": "Explain and independently apply for loops in loops problems."
+        },
+        {
+          "id": "loops.while-loops",
+          "title": "While loops",
+          "objectiveId": "loops.while-loops.apply",
+          "objective": "Explain and independently apply while loops in loops problems."
+        },
+        {
+          "id": "loops.accumulation",
+          "title": "Accumulation",
+          "objectiveId": "loops.accumulation.apply",
+          "objective": "Explain and independently apply accumulation in loops problems."
+        },
+        {
+          "id": "loops.digit-processing",
+          "title": "Digit processing",
+          "objectiveId": "loops.digit-processing.apply",
+          "objective": "Explain and independently apply digit processing in loops problems."
+        },
+        {
+          "id": "loops.sequence-generation",
+          "title": "Sequence generation",
+          "objectiveId": "loops.sequence-generation.apply",
+          "objective": "Explain and independently apply sequence generation in loops problems."
+        }
+      ],
+      "order": 6
+    },
+    {
+      "id": "patterns",
+      "title": "Nested loops and patterns",
+      "level": "beginner",
+      "stage": "foundation",
+      "prerequisites": [
+        "loops"
+      ],
+      "subtopics": [
+        {
+          "id": "patterns.nested-loops",
+          "title": "Nested loops",
+          "objectiveId": "patterns.nested-loops.apply",
+          "objective": "Explain and independently apply nested loops in nested loops and patterns problems."
+        },
+        {
+          "id": "patterns.star-patterns",
+          "title": "Star patterns",
+          "objectiveId": "patterns.star-patterns.apply",
+          "objective": "Explain and independently apply star patterns in nested loops and patterns problems."
+        },
+        {
+          "id": "patterns.number-patterns",
+          "title": "Number patterns",
+          "objectiveId": "patterns.number-patterns.apply",
+          "objective": "Explain and independently apply number patterns in nested loops and patterns problems."
+        },
+        {
+          "id": "patterns.character-patterns",
+          "title": "Character patterns",
+          "objectiveId": "patterns.character-patterns.apply",
+          "objective": "Explain and independently apply character patterns in nested loops and patterns problems."
+        },
+        {
+          "id": "patterns.hollow-patterns",
+          "title": "Hollow patterns",
+          "objectiveId": "patterns.hollow-patterns.apply",
+          "objective": "Explain and independently apply hollow patterns in nested loops and patterns problems."
+        }
+      ],
+      "order": 7
+    },
+    {
+      "id": "functions",
+      "title": "Functions and methods",
+      "level": "beginner",
+      "stage": "foundation",
+      "prerequisites": [
+        "loops"
+      ],
+      "subtopics": [
+        {
+          "id": "functions.parameters",
+          "title": "Parameters",
+          "objectiveId": "functions.parameters.apply",
+          "objective": "Explain and independently apply parameters in functions and methods problems."
+        },
+        {
+          "id": "functions.return-values",
+          "title": "Return values",
+          "objectiveId": "functions.return-values.apply",
+          "objective": "Explain and independently apply return values in functions and methods problems."
+        },
+        {
+          "id": "functions.decomposition",
+          "title": "Decomposition",
+          "objectiveId": "functions.decomposition.apply",
+          "objective": "Explain and independently apply decomposition in functions and methods problems."
+        },
+        {
+          "id": "functions.scope",
+          "title": "Scope",
+          "objectiveId": "functions.scope.apply",
+          "objective": "Explain and independently apply scope in functions and methods problems."
+        }
+      ],
+      "order": 8
+    },
+    {
+      "id": "fundamentals",
+      "title": "Programming fundamentals",
+      "level": "beginner",
+      "stage": "core_learning",
+      "prerequisites": [
+        "functions",
+        "input-output",
+        "conditions"
+      ],
+      "subtopics": [
+        {
+          "id": "fundamentals.types-and-expressions",
+          "title": "Types and expressions",
+          "objectiveId": "fundamentals.types-and-expressions.apply",
+          "objective": "Explain and independently apply types and expressions in programming fundamentals problems."
+        },
+        {
+          "id": "fundamentals.function-design",
+          "title": "Function design",
+          "objectiveId": "fundamentals.function-design.apply",
+          "objective": "Explain and independently apply function design in programming fundamentals problems."
+        },
+        {
+          "id": "fundamentals.conditional-problem-solving",
+          "title": "Conditional problem solving",
+          "objectiveId": "fundamentals.conditional-problem-solving.apply",
+          "objective": "Explain and independently apply conditional problem solving in programming fundamentals problems."
+        },
+        {
+          "id": "fundamentals.input-output-contracts",
+          "title": "Input output contracts",
+          "objectiveId": "fundamentals.input-output-contracts.apply",
+          "objective": "Explain and independently apply input output contracts in programming fundamentals problems."
+        }
+      ],
+      "order": 9
+    },
+    {
+      "id": "loops-patterns",
+      "title": "Loops and patterns",
+      "level": "beginner",
+      "stage": "core_learning",
+      "prerequisites": [
+        "patterns",
+        "fundamentals"
+      ],
+      "subtopics": [
+        {
+          "id": "loops-patterns.iteration",
+          "title": "Iteration",
+          "objectiveId": "loops-patterns.iteration.apply",
+          "objective": "Explain and independently apply iteration in loops and patterns problems."
+        },
+        {
+          "id": "loops-patterns.nested-iteration",
+          "title": "Nested iteration",
+          "objectiveId": "loops-patterns.nested-iteration.apply",
+          "objective": "Explain and independently apply nested iteration in loops and patterns problems."
+        },
+        {
+          "id": "loops-patterns.number-patterns",
+          "title": "Number patterns",
+          "objectiveId": "loops-patterns.number-patterns.apply",
+          "objective": "Explain and independently apply number patterns in loops and patterns problems."
+        },
+        {
+          "id": "loops-patterns.character-patterns",
+          "title": "Character patterns",
+          "objectiveId": "loops-patterns.character-patterns.apply",
+          "objective": "Explain and independently apply character patterns in loops and patterns problems."
+        }
+      ],
+      "order": 10
+    },
+    {
+      "id": "mathematics",
+      "title": "Basic mathematics",
+      "level": "beginner",
+      "stage": "core_learning",
+      "prerequisites": [
+        "fundamentals",
+        "loops"
+      ],
+      "subtopics": [
+        {
+          "id": "mathematics.digits",
+          "title": "Digits",
+          "objectiveId": "mathematics.digits.apply",
+          "objective": "Explain and independently apply digits in basic mathematics problems."
+        },
+        {
+          "id": "mathematics.divisibility",
+          "title": "Divisibility",
+          "objectiveId": "mathematics.divisibility.apply",
+          "objective": "Explain and independently apply divisibility in basic mathematics problems."
+        },
+        {
+          "id": "mathematics.primes",
+          "title": "Primes",
+          "objectiveId": "mathematics.primes.apply",
+          "objective": "Explain and independently apply primes in basic mathematics problems."
+        },
+        {
+          "id": "mathematics.sieve",
+          "title": "Sieve",
+          "objectiveId": "mathematics.sieve.apply",
+          "objective": "Explain and independently apply sieve in basic mathematics problems."
+        },
+        {
+          "id": "mathematics.gcd-lcm",
+          "title": "Gcd lcm",
+          "objectiveId": "mathematics.gcd-lcm.apply",
+          "objective": "Explain and independently apply gcd lcm in basic mathematics problems."
+        },
+        {
+          "id": "mathematics.factorials",
+          "title": "Factorials",
+          "objectiveId": "mathematics.factorials.apply",
+          "objective": "Explain and independently apply factorials in basic mathematics problems."
+        },
+        {
+          "id": "mathematics.fibonacci",
+          "title": "Fibonacci",
+          "objectiveId": "mathematics.fibonacci.apply",
+          "objective": "Explain and independently apply fibonacci in basic mathematics problems."
+        },
+        {
+          "id": "mathematics.powers",
+          "title": "Powers",
+          "objectiveId": "mathematics.powers.apply",
+          "objective": "Explain and independently apply powers in basic mathematics problems."
+        }
+      ],
+      "order": 11
+    },
+    {
+      "id": "complexity",
+      "title": "Time and space complexity",
+      "level": "beginner",
+      "stage": "core_learning",
+      "prerequisites": [
+        "loops-patterns",
+        "functions"
+      ],
+      "subtopics": [
+        {
+          "id": "complexity.constant-linear",
+          "title": "Constant linear",
+          "objectiveId": "complexity.constant-linear.apply",
+          "objective": "Explain and independently apply constant linear in time and space complexity problems."
+        },
+        {
+          "id": "complexity.quadratic",
+          "title": "Quadratic",
+          "objectiveId": "complexity.quadratic.apply",
+          "objective": "Explain and independently apply quadratic in time and space complexity problems."
+        },
+        {
+          "id": "complexity.logarithmic",
+          "title": "Logarithmic",
+          "objectiveId": "complexity.logarithmic.apply",
+          "objective": "Explain and independently apply logarithmic in time and space complexity problems."
+        },
+        {
+          "id": "complexity.nested-loop-analysis",
+          "title": "Nested loop analysis",
+          "objectiveId": "complexity.nested-loop-analysis.apply",
+          "objective": "Explain and independently apply nested loop analysis in time and space complexity problems."
+        },
+        {
+          "id": "complexity.auxiliary-space",
+          "title": "Auxiliary space",
+          "objectiveId": "complexity.auxiliary-space.apply",
+          "objective": "Explain and independently apply auxiliary space in time and space complexity problems."
+        },
+        {
+          "id": "complexity.algorithm-comparison",
+          "title": "Algorithm comparison",
+          "objectiveId": "complexity.algorithm-comparison.apply",
+          "objective": "Explain and independently apply algorithm comparison in time and space complexity problems."
+        }
+      ],
+      "order": 12
+    },
+    {
+      "id": "arrays",
+      "title": "Arrays",
+      "level": "beginner",
+      "stage": "core_learning",
+      "prerequisites": [
+        "fundamentals",
+        "complexity"
+      ],
+      "subtopics": [
+        {
+          "id": "arrays.traversal",
+          "title": "Traversal",
+          "objectiveId": "arrays.traversal.apply",
+          "objective": "Explain and independently apply traversal in arrays problems."
+        },
+        {
+          "id": "arrays.min-max",
+          "title": "Min max",
+          "objectiveId": "arrays.min-max.apply",
+          "objective": "Explain and independently apply min max in arrays problems."
+        },
+        {
+          "id": "arrays.frequency",
+          "title": "Frequency",
+          "objectiveId": "arrays.frequency.apply",
+          "objective": "Explain and independently apply frequency in arrays problems."
+        },
+        {
+          "id": "arrays.reversal",
+          "title": "Reversal",
+          "objectiveId": "arrays.reversal.apply",
+          "objective": "Explain and independently apply reversal in arrays problems."
+        },
+        {
+          "id": "arrays.rotation",
+          "title": "Rotation",
+          "objectiveId": "arrays.rotation.apply",
+          "objective": "Explain and independently apply rotation in arrays problems."
+        },
+        {
+          "id": "arrays.in-place",
+          "title": "In place",
+          "objectiveId": "arrays.in-place.apply",
+          "objective": "Explain and independently apply in place in arrays problems."
+        },
+        {
+          "id": "arrays.duplicates",
+          "title": "Duplicates",
+          "objectiveId": "arrays.duplicates.apply",
+          "objective": "Explain and independently apply duplicates in arrays problems."
+        },
+        {
+          "id": "arrays.basic-subarrays",
+          "title": "Basic subarrays",
+          "objectiveId": "arrays.basic-subarrays.apply",
+          "objective": "Explain and independently apply basic subarrays in arrays problems."
+        }
+      ],
+      "order": 13
+    },
+    {
+      "id": "strings",
+      "title": "Strings",
+      "level": "beginner",
+      "stage": "core_learning",
+      "prerequisites": [
+        "arrays"
+      ],
+      "subtopics": [
+        {
+          "id": "strings.traversal",
+          "title": "Traversal",
+          "objectiveId": "strings.traversal.apply",
+          "objective": "Explain and independently apply traversal in strings problems."
+        },
+        {
+          "id": "strings.reversal",
+          "title": "Reversal",
+          "objectiveId": "strings.reversal.apply",
+          "objective": "Explain and independently apply reversal in strings problems."
+        },
+        {
+          "id": "strings.character-frequency",
+          "title": "Character frequency",
+          "objectiveId": "strings.character-frequency.apply",
+          "objective": "Explain and independently apply character frequency in strings problems."
+        },
+        {
+          "id": "strings.palindromes",
+          "title": "Palindromes",
+          "objectiveId": "strings.palindromes.apply",
+          "objective": "Explain and independently apply palindromes in strings problems."
+        },
+        {
+          "id": "strings.anagrams",
+          "title": "Anagrams",
+          "objectiveId": "strings.anagrams.apply",
+          "objective": "Explain and independently apply anagrams in strings problems."
+        },
+        {
+          "id": "strings.comparison",
+          "title": "Comparison",
+          "objectiveId": "strings.comparison.apply",
+          "objective": "Explain and independently apply comparison in strings problems."
+        },
+        {
+          "id": "strings.word-processing",
+          "title": "Word processing",
+          "objectiveId": "strings.word-processing.apply",
+          "objective": "Explain and independently apply word processing in strings problems."
+        },
+        {
+          "id": "strings.compression",
+          "title": "Compression",
+          "objectiveId": "strings.compression.apply",
+          "objective": "Explain and independently apply compression in strings problems."
+        },
+        {
+          "id": "strings.subsequences",
+          "title": "Subsequences",
+          "objectiveId": "strings.subsequences.apply",
+          "objective": "Explain and independently apply subsequences in strings problems."
+        }
+      ],
+      "order": 14
+    },
+    {
+      "id": "bit-manipulation",
+      "title": "Bit manipulation",
+      "level": "advanced",
+      "stage": "core_learning",
+      "prerequisites": [
+        "mathematics",
+        "arrays"
+      ],
+      "subtopics": [
+        {
+          "id": "bit-manipulation.bitwise-operators",
+          "title": "Bitwise operators",
+          "objectiveId": "bit-manipulation.bitwise-operators.apply",
+          "objective": "Explain and independently apply bitwise operators in bit manipulation problems."
+        },
+        {
+          "id": "bit-manipulation.xor",
+          "title": "Xor",
+          "objectiveId": "bit-manipulation.xor.apply",
+          "objective": "Explain and independently apply xor in bit manipulation problems."
+        },
+        {
+          "id": "bit-manipulation.bit-counting",
+          "title": "Bit counting",
+          "objectiveId": "bit-manipulation.bit-counting.apply",
+          "objective": "Explain and independently apply bit counting in bit manipulation problems."
+        },
+        {
+          "id": "bit-manipulation.shifts",
+          "title": "Shifts",
+          "objectiveId": "bit-manipulation.shifts.apply",
+          "objective": "Explain and independently apply shifts in bit manipulation problems."
+        },
+        {
+          "id": "bit-manipulation.bitmask",
+          "title": "Bitmask",
+          "objectiveId": "bit-manipulation.bitmask.apply",
+          "objective": "Explain and independently apply bitmask in bit manipulation problems."
+        },
+        {
+          "id": "bit-manipulation.set-unset-bits",
+          "title": "Set unset bits",
+          "objectiveId": "bit-manipulation.set-unset-bits.apply",
+          "objective": "Explain and independently apply set unset bits in bit manipulation problems."
+        }
+      ],
+      "order": 15
+    },
+    {
+      "id": "recursion",
+      "title": "Basic recursion",
+      "level": "beginner",
+      "stage": "core_learning",
+      "prerequisites": [
+        "arrays",
+        "strings",
+        "functions"
+      ],
+      "subtopics": [
+        {
+          "id": "recursion.base-cases",
+          "title": "Base cases",
+          "objectiveId": "recursion.base-cases.apply",
+          "objective": "Explain and independently apply base cases in basic recursion problems."
+        },
+        {
+          "id": "recursion.call-stack",
+          "title": "Call stack",
+          "objectiveId": "recursion.call-stack.apply",
+          "objective": "Explain and independently apply call stack in basic recursion problems."
+        },
+        {
+          "id": "recursion.recursive-math",
+          "title": "Recursive math",
+          "objectiveId": "recursion.recursive-math.apply",
+          "objective": "Explain and independently apply recursive math in basic recursion problems."
+        },
+        {
+          "id": "recursion.array-recursion",
+          "title": "Array recursion",
+          "objectiveId": "recursion.array-recursion.apply",
+          "objective": "Explain and independently apply array recursion in basic recursion problems."
+        },
+        {
+          "id": "recursion.string-recursion",
+          "title": "String recursion",
+          "objectiveId": "recursion.string-recursion.apply",
+          "objective": "Explain and independently apply string recursion in basic recursion problems."
+        }
+      ],
+      "order": 16
+    },
+    {
+      "id": "hashing",
+      "title": "Hashing",
+      "level": "beginner",
+      "stage": "core_learning",
+      "prerequisites": [
+        "arrays",
+        "strings"
+      ],
+      "subtopics": [
+        {
+          "id": "hashing.hashmap",
+          "title": "Hashmap",
+          "objectiveId": "hashing.hashmap.apply",
+          "objective": "Explain and independently apply hashmap in hashing problems."
+        },
+        {
+          "id": "hashing.hashset",
+          "title": "Hashset",
+          "objectiveId": "hashing.hashset.apply",
+          "objective": "Explain and independently apply hashset in hashing problems."
+        },
+        {
+          "id": "hashing.frequency-map",
+          "title": "Frequency map",
+          "objectiveId": "hashing.frequency-map.apply",
+          "objective": "Explain and independently apply frequency map in hashing problems."
+        },
+        {
+          "id": "hashing.duplicate-detection",
+          "title": "Duplicate detection",
+          "objectiveId": "hashing.duplicate-detection.apply",
+          "objective": "Explain and independently apply duplicate detection in hashing problems."
+        },
+        {
+          "id": "hashing.complement-lookup",
+          "title": "Complement lookup",
+          "objectiveId": "hashing.complement-lookup.apply",
+          "objective": "Explain and independently apply complement lookup in hashing problems."
+        },
+        {
+          "id": "hashing.grouping",
+          "title": "Grouping",
+          "objectiveId": "hashing.grouping.apply",
+          "objective": "Explain and independently apply grouping in hashing problems."
+        }
+      ],
+      "order": 17
+    },
+    {
+      "id": "sorting",
+      "title": "Sorting",
+      "level": "beginner",
+      "stage": "core_learning",
+      "prerequisites": [
+        "arrays",
+        "complexity",
+        "recursion"
+      ],
+      "subtopics": [
+        {
+          "id": "sorting.bubble",
+          "title": "Bubble",
+          "objectiveId": "sorting.bubble.apply",
+          "objective": "Explain and independently apply bubble in sorting problems."
+        },
+        {
+          "id": "sorting.selection",
+          "title": "Selection",
+          "objectiveId": "sorting.selection.apply",
+          "objective": "Explain and independently apply selection in sorting problems."
+        },
+        {
+          "id": "sorting.insertion",
+          "title": "Insertion",
+          "objectiveId": "sorting.insertion.apply",
+          "objective": "Explain and independently apply insertion in sorting problems."
+        },
+        {
+          "id": "sorting.merge-sort",
+          "title": "Merge sort",
+          "objectiveId": "sorting.merge-sort.apply",
+          "objective": "Explain and independently apply merge sort in sorting problems."
+        },
+        {
+          "id": "sorting.applications",
+          "title": "Applications",
+          "objectiveId": "sorting.applications.apply",
+          "objective": "Explain and independently apply applications in sorting problems."
+        },
+        {
+          "id": "sorting.stability",
+          "title": "Stability",
+          "objectiveId": "sorting.stability.apply",
+          "objective": "Explain and independently apply stability in sorting problems."
+        }
+      ],
+      "order": 18
+    },
+    {
+      "id": "prefix-sums",
+      "title": "Prefix sums",
+      "level": "intermediate",
+      "stage": "core_learning",
+      "prerequisites": [
+        "arrays",
+        "hashing"
+      ],
+      "subtopics": [
+        {
+          "id": "prefix-sums.prefix-array",
+          "title": "Prefix array",
+          "objectiveId": "prefix-sums.prefix-array.apply",
+          "objective": "Explain and independently apply prefix array in prefix sums problems."
+        },
+        {
+          "id": "prefix-sums.range-sums",
+          "title": "Range sums",
+          "objectiveId": "prefix-sums.range-sums.apply",
+          "objective": "Explain and independently apply range sums in prefix sums problems."
+        },
+        {
+          "id": "prefix-sums.prefix-suffix-products",
+          "title": "Prefix suffix products",
+          "objectiveId": "prefix-sums.prefix-suffix-products.apply",
+          "objective": "Explain and independently apply prefix suffix products in prefix sums problems."
+        },
+        {
+          "id": "prefix-sums.cumulative-frequency",
+          "title": "Cumulative frequency",
+          "objectiveId": "prefix-sums.cumulative-frequency.apply",
+          "objective": "Explain and independently apply cumulative frequency in prefix sums problems."
+        },
+        {
+          "id": "prefix-sums.subarray-sum-hashing",
+          "title": "Subarray sum hashing",
+          "objectiveId": "prefix-sums.subarray-sum-hashing.apply",
+          "objective": "Explain and independently apply subarray sum hashing in prefix sums problems."
+        }
+      ],
+      "order": 19
+    },
+    {
+      "id": "backtracking",
+      "title": "Backtracking",
+      "level": "intermediate",
+      "stage": "core_learning",
+      "prerequisites": [
+        "recursion"
+      ],
+      "subtopics": [
+        {
+          "id": "backtracking.subsets",
+          "title": "Subsets",
+          "objectiveId": "backtracking.subsets.apply",
+          "objective": "Explain and independently apply subsets in backtracking problems."
+        },
+        {
+          "id": "backtracking.permutations",
+          "title": "Permutations",
+          "objectiveId": "backtracking.permutations.apply",
+          "objective": "Explain and independently apply permutations in backtracking problems."
+        },
+        {
+          "id": "backtracking.combinations",
+          "title": "Combinations",
+          "objectiveId": "backtracking.combinations.apply",
+          "objective": "Explain and independently apply combinations in backtracking problems."
+        },
+        {
+          "id": "backtracking.decision-trees",
+          "title": "Decision trees",
+          "objectiveId": "backtracking.decision-trees.apply",
+          "objective": "Explain and independently apply decision trees in backtracking problems."
+        },
+        {
+          "id": "backtracking.constraints",
+          "title": "Constraints",
+          "objectiveId": "backtracking.constraints.apply",
+          "objective": "Explain and independently apply constraints in backtracking problems."
+        },
+        {
+          "id": "backtracking.state-restoration",
+          "title": "State restoration",
+          "objectiveId": "backtracking.state-restoration.apply",
+          "objective": "Explain and independently apply state restoration in backtracking problems."
+        }
+      ],
+      "order": 20
+    },
+    {
+      "id": "searching",
+      "title": "Searching",
+      "level": "beginner",
+      "stage": "core_learning",
+      "prerequisites": [
+        "sorting"
+      ],
+      "subtopics": [
+        {
+          "id": "searching.linear-search",
+          "title": "Linear search",
+          "objectiveId": "searching.linear-search.apply",
+          "objective": "Explain and independently apply linear search in searching problems."
+        },
+        {
+          "id": "searching.binary-search",
+          "title": "Binary search",
+          "objectiveId": "searching.binary-search.apply",
+          "objective": "Explain and independently apply binary search in searching problems."
+        },
+        {
+          "id": "searching.lower-upper-bound",
+          "title": "Lower upper bound",
+          "objectiveId": "searching.lower-upper-bound.apply",
+          "objective": "Explain and independently apply lower upper bound in searching problems."
+        },
+        {
+          "id": "searching.first-last-occurrence",
+          "title": "First last occurrence",
+          "objectiveId": "searching.first-last-occurrence.apply",
+          "objective": "Explain and independently apply first last occurrence in searching problems."
+        }
+      ],
+      "order": 21
+    },
+    {
+      "id": "two-pointers",
+      "title": "Two pointers",
+      "level": "beginner",
+      "stage": "core_learning",
+      "prerequisites": [
+        "sorting",
+        "arrays",
+        "strings"
+      ],
+      "subtopics": [
+        {
+          "id": "two-pointers.opposite-direction",
+          "title": "Opposite direction",
+          "objectiveId": "two-pointers.opposite-direction.apply",
+          "objective": "Explain and independently apply opposite direction in two pointers problems."
+        },
+        {
+          "id": "two-pointers.same-direction",
+          "title": "Same direction",
+          "objectiveId": "two-pointers.same-direction.apply",
+          "objective": "Explain and independently apply same direction in two pointers problems."
+        },
+        {
+          "id": "two-pointers.in-place",
+          "title": "In place",
+          "objectiveId": "two-pointers.in-place.apply",
+          "objective": "Explain and independently apply in place in two pointers problems."
+        },
+        {
+          "id": "two-pointers.pair-search",
+          "title": "Pair search",
+          "objectiveId": "two-pointers.pair-search.apply",
+          "objective": "Explain and independently apply pair search in two pointers problems."
+        },
+        {
+          "id": "two-pointers.sorted-merging",
+          "title": "Sorted merging",
+          "objectiveId": "two-pointers.sorted-merging.apply",
+          "objective": "Explain and independently apply sorted merging in two pointers problems."
+        }
+      ],
+      "order": 22
+    },
+    {
+      "id": "greedy",
+      "title": "Greedy algorithms",
+      "level": "intermediate",
+      "stage": "core_learning",
+      "prerequisites": [
+        "sorting",
+        "complexity"
+      ],
+      "subtopics": [
+        {
+          "id": "greedy.activity-selection",
+          "title": "Activity selection",
+          "objectiveId": "greedy.activity-selection.apply",
+          "objective": "Explain and independently apply activity selection in greedy algorithms problems."
+        },
+        {
+          "id": "greedy.intervals",
+          "title": "Intervals",
+          "objectiveId": "greedy.intervals.apply",
+          "objective": "Explain and independently apply intervals in greedy algorithms problems."
+        },
+        {
+          "id": "greedy.local-choices",
+          "title": "Local choices",
+          "objectiveId": "greedy.local-choices.apply",
+          "objective": "Explain and independently apply local choices in greedy algorithms problems."
+        },
+        {
+          "id": "greedy.resource-allocation",
+          "title": "Resource allocation",
+          "objectiveId": "greedy.resource-allocation.apply",
+          "objective": "Explain and independently apply resource allocation in greedy algorithms problems."
+        },
+        {
+          "id": "greedy.correctness",
+          "title": "Correctness",
+          "objectiveId": "greedy.correctness.apply",
+          "objective": "Explain and independently apply correctness in greedy algorithms problems."
+        }
+      ],
+      "order": 23
+    },
+    {
+      "id": "dynamic-programming",
+      "title": "Dynamic programming",
+      "level": "advanced",
+      "stage": "core_learning",
+      "prerequisites": [
+        "recursion",
+        "backtracking",
+        "complexity",
+        "bit-manipulation"
+      ],
+      "subtopics": [
+        {
+          "id": "dynamic-programming.memoization",
+          "title": "Memoization",
+          "objectiveId": "dynamic-programming.memoization.apply",
+          "objective": "Explain and independently apply memoization in dynamic programming problems."
+        },
+        {
+          "id": "dynamic-programming.tabulation",
+          "title": "Tabulation",
+          "objectiveId": "dynamic-programming.tabulation.apply",
+          "objective": "Explain and independently apply tabulation in dynamic programming problems."
+        },
+        {
+          "id": "dynamic-programming.space-optimization",
+          "title": "Space optimization",
+          "objectiveId": "dynamic-programming.space-optimization.apply",
+          "objective": "Explain and independently apply space optimization in dynamic programming problems."
+        },
+        {
+          "id": "dynamic-programming.one-dimensional",
+          "title": "One dimensional",
+          "objectiveId": "dynamic-programming.one-dimensional.apply",
+          "objective": "Explain and independently apply one dimensional in dynamic programming problems."
+        },
+        {
+          "id": "dynamic-programming.two-dimensional",
+          "title": "Two dimensional",
+          "objectiveId": "dynamic-programming.two-dimensional.apply",
+          "objective": "Explain and independently apply two dimensional in dynamic programming problems."
+        },
+        {
+          "id": "dynamic-programming.grid-dp",
+          "title": "Grid dp",
+          "objectiveId": "dynamic-programming.grid-dp.apply",
+          "objective": "Explain and independently apply grid dp in dynamic programming problems."
+        },
+        {
+          "id": "dynamic-programming.knapsack",
+          "title": "Knapsack",
+          "objectiveId": "dynamic-programming.knapsack.apply",
+          "objective": "Explain and independently apply knapsack in dynamic programming problems."
+        },
+        {
+          "id": "dynamic-programming.subset-dp",
+          "title": "Subset dp",
+          "objectiveId": "dynamic-programming.subset-dp.apply",
+          "objective": "Explain and independently apply subset dp in dynamic programming problems."
+        },
+        {
+          "id": "dynamic-programming.subsequence-dp",
+          "title": "Subsequence dp",
+          "objectiveId": "dynamic-programming.subsequence-dp.apply",
+          "objective": "Explain and independently apply subsequence dp in dynamic programming problems."
+        },
+        {
+          "id": "dynamic-programming.string-dp",
+          "title": "String dp",
+          "objectiveId": "dynamic-programming.string-dp.apply",
+          "objective": "Explain and independently apply string dp in dynamic programming problems."
+        },
+        {
+          "id": "dynamic-programming.stock-dp",
+          "title": "Stock dp",
+          "objectiveId": "dynamic-programming.stock-dp.apply",
+          "objective": "Explain and independently apply stock dp in dynamic programming problems."
+        },
+        {
+          "id": "dynamic-programming.interval-dp",
+          "title": "Interval dp",
+          "objectiveId": "dynamic-programming.interval-dp.apply",
+          "objective": "Explain and independently apply interval dp in dynamic programming problems."
+        },
+        {
+          "id": "dynamic-programming.state-machine",
+          "title": "State machine",
+          "objectiveId": "dynamic-programming.state-machine.apply",
+          "objective": "Explain and independently apply state machine in dynamic programming problems."
+        },
+        {
+          "id": "dynamic-programming.bitmask-dp",
+          "title": "Bitmask dp",
+          "objectiveId": "dynamic-programming.bitmask-dp.apply",
+          "objective": "Explain and independently apply bitmask dp in dynamic programming problems."
+        }
+      ],
+      "order": 24
+    },
+    {
+      "id": "sliding-window",
+      "title": "Sliding window",
+      "level": "intermediate",
+      "stage": "core_learning",
+      "prerequisites": [
+        "hashing",
+        "two-pointers"
+      ],
+      "subtopics": [
+        {
+          "id": "sliding-window.fixed-window",
+          "title": "Fixed window",
+          "objectiveId": "sliding-window.fixed-window.apply",
+          "objective": "Explain and independently apply fixed window in sliding window problems."
+        },
+        {
+          "id": "sliding-window.variable-window",
+          "title": "Variable window",
+          "objectiveId": "sliding-window.variable-window.apply",
+          "objective": "Explain and independently apply variable window in sliding window problems."
+        },
+        {
+          "id": "sliding-window.frequency-window",
+          "title": "Frequency window",
+          "objectiveId": "sliding-window.frequency-window.apply",
+          "objective": "Explain and independently apply frequency window in sliding window problems."
+        },
+        {
+          "id": "sliding-window.window-optimization",
+          "title": "Window optimization",
+          "objectiveId": "sliding-window.window-optimization.apply",
+          "objective": "Explain and independently apply window optimization in sliding window problems."
+        }
+      ],
+      "order": 25
+    },
+    {
+      "id": "advanced-binary-search",
+      "title": "Advanced binary search",
+      "level": "intermediate",
+      "stage": "core_learning",
+      "prerequisites": [
+        "searching",
+        "complexity"
+      ],
+      "subtopics": [
+        {
+          "id": "advanced-binary-search.rotated-arrays",
+          "title": "Rotated arrays",
+          "objectiveId": "advanced-binary-search.rotated-arrays.apply",
+          "objective": "Explain and independently apply rotated arrays in advanced binary search problems."
+        },
+        {
+          "id": "advanced-binary-search.boundary-search",
+          "title": "Boundary search",
+          "objectiveId": "advanced-binary-search.boundary-search.apply",
+          "objective": "Explain and independently apply boundary search in advanced binary search problems."
+        },
+        {
+          "id": "advanced-binary-search.search-on-answer",
+          "title": "Search on answer",
+          "objectiveId": "advanced-binary-search.search-on-answer.apply",
+          "objective": "Explain and independently apply search on answer in advanced binary search problems."
+        },
+        {
+          "id": "advanced-binary-search.monotonic-feasibility",
+          "title": "Monotonic feasibility",
+          "objectiveId": "advanced-binary-search.monotonic-feasibility.apply",
+          "objective": "Explain and independently apply monotonic feasibility in advanced binary search problems."
+        },
+        {
+          "id": "advanced-binary-search.matrix-search",
+          "title": "Matrix search",
+          "objectiveId": "advanced-binary-search.matrix-search.apply",
+          "objective": "Explain and independently apply matrix search in advanced binary search problems."
+        }
+      ],
+      "order": 26
+    },
+    {
+      "id": "linked-lists",
+      "title": "Linked lists",
+      "level": "intermediate",
+      "stage": "core_learning",
+      "prerequisites": [
+        "fundamentals",
+        "two-pointers"
+      ],
+      "subtopics": [
+        {
+          "id": "linked-lists.singly-linked",
+          "title": "Singly linked",
+          "objectiveId": "linked-lists.singly-linked.apply",
+          "objective": "Explain and independently apply singly linked in linked lists problems."
+        },
+        {
+          "id": "linked-lists.doubly-linked",
+          "title": "Doubly linked",
+          "objectiveId": "linked-lists.doubly-linked.apply",
+          "objective": "Explain and independently apply doubly linked in linked lists problems."
+        },
+        {
+          "id": "linked-lists.insertion-deletion",
+          "title": "Insertion deletion",
+          "objectiveId": "linked-lists.insertion-deletion.apply",
+          "objective": "Explain and independently apply insertion deletion in linked lists problems."
+        },
+        {
+          "id": "linked-lists.reversal",
+          "title": "Reversal",
+          "objectiveId": "linked-lists.reversal.apply",
+          "objective": "Explain and independently apply reversal in linked lists problems."
+        },
+        {
+          "id": "linked-lists.fast-slow",
+          "title": "Fast slow",
+          "objectiveId": "linked-lists.fast-slow.apply",
+          "objective": "Explain and independently apply fast slow in linked lists problems."
+        },
+        {
+          "id": "linked-lists.cycles",
+          "title": "Cycles",
+          "objectiveId": "linked-lists.cycles.apply",
+          "objective": "Explain and independently apply cycles in linked lists problems."
+        },
+        {
+          "id": "linked-lists.merging",
+          "title": "Merging",
+          "objectiveId": "linked-lists.merging.apply",
+          "objective": "Explain and independently apply merging in linked lists problems."
+        },
+        {
+          "id": "linked-lists.dummy-node",
+          "title": "Dummy node",
+          "objectiveId": "linked-lists.dummy-node.apply",
+          "objective": "Explain and independently apply dummy node in linked lists problems."
+        }
+      ],
+      "order": 27
+    },
+    {
+      "id": "stack-queue",
+      "title": "Stack and queue",
+      "level": "intermediate",
+      "stage": "core_learning",
+      "prerequisites": [
+        "arrays",
+        "linked-lists"
+      ],
+      "subtopics": [
+        {
+          "id": "stack-queue.stack",
+          "title": "Stack",
+          "objectiveId": "stack-queue.stack.apply",
+          "objective": "Explain and independently apply stack in stack and queue problems."
+        },
+        {
+          "id": "stack-queue.queue",
+          "title": "Queue",
+          "objectiveId": "stack-queue.queue.apply",
+          "objective": "Explain and independently apply queue in stack and queue problems."
+        },
+        {
+          "id": "stack-queue.circular-queue",
+          "title": "Circular queue",
+          "objectiveId": "stack-queue.circular-queue.apply",
+          "objective": "Explain and independently apply circular queue in stack and queue problems."
+        },
+        {
+          "id": "stack-queue.deque",
+          "title": "Deque",
+          "objectiveId": "stack-queue.deque.apply",
+          "objective": "Explain and independently apply deque in stack and queue problems."
+        },
+        {
+          "id": "stack-queue.monotonic-stack",
+          "title": "Monotonic stack",
+          "objectiveId": "stack-queue.monotonic-stack.apply",
+          "objective": "Explain and independently apply monotonic stack in stack and queue problems."
+        },
+        {
+          "id": "stack-queue.expression-evaluation",
+          "title": "Expression evaluation",
+          "objectiveId": "stack-queue.expression-evaluation.apply",
+          "objective": "Explain and independently apply expression evaluation in stack and queue problems."
+        },
+        {
+          "id": "stack-queue.next-greater-smaller",
+          "title": "Next greater smaller",
+          "objectiveId": "stack-queue.next-greater-smaller.apply",
+          "objective": "Explain and independently apply next greater smaller in stack and queue problems."
+        }
+      ],
+      "order": 28
+    },
+    {
+      "id": "trees-bst",
+      "title": "Trees and binary search trees",
+      "level": "intermediate",
+      "stage": "core_learning",
+      "prerequisites": [
+        "recursion",
+        "stack-queue",
+        "searching"
+      ],
+      "subtopics": [
+        {
+          "id": "trees-bst.tree-representation",
+          "title": "Tree representation",
+          "objectiveId": "trees-bst.tree-representation.apply",
+          "objective": "Explain and independently apply tree representation in trees and binary search trees problems."
+        },
+        {
+          "id": "trees-bst.dfs-traversals",
+          "title": "Dfs traversals",
+          "objectiveId": "trees-bst.dfs-traversals.apply",
+          "objective": "Explain and independently apply dfs traversals in trees and binary search trees problems."
+        },
+        {
+          "id": "trees-bst.bfs-traversal",
+          "title": "Bfs traversal",
+          "objectiveId": "trees-bst.bfs-traversal.apply",
+          "objective": "Explain and independently apply bfs traversal in trees and binary search trees problems."
+        },
+        {
+          "id": "trees-bst.height-depth",
+          "title": "Height depth",
+          "objectiveId": "trees-bst.height-depth.apply",
+          "objective": "Explain and independently apply height depth in trees and binary search trees problems."
+        },
+        {
+          "id": "trees-bst.diameter",
+          "title": "Diameter",
+          "objectiveId": "trees-bst.diameter.apply",
+          "objective": "Explain and independently apply diameter in trees and binary search trees problems."
+        },
+        {
+          "id": "trees-bst.balance",
+          "title": "Balance",
+          "objectiveId": "trees-bst.balance.apply",
+          "objective": "Explain and independently apply balance in trees and binary search trees problems."
+        },
+        {
+          "id": "trees-bst.bst-operations",
+          "title": "Bst operations",
+          "objectiveId": "trees-bst.bst-operations.apply",
+          "objective": "Explain and independently apply bst operations in trees and binary search trees problems."
+        },
+        {
+          "id": "trees-bst.lowest-common-ancestor",
+          "title": "Lowest common ancestor",
+          "objectiveId": "trees-bst.lowest-common-ancestor.apply",
+          "objective": "Explain and independently apply lowest common ancestor in trees and binary search trees problems."
+        },
+        {
+          "id": "trees-bst.tree-paths",
+          "title": "Tree paths",
+          "objectiveId": "trees-bst.tree-paths.apply",
+          "objective": "Explain and independently apply tree paths in trees and binary search trees problems."
+        }
+      ],
+      "order": 29
+    },
+    {
+      "id": "graphs",
+      "title": "Graph fundamentals",
+      "level": "intermediate",
+      "stage": "core_learning",
+      "prerequisites": [
+        "stack-queue",
+        "recursion"
+      ],
+      "subtopics": [
+        {
+          "id": "graphs.representation",
+          "title": "Representation",
+          "objectiveId": "graphs.representation.apply",
+          "objective": "Explain and independently apply representation in graph fundamentals problems."
+        },
+        {
+          "id": "graphs.bfs",
+          "title": "Bfs",
+          "objectiveId": "graphs.bfs.apply",
+          "objective": "Explain and independently apply bfs in graph fundamentals problems."
+        },
+        {
+          "id": "graphs.dfs",
+          "title": "Dfs",
+          "objectiveId": "graphs.dfs.apply",
+          "objective": "Explain and independently apply dfs in graph fundamentals problems."
+        },
+        {
+          "id": "graphs.components",
+          "title": "Components",
+          "objectiveId": "graphs.components.apply",
+          "objective": "Explain and independently apply components in graph fundamentals problems."
+        },
+        {
+          "id": "graphs.grid-traversal",
+          "title": "Grid traversal",
+          "objectiveId": "graphs.grid-traversal.apply",
+          "objective": "Explain and independently apply grid traversal in graph fundamentals problems."
+        },
+        {
+          "id": "graphs.undirected-cycles",
+          "title": "Undirected cycles",
+          "objectiveId": "graphs.undirected-cycles.apply",
+          "objective": "Explain and independently apply undirected cycles in graph fundamentals problems."
+        },
+        {
+          "id": "graphs.directed-cycles",
+          "title": "Directed cycles",
+          "objectiveId": "graphs.directed-cycles.apply",
+          "objective": "Explain and independently apply directed cycles in graph fundamentals problems."
+        },
+        {
+          "id": "graphs.bipartite",
+          "title": "Bipartite",
+          "objectiveId": "graphs.bipartite.apply",
+          "objective": "Explain and independently apply bipartite in graph fundamentals problems."
+        }
+      ],
+      "order": 30
+    },
+    {
+      "id": "heaps",
+      "title": "Heap and priority queue",
+      "level": "intermediate",
+      "stage": "core_learning",
+      "prerequisites": [
+        "trees-bst",
+        "sorting"
+      ],
+      "subtopics": [
+        {
+          "id": "heaps.min-heap",
+          "title": "Min heap",
+          "objectiveId": "heaps.min-heap.apply",
+          "objective": "Explain and independently apply min heap in heap and priority queue problems."
+        },
+        {
+          "id": "heaps.max-heap",
+          "title": "Max heap",
+          "objectiveId": "heaps.max-heap.apply",
+          "objective": "Explain and independently apply max heap in heap and priority queue problems."
+        },
+        {
+          "id": "heaps.priority-queue",
+          "title": "Priority queue",
+          "objectiveId": "heaps.priority-queue.apply",
+          "objective": "Explain and independently apply priority queue in heap and priority queue problems."
+        },
+        {
+          "id": "heaps.top-k",
+          "title": "Top k",
+          "objectiveId": "heaps.top-k.apply",
+          "objective": "Explain and independently apply top k in heap and priority queue problems."
+        },
+        {
+          "id": "heaps.kth-order",
+          "title": "Kth order",
+          "objectiveId": "heaps.kth-order.apply",
+          "objective": "Explain and independently apply kth order in heap and priority queue problems."
+        },
+        {
+          "id": "heaps.k-way-merge",
+          "title": "K way merge",
+          "objectiveId": "heaps.k-way-merge.apply",
+          "objective": "Explain and independently apply k way merge in heap and priority queue problems."
+        },
+        {
+          "id": "heaps.scheduling",
+          "title": "Scheduling",
+          "objectiveId": "heaps.scheduling.apply",
+          "objective": "Explain and independently apply scheduling in heap and priority queue problems."
+        }
+      ],
+      "order": 31
+    },
+    {
+      "id": "advanced-trees-tries",
+      "title": "Advanced trees and tries",
+      "level": "advanced",
+      "stage": "core_learning",
+      "prerequisites": [
+        "trees-bst",
+        "backtracking",
+        "bit-manipulation"
+      ],
+      "subtopics": [
+        {
+          "id": "advanced-trees-tries.reconstruction",
+          "title": "Reconstruction",
+          "objectiveId": "advanced-trees-tries.reconstruction.apply",
+          "objective": "Explain and independently apply reconstruction in advanced trees and tries problems."
+        },
+        {
+          "id": "advanced-trees-tries.serialization",
+          "title": "Serialization",
+          "objectiveId": "advanced-trees-tries.serialization.apply",
+          "objective": "Explain and independently apply serialization in advanced trees and tries problems."
+        },
+        {
+          "id": "advanced-trees-tries.path-optimization",
+          "title": "Path optimization",
+          "objectiveId": "advanced-trees-tries.path-optimization.apply",
+          "objective": "Explain and independently apply path optimization in advanced trees and tries problems."
+        },
+        {
+          "id": "advanced-trees-tries.subtrees",
+          "title": "Subtrees",
+          "objectiveId": "advanced-trees-tries.subtrees.apply",
+          "objective": "Explain and independently apply subtrees in advanced trees and tries problems."
+        },
+        {
+          "id": "advanced-trees-tries.trie",
+          "title": "Trie",
+          "objectiveId": "advanced-trees-tries.trie.apply",
+          "objective": "Explain and independently apply trie in advanced trees and tries problems."
+        },
+        {
+          "id": "advanced-trees-tries.prefix-search",
+          "title": "Prefix search",
+          "objectiveId": "advanced-trees-tries.prefix-search.apply",
+          "objective": "Explain and independently apply prefix search in advanced trees and tries problems."
+        },
+        {
+          "id": "advanced-trees-tries.dictionary-matching",
+          "title": "Dictionary matching",
+          "objectiveId": "advanced-trees-tries.dictionary-matching.apply",
+          "objective": "Explain and independently apply dictionary matching in advanced trees and tries problems."
+        },
+        {
+          "id": "advanced-trees-tries.binary-trie",
+          "title": "Binary trie",
+          "objectiveId": "advanced-trees-tries.binary-trie.apply",
+          "objective": "Explain and independently apply binary trie in advanced trees and tries problems."
+        }
+      ],
+      "order": 32
+    },
+    {
+      "id": "dsu",
+      "title": "Disjoint set union",
+      "level": "advanced",
+      "stage": "core_learning",
+      "prerequisites": [
+        "graphs"
+      ],
+      "subtopics": [
+        {
+          "id": "dsu.union-find",
+          "title": "Union find",
+          "objectiveId": "dsu.union-find.apply",
+          "objective": "Explain and independently apply union find in disjoint set union problems."
+        },
+        {
+          "id": "dsu.path-compression",
+          "title": "Path compression",
+          "objectiveId": "dsu.path-compression.apply",
+          "objective": "Explain and independently apply path compression in disjoint set union problems."
+        },
+        {
+          "id": "dsu.union-rank",
+          "title": "Union rank",
+          "objectiveId": "dsu.union-rank.apply",
+          "objective": "Explain and independently apply union rank in disjoint set union problems."
+        },
+        {
+          "id": "dsu.union-size",
+          "title": "Union size",
+          "objectiveId": "dsu.union-size.apply",
+          "objective": "Explain and independently apply union size in disjoint set union problems."
+        },
+        {
+          "id": "dsu.connectivity",
+          "title": "Connectivity",
+          "objectiveId": "dsu.connectivity.apply",
+          "objective": "Explain and independently apply connectivity in disjoint set union problems."
+        },
+        {
+          "id": "dsu.dynamic-components",
+          "title": "Dynamic components",
+          "objectiveId": "dsu.dynamic-components.apply",
+          "objective": "Explain and independently apply dynamic components in disjoint set union problems."
+        }
+      ],
+      "order": 33
+    },
+    {
+      "id": "range-structures",
+      "title": "Segment trees and Fenwick trees",
+      "level": "advanced",
+      "stage": "core_learning",
+      "prerequisites": [
+        "trees-bst",
+        "prefix-sums",
+        "bit-manipulation"
+      ],
+      "subtopics": [
+        {
+          "id": "range-structures.range-queries",
+          "title": "Range queries",
+          "objectiveId": "range-structures.range-queries.apply",
+          "objective": "Explain and independently apply range queries in segment trees and fenwick trees problems."
+        },
+        {
+          "id": "range-structures.point-updates",
+          "title": "Point updates",
+          "objectiveId": "range-structures.point-updates.apply",
+          "objective": "Explain and independently apply point updates in segment trees and fenwick trees problems."
+        },
+        {
+          "id": "range-structures.range-updates",
+          "title": "Range updates",
+          "objectiveId": "range-structures.range-updates.apply",
+          "objective": "Explain and independently apply range updates in segment trees and fenwick trees problems."
+        },
+        {
+          "id": "range-structures.segment-tree",
+          "title": "Segment tree",
+          "objectiveId": "range-structures.segment-tree.apply",
+          "objective": "Explain and independently apply segment tree in segment trees and fenwick trees problems."
+        },
+        {
+          "id": "range-structures.fenwick-tree",
+          "title": "Fenwick tree",
+          "objectiveId": "range-structures.fenwick-tree.apply",
+          "objective": "Explain and independently apply fenwick tree in segment trees and fenwick trees problems."
+        },
+        {
+          "id": "range-structures.lazy-propagation",
+          "title": "Lazy propagation",
+          "objectiveId": "range-structures.lazy-propagation.apply",
+          "objective": "Explain and independently apply lazy propagation in segment trees and fenwick trees problems."
+        },
+        {
+          "id": "range-structures.coordinate-compression",
+          "title": "Coordinate compression",
+          "objectiveId": "range-structures.coordinate-compression.apply",
+          "objective": "Explain and independently apply coordinate compression in segment trees and fenwick trees problems."
+        }
+      ],
+      "order": 34
+    },
+    {
+      "id": "advanced-graphs",
+      "title": "Advanced graphs",
+      "level": "advanced",
+      "stage": "core_learning",
+      "prerequisites": [
+        "graphs",
+        "heaps",
+        "dsu"
+      ],
+      "subtopics": [
+        {
+          "id": "advanced-graphs.topological-sort",
+          "title": "Topological sort",
+          "objectiveId": "advanced-graphs.topological-sort.apply",
+          "objective": "Explain and independently apply topological sort in advanced graphs problems."
+        },
+        {
+          "id": "advanced-graphs.dag",
+          "title": "Dag",
+          "objectiveId": "advanced-graphs.dag.apply",
+          "objective": "Explain and independently apply dag in advanced graphs problems."
+        },
+        {
+          "id": "advanced-graphs.dijkstra",
+          "title": "Dijkstra",
+          "objectiveId": "advanced-graphs.dijkstra.apply",
+          "objective": "Explain and independently apply dijkstra in advanced graphs problems."
+        },
+        {
+          "id": "advanced-graphs.bellman-ford",
+          "title": "Bellman ford",
+          "objectiveId": "advanced-graphs.bellman-ford.apply",
+          "objective": "Explain and independently apply bellman ford in advanced graphs problems."
+        },
+        {
+          "id": "advanced-graphs.floyd-warshall",
+          "title": "Floyd warshall",
+          "objectiveId": "advanced-graphs.floyd-warshall.apply",
+          "objective": "Explain and independently apply floyd warshall in advanced graphs problems."
+        },
+        {
+          "id": "advanced-graphs.prim",
+          "title": "Prim",
+          "objectiveId": "advanced-graphs.prim.apply",
+          "objective": "Explain and independently apply prim in advanced graphs problems."
+        },
+        {
+          "id": "advanced-graphs.kruskal",
+          "title": "Kruskal",
+          "objectiveId": "advanced-graphs.kruskal.apply",
+          "objective": "Explain and independently apply kruskal in advanced graphs problems."
+        },
+        {
+          "id": "advanced-graphs.strong-components",
+          "title": "Strong components",
+          "objectiveId": "advanced-graphs.strong-components.apply",
+          "objective": "Explain and independently apply strong components in advanced graphs problems."
+        },
+        {
+          "id": "advanced-graphs.bridges",
+          "title": "Bridges",
+          "objectiveId": "advanced-graphs.bridges.apply",
+          "objective": "Explain and independently apply bridges in advanced graphs problems."
+        },
+        {
+          "id": "advanced-graphs.articulation-points",
+          "title": "Articulation points",
+          "objectiveId": "advanced-graphs.articulation-points.apply",
+          "objective": "Explain and independently apply articulation points in advanced graphs problems."
+        },
+        {
+          "id": "advanced-graphs.multi-source-bfs",
+          "title": "Multi source bfs",
+          "objectiveId": "advanced-graphs.multi-source-bfs.apply",
+          "objective": "Explain and independently apply multi source bfs in advanced graphs problems."
+        },
+        {
+          "id": "advanced-graphs.advanced-traversal",
+          "title": "Advanced traversal",
+          "objectiveId": "advanced-graphs.advanced-traversal.apply",
+          "objective": "Explain and independently apply advanced traversal in advanced graphs problems."
+        }
+      ],
+      "order": 35
+    },
+    {
+      "id": "advanced-greedy",
+      "title": "Advanced greedy algorithms",
+      "level": "advanced",
+      "stage": "core_learning",
+      "prerequisites": [
+        "greedy",
+        "heaps"
+      ],
+      "subtopics": [
+        {
+          "id": "advanced-greedy.scheduling",
+          "title": "Scheduling",
+          "objectiveId": "advanced-greedy.scheduling.apply",
+          "objective": "Explain and independently apply scheduling in advanced greedy algorithms problems."
+        },
+        {
+          "id": "advanced-greedy.resource-optimization",
+          "title": "Resource optimization",
+          "objectiveId": "advanced-greedy.resource-optimization.apply",
+          "objective": "Explain and independently apply resource optimization in advanced greedy algorithms problems."
+        },
+        {
+          "id": "advanced-greedy.interval-optimization",
+          "title": "Interval optimization",
+          "objectiveId": "advanced-greedy.interval-optimization.apply",
+          "objective": "Explain and independently apply interval optimization in advanced greedy algorithms problems."
+        },
+        {
+          "id": "advanced-greedy.heap-greedy",
+          "title": "Heap greedy",
+          "objectiveId": "advanced-greedy.heap-greedy.apply",
+          "objective": "Explain and independently apply heap greedy in advanced greedy algorithms problems."
+        },
+        {
+          "id": "advanced-greedy.sorting-greedy",
+          "title": "Sorting greedy",
+          "objectiveId": "advanced-greedy.sorting-greedy.apply",
+          "objective": "Explain and independently apply sorting greedy in advanced greedy algorithms problems."
+        },
+        {
+          "id": "advanced-greedy.proof-of-choice",
+          "title": "Proof of choice",
+          "objectiveId": "advanced-greedy.proof-of-choice.apply",
+          "objective": "Explain and independently apply proof of choice in advanced greedy algorithms problems."
+        }
+      ],
+      "order": 36
+    },
+    {
+      "id": "mixed-patterns",
+      "title": "Advanced mixed-pattern problems",
+      "level": "advanced",
+      "stage": "core_learning",
+      "prerequisites": [
+        "dynamic-programming",
+        "advanced-graphs",
+        "advanced-trees-tries",
+        "range-structures",
+        "advanced-greedy"
+      ],
+      "subtopics": [
+        {
+          "id": "mixed-patterns.hashing-window",
+          "title": "Hashing window",
+          "objectiveId": "mixed-patterns.hashing-window.apply",
+          "objective": "Explain and independently apply hashing window in advanced mixed-pattern problems problems."
+        },
+        {
+          "id": "mixed-patterns.graphs-heaps",
+          "title": "Graphs heaps",
+          "objectiveId": "mixed-patterns.graphs-heaps.apply",
+          "objective": "Explain and independently apply graphs heaps in advanced mixed-pattern problems problems."
+        },
+        {
+          "id": "mixed-patterns.binary-search-greedy",
+          "title": "Binary search greedy",
+          "objectiveId": "mixed-patterns.binary-search-greedy.apply",
+          "objective": "Explain and independently apply binary search greedy in advanced mixed-pattern problems problems."
+        },
+        {
+          "id": "mixed-patterns.tree-dp",
+          "title": "Tree dp",
+          "objectiveId": "mixed-patterns.tree-dp.apply",
+          "objective": "Explain and independently apply tree dp in advanced mixed-pattern problems problems."
+        },
+        {
+          "id": "mixed-patterns.trie-backtracking",
+          "title": "Trie backtracking",
+          "objectiveId": "mixed-patterns.trie-backtracking.apply",
+          "objective": "Explain and independently apply trie backtracking in advanced mixed-pattern problems problems."
+        },
+        {
+          "id": "mixed-patterns.prefix-hashing",
+          "title": "Prefix hashing",
+          "objectiveId": "mixed-patterns.prefix-hashing.apply",
+          "objective": "Explain and independently apply prefix hashing in advanced mixed-pattern problems problems."
+        },
+        {
+          "id": "mixed-patterns.dp-bitmask",
+          "title": "Dp bitmask",
+          "objectiveId": "mixed-patterns.dp-bitmask.apply",
+          "objective": "Explain and independently apply dp bitmask in advanced mixed-pattern problems problems."
+        },
+        {
+          "id": "mixed-patterns.range-sorting",
+          "title": "Range sorting",
+          "objectiveId": "mixed-patterns.range-sorting.apply",
+          "objective": "Explain and independently apply range sorting in advanced mixed-pattern problems problems."
+        }
+      ],
+      "order": 37
+    }
+  ],
+  "patterns": [
+    {
+      "id": "input-output",
+      "title": "Input output"
+    },
+    {
+      "id": "conditional-logic",
+      "title": "Conditional logic"
+    },
+    {
+      "id": "loops",
+      "title": "Loops"
+    },
+    {
+      "id": "functions",
+      "title": "Functions"
+    },
+    {
+      "id": "number-theory",
+      "title": "Number theory"
+    },
+    {
+      "id": "divisibility",
+      "title": "Divisibility"
+    },
+    {
+      "id": "digit-processing",
+      "title": "Digit processing"
+    },
+    {
+      "id": "modular-arithmetic",
+      "title": "Modular arithmetic"
+    },
+    {
+      "id": "traversal",
+      "title": "Traversal"
+    },
+    {
+      "id": "rotation",
+      "title": "Rotation"
+    },
+    {
+      "id": "in-place",
+      "title": "In place"
+    },
+    {
+      "id": "subarray-processing",
+      "title": "Subarray processing"
+    },
+    {
+      "id": "complement-lookup",
+      "title": "Complement lookup"
+    },
+    {
+      "id": "frequency-map",
+      "title": "Frequency map"
+    },
+    {
+      "id": "grouping",
+      "title": "Grouping"
+    },
+    {
+      "id": "duplicate-detection",
+      "title": "Duplicate detection"
+    },
+    {
+      "id": "character-counting",
+      "title": "Character counting"
+    },
+    {
+      "id": "palindrome",
+      "title": "Palindrome"
+    },
+    {
+      "id": "anagram",
+      "title": "Anagram"
+    },
+    {
+      "id": "string-matching",
+      "title": "String matching"
+    },
+    {
+      "id": "comparison-sort",
+      "title": "Comparison sort"
+    },
+    {
+      "id": "merge-sort",
+      "title": "Merge sort"
+    },
+    {
+      "id": "partitioning",
+      "title": "Partitioning"
+    },
+    {
+      "id": "opposite-pointers",
+      "title": "Opposite pointers"
+    },
+    {
+      "id": "same-direction-pointers",
+      "title": "Same direction pointers"
+    },
+    {
+      "id": "fast-slow",
+      "title": "Fast slow"
+    },
+    {
+      "id": "fixed-window",
+      "title": "Fixed window"
+    },
+    {
+      "id": "variable-window",
+      "title": "Variable window"
+    },
+    {
+      "id": "frequency-window",
+      "title": "Frequency window"
+    },
+    {
+      "id": "binary-search",
+      "title": "Binary search"
+    },
+    {
+      "id": "boundary-search",
+      "title": "Boundary search"
+    },
+    {
+      "id": "search-on-answer",
+      "title": "Search on answer"
+    },
+    {
+      "id": "range-sum",
+      "title": "Range sum"
+    },
+    {
+      "id": "cumulative-frequency",
+      "title": "Cumulative frequency"
+    },
+    {
+      "id": "prefix-suffix",
+      "title": "Prefix suffix"
+    },
+    {
+      "id": "reversal",
+      "title": "Reversal"
+    },
+    {
+      "id": "merging",
+      "title": "Merging"
+    },
+    {
+      "id": "dummy-node",
+      "title": "Dummy node"
+    },
+    {
+      "id": "monotonic-increasing-stack",
+      "title": "Monotonic increasing stack"
+    },
+    {
+      "id": "monotonic-decreasing-stack",
+      "title": "Monotonic decreasing stack"
+    },
+    {
+      "id": "expression-parsing",
+      "title": "Expression parsing"
+    },
+    {
+      "id": "fifo",
+      "title": "Fifo"
+    },
+    {
+      "id": "deque",
+      "title": "Deque"
+    },
+    {
+      "id": "circular-queue",
+      "title": "Circular queue"
+    },
+    {
+      "id": "tree-dfs",
+      "title": "Tree dfs"
+    },
+    {
+      "id": "tree-bfs",
+      "title": "Tree bfs"
+    },
+    {
+      "id": "subtree-processing",
+      "title": "Subtree processing"
+    },
+    {
+      "id": "top-k",
+      "title": "Top k"
+    },
+    {
+      "id": "k-way-merge",
+      "title": "K way merge"
+    },
+    {
+      "id": "two-heaps",
+      "title": "Two heaps"
+    },
+    {
+      "id": "scheduling",
+      "title": "Scheduling"
+    },
+    {
+      "id": "subsets",
+      "title": "Subsets"
+    },
+    {
+      "id": "permutations",
+      "title": "Permutations"
+    },
+    {
+      "id": "combinations",
+      "title": "Combinations"
+    },
+    {
+      "id": "constraint-search",
+      "title": "Constraint search"
+    },
+    {
+      "id": "graph-bfs",
+      "title": "Graph bfs"
+    },
+    {
+      "id": "graph-dfs",
+      "title": "Graph dfs"
+    },
+    {
+      "id": "cycle-detection",
+      "title": "Cycle detection"
+    },
+    {
+      "id": "shortest-path",
+      "title": "Shortest path"
+    },
+    {
+      "id": "topological-sort",
+      "title": "Topological sort"
+    },
+    {
+      "id": "memoization",
+      "title": "Memoization"
+    },
+    {
+      "id": "tabulation",
+      "title": "Tabulation"
+    },
+    {
+      "id": "state-transition",
+      "title": "State transition"
+    },
+    {
+      "id": "knapsack",
+      "title": "Knapsack"
+    },
+    {
+      "id": "interval-selection",
+      "title": "Interval selection"
+    },
+    {
+      "id": "sorting-decisions",
+      "title": "Sorting decisions"
+    },
+    {
+      "id": "resource-allocation",
+      "title": "Resource allocation"
+    },
+    {
+      "id": "xor",
+      "title": "Xor"
+    },
+    {
+      "id": "bitmask",
+      "title": "Bitmask"
+    },
+    {
+      "id": "bit-counting",
+      "title": "Bit counting"
+    },
+    {
+      "id": "connectivity",
+      "title": "Connectivity"
+    },
+    {
+      "id": "path-compression",
+      "title": "Path compression"
+    },
+    {
+      "id": "union-rank",
+      "title": "Union rank"
+    },
+    {
+      "id": "segment-tree",
+      "title": "Segment tree"
+    },
+    {
+      "id": "fenwick-tree",
+      "title": "Fenwick tree"
+    },
+    {
+      "id": "lazy-propagation",
+      "title": "Lazy propagation"
+    },
+    {
+      "id": "prefix-search",
+      "title": "Prefix search"
+    },
+    {
+      "id": "dictionary-matching",
+      "title": "Dictionary matching"
+    },
+    {
+      "id": "binary-trie",
+      "title": "Binary trie"
+    }
+  ]
+}

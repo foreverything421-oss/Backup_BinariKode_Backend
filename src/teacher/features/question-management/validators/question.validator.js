@@ -109,6 +109,13 @@ const updateQuestionValidators = [
     .isArray(),
 ];
 
+for (const validators of [createQuestionValidators, updateQuestionValidators]) {
+  validators.push(body('learning').not().exists().withMessage('Use the platform classification endpoint to manage learning metadata.'));
+  validators.push(body('provenance').not().exists().withMessage('Use the platform provenance endpoint to manage source evidence.'));
+  validators.push(body('master').not().exists().withMessage('Master question mapping is managed by the platform pipeline.'));
+  validators.push(body('testCases.*.disclosure').optional().isIn(['public_sample', 'debugging', 'protected']));
+}
+
 module.exports = {
   createQuestionValidators,
   updateQuestionValidators,

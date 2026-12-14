@@ -1,4 +1,7 @@
+const { isPublicSample } = require('../../../../shared/policies/testCasePolicy');
+const { computeContentHash, computeTestSuiteHash } = require('../../../../shared/policies/masterQuestionIdentity');
 const Question = require('../../../../models/Question');
+const QuestionValidationRecord = require('../../../../models/QuestionValidationRecord');
 const Submission = require('../../../../models/Submission');
 const Department = require('../../../../models/Department');
 const User = require('../../../../models/User');
@@ -15,6 +18,8 @@ const defaultStarterCode = {
 
 const canUserModifyQuestion = (question, user) => {
   if (!question || !user) return false;
+  if (question.origin === 'legacy_platform_copy' && !question.createdBy) return false;
+  if (user.role !== 'super_admin' && (!user.collegeId || String(user.collegeId) !== String(question.collegeId))) return false;
   if (user.role === 'super_admin' && user.collegeId && String(user.collegeId) === String(question.collegeId)) return true;
   if (question.createdBy && question.createdBy.toString() === user._id.toString()) return true;
   if (user.role === 'college_admin' || user.role === 'admin') return true;
@@ -52,6 +57,7 @@ const createTeacherQuestion = async (userOrId, data) => {
   } = data;
 
   const created = await Question.create({
+    origin: 'faculty',
     departmentId,
     title,
     description,
@@ -88,6 +94,9 @@ const listTeacherQuestions = async (userOrId, queryParams = {}) => {
 
   const user = typeof userOrId === 'object' && userOrId !== null ? userOrId : { _id: userOrId };
   const userId = user._id || userOrId;
+  if (forAssessment === 'true' && require('../../../../shared/services/questionResolver').sharedBankEnabled()) {
+    return require('./assessmentQuestionPool.service').list(user, queryParams);
+  }
 
   const cacheKey = `cache:teacher:questions:${user.collegeId || 'plat'}:${userId}:${JSON.stringify(queryParams)}`;
 
@@ -115,6 +124,10 @@ const listTeacherQuestions = async (userOrId, queryParams = {}) => {
     }
 
     if (difficulty) query.difficulty = difficulty;
+    for (const [parameter, field] of Object.entries({ level: 'level', topic: 'primaryTopicId', subtopic: 'subtopicIds', pool: 'pool', reviewStatus: 'reviewStatus' })) {
+      if (typeof queryParams[parameter] === 'string') query[`learning.${field}`] = queryParams[parameter];
+    }
+    if (queryParams.missingMetadata === 'true') query.learning = { $exists: false };
 
     if (tag && tag.trim()) {
       query.tags = tag.trim().toLowerCase();
@@ -176,7 +189,7 @@ const listTeacherQuestions = async (userOrId, queryParams = {}) => {
         (user.role === 'hod' &&
           (!user.departmentId || !q.departmentId || (q.departmentId._id || q.departmentId).toString() === user.departmentId.toString()));
       if (!canSeeHiddenCases && Array.isArray(obj.testCases)) {
-        obj.testCases = obj.testCases.filter((tc) => !tc.isHidden);
+        obj.testCases = obj.testCases.filter(isPublicSample);
       }
       obj.submissionCount = countMap[q._id.toString()] || 0;
       obj.solvedCount = solvedMap[q._id.toString()] || 0;
@@ -245,6 +258,7 @@ const updateTeacherQuestion = async (id, user, data) => {
     'isAssessmentOnly',
   ];
 
+  const previousVersion = question.version || 1;
   allowedUpdates.forEach((field) => {
     if (data[field] !== undefined) {
       if (field === 'tags' && Array.isArray(data.tags)) {
@@ -255,13 +269,45 @@ const updateTeacherQuestion = async (id, user, data) => {
     }
   });
 
-  // If question already has submissions and code/testcases/statement changed, bump version
-  const hasSubmissions = await Submission.exists({ questionId: id });
-  if (hasSubmissions) {
-    question.version = (question.version || 1) + 1;
+  // Every content edit participates in classification concurrency control.
+  const hasContentModification = allowedUpdates.some(field => question.isModified(field));
+  question.version = previousVersion + 1;
+  if (question.learning && hasContentModification) {
+    question.learning.reviewStatus = 'draft';
   }
-
-  await question.save();
+  if (question.provenance && hasContentModification) {
+    question.provenance.reviewStatus = 'pending';
+    question.provenance.reviewedBy = null;
+    question.provenance.reviewedAt = null;
+  }
+  if (question.master && hasContentModification) {
+    if (question.master.institutionOverrideStatus !== 'teacher_private') {
+      question.master.institutionOverrideStatus = 'locally_modified';
+    }
+    const obj = question.toObject();
+    question.master.contentHash = computeContentHash(obj);
+    question.master.testSuiteHash = computeTestSuiteHash(obj);
+  }
+  question.$where = previousVersion === 1
+    ? { $or: [{ version: 1 }, { version: { $exists: false } }] }
+    : { version: previousVersion };
+  try { await question.save(); } catch (error) {
+    if (error.name === 'DocumentNotFoundError' || error.name === 'VersionError') throw new ApiError(409, 'Question changed. Reload before saving.');
+    throw error;
+  }
+  if (hasContentModification) {
+    await QuestionValidationRecord.updateMany(
+      {
+        questionId: question._id,
+        validationStatus: { $nin: ['expired', 'rejected', 'quarantined'] },
+        $or: [
+          { contentHash: { $ne: computeContentHash(question.toObject()) } },
+          { testSuiteHash: { $ne: computeTestSuiteHash(question.toObject()) } },
+        ],
+      },
+      { $set: { validationStatus: 'expired', invalidatedReason: 'question_content_modified', invalidatedAt: new Date() } }
+    );
+  }
   await cacheService.delPattern(`cache:question:public:*:${id}`);
   await cacheService.delPattern('cache:questions:catalog:*');
   await cacheService.delPattern('cache:teacher:questions:*');
