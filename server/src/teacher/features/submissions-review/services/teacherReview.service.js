@@ -1,6 +1,11 @@
 const { notify } = require('../../../../shared/services/notificationService');
+const { IDENTITY_ALIAS_COMPATIBILITY } = require('../../../../shared/policies/practiceAccess');
 const Submission = require('../../../../models/Submission');
 const Question = require('../../../../models/Question');
+const MasterQuestion = require('../../../../models/MasterQuestion');
+const LegacyQuestionAlias = require('../../../../models/LegacyQuestionAlias');
+const { runAsPlatform } = require('../../../../shared/context/tenantContext');
+const { sharedBankEnabled, isGlobalPublic } = require('../../../../shared/services/questionResolver');
 const User = require('../../../../models/User');
 const ApiError = require('../../../../shared/utils/ApiError');
 const cacheService = require('../../../../shared/services/cacheService');
@@ -27,7 +32,21 @@ const listQuestionSubmissions = async (questionId, user, queryParams) => {
 
   const { status, reviewStatus, search } = queryParams;
 
-  const question = await Question.findById(questionId);
+  let question = null;
+  let questionMatch = { questionId };
+  if (sharedBankEnabled() && (String(questionId).startsWith('mq_') || /^[a-f0-9]{24}$/i.test(String(questionId)))) {
+    const master = await runAsPlatform(() => MasterQuestion.findOne(String(questionId).startsWith('mq_')
+      ? { masterQuestionId: questionId } : { _id: questionId }).lean());
+    if (isGlobalPublic(master)) {
+      question = master;
+      const aliases = await runAsPlatform(() => LegacyQuestionAlias.find({ collegeId: user.collegeId,
+        masterQuestionId: master.masterQuestionId, verifiedAt: { $ne: null },
+        compatibility: { $in: [...IDENTITY_ALIAS_COMPATIBILITY] } }).select('legacyQuestionId').lean());
+      questionMatch = { $or: [{ 'questionRef.masterQuestionId': master.masterQuestionId },
+        { questionId: { $in: aliases.map(a => a.legacyQuestionId) } }] };
+    }
+  }
+  if (!question && /^[a-f0-9]{24}$/i.test(String(questionId))) question = await Question.findById(questionId);
   if (!question) {
     throw new ApiError(404, 'Question not found.');
   }
@@ -36,10 +55,10 @@ const listQuestionSubmissions = async (questionId, user, queryParams) => {
     throw new ApiError(403, 'You do not have permission to view submissions for this question.');
   }
 
-  const cacheKey = `cache:teacher:review:submissions:${questionId}:${page}:${limit}:${status || 'all'}:${reviewStatus || 'all'}:${search || ''}`;
+  const cacheKey = `cache:teacher:review:submissions:${user.collegeId || 'platform'}:${questionId}:${page}:${limit}:${status || 'all'}:${reviewStatus || 'all'}:${search || ''}`;
 
   return cacheService.remember(cacheKey, 30, async () => {
-    const query = { questionId };
+    const query = { ...questionMatch };
     if (status) query.status = status;
     if (reviewStatus) query['teacherReview.status'] = reviewStatus;
 
@@ -83,7 +102,7 @@ const listQuestionSubmissions = async (questionId, user, queryParams) => {
 };
 
 const getSubmissionDetailsForReview = async (id, user) => {
-  const cacheKey = `cache:submission:review:${id}`;
+  const cacheKey = `cache:submission:review:${user.collegeId || 'platform'}:${id}`;
 
   const submission = await cacheService.remember(cacheKey, 60, async () => {
     const doc = await Submission.findById(id)
@@ -97,7 +116,8 @@ const getSubmissionDetailsForReview = async (id, user) => {
   });
 
   // Enforce authorization strictly outside cache so unauthorized teachers cannot hit another teacher's cache
-  if (!canAccessQuestionReview(submission.questionId, user)) {
+  if ((user.role !== 'super_admin' && String(submission.collegeId) !== String(user.collegeId)) ||
+      !canAccessQuestionReview(submission.questionId, user)) {
     throw new ApiError(403, 'You do not have permission to review this submission.');
   }
 
@@ -110,7 +130,8 @@ const submitReview = async (id, user, { feedback, status = 'reviewed' }) => {
     throw new ApiError(404, 'Submission not found.');
   }
 
-  if (!canAccessQuestionReview(submission.questionId, user)) {
+  if ((user.role !== 'super_admin' && String(submission.collegeId) !== String(user.collegeId)) ||
+      !canAccessQuestionReview(submission.questionId, user)) {
     throw new ApiError(403, 'You do not have permission to review this submission.');
   }
 
@@ -125,10 +146,12 @@ const submitReview = async (id, user, { feedback, status = 'reviewed' }) => {
 
   // Invalidate caches
   const qId = submission.questionId?._id || submission.questionId;
-  await cacheService.delPattern(`cache:teacher:review:submissions:${qId}:*`);
-  await cacheService.del(`cache:submission:review:${id}`);
+  await cacheService.delPattern(`cache:teacher:review:submissions:${submission.collegeId}:*`);
+  await cacheService.delPattern(`cache:submission:review:*:${id}`);
   await cacheService.delPattern(`cache:question:${qId}:*`);
-  await cacheService.delPattern(`cache:submissions:user:${submission.studentId}:*`);
+  await cacheService.delPattern(`cache:submissions:user:*:${submission.studentId}:*`);
+  await cacheService.delPattern(`cache:submissions:*:${qId}:${submission.studentId}`);
+  await cacheService.delPattern(`cache:submission:detail:*:${id}`);
   await cacheService.delPattern(`cache:student:dash:*${submission.studentId}*`);
 
   notify([submission.studentId], {

@@ -182,6 +182,7 @@ const createCollege = async (platformUser, data) => {
       name: name.trim(),
       slug: sanitizedSlug,
       code: sanitizedCode,
+      questionBankMode: 'shared',
       domain: domain ? domain.toLowerCase().trim() : null,
       logoUrl: logoUrl || null,
       timezone: timezone || 'Asia/Kolkata',
@@ -280,15 +281,31 @@ const createCollege = async (platformUser, data) => {
       },
     });
 
+    // 5. Auto-provision eligible validated master questions & record provisioning status
+    let learningProvisioning = null;
+    if (data.provisionQuestions !== false) {
+      try {
+        const { provisionCollegeQuestions } = require('./institutionSync.service');
+        const syncRes = await provisionCollegeQuestions(college._id, platformUser._id, {
+          mode: 'apply',
+          trigger: 'new_college_onboarding',
+        });
+        learningProvisioning = syncRes.collegeResults?.[0] || null;
+      } catch (provErr) {
+        learningProvisioning = { status: 'failed', error: provErr.message };
+      }
+    }
+
     // Invalidate platform cache
     await cacheService.delPattern('cache:platform:*');
 
     return {
-      college,
+      college: await College.findById(college._id),
       admin: createdAdmin,
       departments: createdDepts,
       tempPassword: effectivePassword,
       brevoDelivery,
+      learningProvisioning,
     };
   });
 };

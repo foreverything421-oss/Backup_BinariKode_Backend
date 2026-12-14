@@ -28,7 +28,7 @@ async function createOwnedHub(actor, data) {
     const collegeId = new mongoose.Types.ObjectId();
     let college, owner;
     try {
-      college = await College.create({ _id: collegeId, ownerId, kind: 'micro_hub', name, code, slug,
+      college = await College.create({ _id: collegeId, ownerId, kind: 'micro_hub', questionBankMode: 'shared', name, code, slug,
         timezone: data.timezone || 'Asia/Kolkata', status: data.plan?.code && data.plan.code !== 'trial' ? 'active' : 'trial',
         plan: { ...data.plan, expiresAt: data.plan?.expiresAt || new Date(Date.now() + 30 * 86400000) },
       });

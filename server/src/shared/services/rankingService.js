@@ -1,10 +1,13 @@
 const mongoose = require('mongoose');
+const { IDENTITY_ALIAS_COMPATIBILITY } = require('../policies/practiceAccess');
 const User = require('../../models/User');
 const Department = require('../../models/Department');
 const Submission = require('../../models/Submission');
 const cacheService = require('./cacheService');
 const { runAsPlatform } = require('../context/tenantContext');
 const { SUBMISSION_STATUS } = require('../utils/constants');
+const { sharedBankEnabled } = require('./questionResolver');
+const LegacyQuestionAlias = require('../../models/LegacyQuestionAlias');
 
 /**
  * Computes deterministic college-wide and department-wide student rankings
@@ -13,7 +16,7 @@ const { SUBMISSION_STATUS } = require('../utils/constants');
  */
 const buildCollegeRankingsSnapshot = async (collegeId) => {
   const collegeObjectId = new mongoose.Types.ObjectId(collegeId);
-  const cacheKey = `cache:college:${collegeObjectId}:rankings:v1`;
+  const cacheKey = `cache:college:${collegeObjectId}:rankings:${sharedBankEnabled() ? 'shared-v2' : 'v1'}`;
 
   return cacheService.remember(cacheKey, 30, async () => {
     return runAsPlatform(async () => {
@@ -26,8 +29,18 @@ const buildCollegeRankingsSnapshot = async (collegeId) => {
             },
           },
           {
+            ...(sharedBankEnabled() ? { $lookup: {
+              from: LegacyQuestionAlias.collection.name, localField: 'questionId', foreignField: 'legacyQuestionId',
+              pipeline: [{ $match: { collegeId: collegeObjectId, verifiedAt: { $ne: null },
+                compatibility: { $in: [...IDENTITY_ALIAS_COMPATIBILITY] } } }], as: 'alias',
+            } } : { $set: { alias: [] } }),
+          },
+          { $set: { canonicalQuestionKey: { $ifNull: [
+            '$questionRef.masterQuestionId', { $ifNull: [{ $first: '$alias.masterQuestionId' }, { $toString: '$questionId' }] },
+          ] } } },
+          {
             $group: {
-              _id: { studentId: '$studentId', questionId: '$questionId' },
+              _id: { studentId: '$studentId', questionId: '$canonicalQuestionKey' },
               firstAcceptedAt: { $min: '$createdAt' },
             },
           },

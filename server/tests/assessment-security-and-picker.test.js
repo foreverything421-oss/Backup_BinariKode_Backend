@@ -1,3 +1,13 @@
+// Data-dependent smoke test: it reads an EXISTING seeded teacher/student/assessment. It must never run against the
+// database in .env (Atlas), so it requires an explicit local, seeded database in ASSESSMENT_SMOKE_MONGODB_URI (+ ASSESSMENT_SMOKE_DB_NAME).
+const smokeUri = process.env.ASSESSMENT_SMOKE_MONGODB_URI;
+if (!smokeUri) {
+  console.log('SKIP assessment-security-and-picker: set ASSESSMENT_SMOKE_MONGODB_URI (local, seeded DB) to run.');
+  process.exit(0);
+}
+if (!/^mongodb:\/\/(127\.0\.0\.1|localhost)[:/]/.test(smokeUri)) throw new Error('Only a local MongoDB server is permitted.');
+process.env.MONGODB_URI = smokeUri;
+if (process.env.ASSESSMENT_SMOKE_DB_NAME) process.env.DB_NAME = process.env.ASSESSMENT_SMOKE_DB_NAME;
 require('dotenv').config();
 const assert = require('assert');
 const mongoose = require('mongoose');

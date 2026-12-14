@@ -137,6 +137,25 @@ const collegeSchema = new mongoose.Schema(
       type: settingsSchema,
       default: () => ({}),
     },
+    // 'legacy': existing institutions that still hold tenant copies of the original bank (flag decides).
+    // 'shared': created after the shared-bank architecture; has NO tenant copies, so it must use the shared
+    // read path even if ENABLE_SHARED_QUESTION_BANK is switched off (rollback must not empty its catalog).
+    questionBankMode: { type: String, enum: ['legacy', 'shared'], default: 'legacy' },
+    learningProvisioning: {
+      status: {
+        type: String,
+        enum: ['pending', 'provisioning', 'partially_provisioned', 'completed', 'failed', 'awaiting_review'],
+        default: 'pending',
+      },
+      targetMasterVersion: { type: Number, default: null },
+      provisionedCount: { type: Number, default: 0 },
+      skippedCount: { type: Number, default: 0 },
+      conflictCount: { type: Number, default: 0 },
+      lastError: { type: String, default: null },
+      startedAt: { type: Date, default: null },
+      completedAt: { type: Date, default: null },
+      lastSyncRunId: { type: String, default: null },
+    },
   },
   {
     timestamps: true,

@@ -1,35 +1,32 @@
+const { getTenantId } = require('../../../../shared/context/tenantContext');
+const { IDENTITY_ALIAS_COMPATIBILITY } = require('../../../../shared/policies/practiceAccess');
 const { firstQuestionSubmission } = require('../../../../shared/services/notificationEvents');
 const Question = require('../../../../models/Question');
 const Submission = require('../../../../models/Submission');
+const MasterQuestion = require('../../../../models/MasterQuestion');
+const LegacyQuestionAlias = require('../../../../models/LegacyQuestionAlias');
+const { runAsPlatform } = require('../../../../shared/context/tenantContext');
 const ApiError = require('../../../../shared/utils/ApiError');
 const cacheService = require('../../../../shared/services/cacheService');
 const { QUESTION_STATUS, SUBMISSION_STATUS } = require('../../../../shared/utils/constants');
 const { runBatch } = require('../../../../shared/services/judgeService');
 const { checkAndIncrementJudgeRuns } = require('../../../../shared/services/usageMeter');
 const { canStudentSeeQuestion } = require('../../../../shared/policies/questionPolicy');
+const { sharedBankEnabled, resolveQuestion } = require('../../../../shared/services/questionResolver');
 
-const sanitizeTestCaseResult = (tcResult) => {
-  if (!tcResult || !tcResult.isHidden) return tcResult;
-  return {
-    testCaseIndex: tcResult.testCaseIndex,
-    passed: Boolean(tcResult.passed),
-    isHidden: true,
-    status: tcResult.status,
-    error: tcResult.error || (tcResult.passed ? undefined : 'Failed'),
-    executionTimeMs: tcResult.executionTimeMs,
-  };
-};
+const { DISCLOSURE, disclosureOf, canRevealCase, isPublicSample } = require('../../../../shared/policies/testCasePolicy');
 
 const REVEAL_MAX_BYTES = 65536;
 const clip = (value) => {
   if (typeof value !== 'string') return { value, clipped: false };
   if (Buffer.byteLength(value, 'utf8') <= REVEAL_MAX_BYTES) return { value, clipped: false };
-  return { value: Buffer.from(value, 'utf8').subarray(0, REVEAL_MAX_BYTES).toString('utf8'), clipped: true };
+  let clipped = Buffer.from(value, 'utf8').subarray(0, REVEAL_MAX_BYTES).toString('utf8');
+  while (Buffer.byteLength(clipped, 'utf8') > REVEAL_MAX_BYTES) clipped = clipped.slice(0, -1);
+  return { value: clipped, clipped: true };
 };
 
 /**
- * Full details of the first failing test case (LeetCode-style), size-capped so huge hidden inputs
- * don't bloat the response. `truncated` tells the client the case can't be copied faithfully.
+ * Only called for public/revealable cases. `truncated` prevents copying an incomplete input.
  */
 const revealTestCaseResult = (entry) => {
   const input = clip(entry.input);
@@ -40,11 +37,14 @@ const revealTestCaseResult = (entry) => {
     input: input.value,
     expectedOutput: expected.value,
     actualOutput: actual.value,
+    error: clip(entry.error).value,
     truncated: input.clipped || expected.clipped || actual.clipped,
   };
 };
 
-const submitAndEvaluateCode = async (
+const isIndependentLearner = user => user?.accountType === 'independent' && !user.collegeId;
+
+const submitAndEvaluateCodeInScope = async (
   questionId,
   user,
   {
@@ -52,11 +52,9 @@ const submitAndEvaluateCode = async (
     language = 'java',
     questionOverride = null,
     collegeSettings = {},
-    // Practice reveals the first failing case even when hidden; assessments opt in per assessment
-    revealHidden = !questionOverride,
   }
 ) => {
-  if (!sourceCode || !sourceCode.trim()) {
+  if (typeof sourceCode !== 'string' || !sourceCode.trim()) {
     throw new ApiError(400, 'Source code is required.');
   }
 
@@ -66,14 +64,21 @@ const submitAndEvaluateCode = async (
   }
   language = normalizedLang;
 
+  const independent = isIndependentLearner(user);
+  if (independent && (questionOverride || !sharedBankEnabled())) {
+    throw new ApiError(403, 'Independent learners may only submit to the shared global question bank.');
+  }
+  const resolved = !questionOverride && (sharedBankEnabled() || String(questionId).startsWith('mq_'))
+    ? await resolveQuestion(questionId, { user, collegeSettings, purpose: 'practice', allowHistoricalGlobal: true }) : null;
   const question = questionOverride
     ? questionOverride.frozenContent
       ? { ...questionOverride.frozenContent, ...questionOverride }
       : questionOverride
-    : await Question.findById(questionId);
+    : resolved?.question || await Question.findById(questionId);
   if (!question) {
     throw new ApiError(404, 'Question not found.');
   }
+  if (independent && resolved?.source !== 'global') throw new ApiError(404, 'Question not found.');
 
   // Practice route must block draft, assessment-only, or cross-dept private questions for students
   if (!questionOverride && user.role === 'student') {
@@ -85,10 +90,31 @@ const submitAndEvaluateCode = async (
     }
   }
 
+  const mode = questionOverride ? 'assessment' : 'practice';
+  const isGlobal = resolved?.source === 'global' || Boolean(questionOverride?.masterQuestionId);
+  const globalRef = resolved?.questionRef || (isGlobal ? {
+    kind: 'global', masterQuestionId: questionOverride.masterQuestionId,
+    version: questionOverride.version || 1, contentHash: questionOverride.contentHash,
+    testSuiteHash: questionOverride.testSuiteHash,
+  } : null);
+  const assistedDebugging = Boolean(await Submission.exists({
+    studentId: user._id,
+    ...(isGlobal ? { 'questionRef.masterQuestionId': globalRef.masterQuestionId } : { questionId: question._id || questionId }),
+    debuggingFeedbackExposed: true,
+  }));
+
   // 1. Immediately create submission record in DB as QUEUED
   const submission = await Submission.create({
-    questionId: question._id || questionId,
+    ...(independent ? { ownerType: 'independent' } : {}),
+    questionId: isGlobal ? null : question._id || questionId,
+    questionRef: globalRef || {
+      kind: questionOverride ? 'legacy' : question.createdBy ? 'faculty' : 'legacy',
+      legacyQuestionId: question._id || questionId, version: question.version || 1,
+    },
     questionVersion: question.version || 1,
+    mode,
+    assistedDebugging,
+    evidencePolicyVersion: 1,
     studentId: user._id,
     sourceCode,
     language: language.toLowerCase(),
@@ -119,136 +145,74 @@ const submitAndEvaluateCode = async (
     await checkAndIncrementJudgeRuns(user.collegeId, testCases.length).catch(failSubmission);
   }
 
+  if (!testCases.length) await failSubmission(new ApiError(503, 'This question has no evaluation cases.'));
+
   let passedTests = 0;
   let overallStatus = SUBMISSION_STATUS.ACCEPTED;
-  let maxTimeMs = 0;
+  let maxTimeMs = null;
   let compileErrorOutput = null;
   let runtimeErrorOutput = null;
   const testResults = [];
-  let firstFailed = null; // { raw, position }
-
-  // Records a failed case: the list gets the sanitized entry, while the raw one (with the real
-  // stderr) is kept so the first failure can be revealed when allowed.
-  const pushFailure = (entry, rawError) => {
-    if (!firstFailed) {
-      firstFailed = { raw: { ...entry, error: rawError ?? entry.error }, position: testResults.length };
-    }
-    testResults.push(sanitizeTestCaseResult(entry));
-  };
-
-  const batchResults = await runBatch(
-    sourceCode,
-    language,
-    testCases.map((tc) => tc.input),
-    timeLimitMs,
-    memoryLimitKb
-  ).catch(failSubmission);
-
-  for (let i = 0; i < testCases.length; i++) {
-    const tc = testCases[i];
-    const execRes = batchResults[i];
-    if (!execRes) break;
-    if (execRes.status === SUBMISSION_STATUS.INTERNAL_ERROR) {
-      // A judge failure is not the student's "wrong answer"
-      await failSubmission(new ApiError(503, 'The judge could not run your code. Please try again.'));
-    }
-
-    if (execRes.executionTimeMs && execRes.executionTimeMs > maxTimeMs) {
-      maxTimeMs = execRes.executionTimeMs;
-    }
-
-    if (execRes.status === SUBMISSION_STATUS.COMPILE_ERROR) {
-      overallStatus = SUBMISSION_STATUS.COMPILE_ERROR;
-      compileErrorOutput = execRes.compile_output;
-      pushFailure({
-        testCaseIndex: i + 1,
-        passed: false,
-        isHidden: Boolean(tc.isHidden),
-        status: SUBMISSION_STATUS.COMPILE_ERROR,
-        error: execRes.compile_output || 'Compilation Error',
-        executionTimeMs: execRes.executionTimeMs,
-      });
-      break;
-    }
-
-    if (execRes.status === SUBMISSION_STATUS.TIME_LIMIT_EXCEEDED) {
-      overallStatus = SUBMISSION_STATUS.TIME_LIMIT_EXCEEDED;
-      pushFailure({
-        testCaseIndex: i + 1,
-        passed: false,
-        isHidden: Boolean(tc.isHidden),
-        status: SUBMISSION_STATUS.TIME_LIMIT_EXCEEDED,
-        input: tc.input,
-        expectedOutput: tc.expectedOutput,
-        actualOutput: execRes.stdout || '',
-        error: 'Time Limit Exceeded',
-        executionTimeMs: execRes.executionTimeMs,
-      });
-      break;
-    }
-
-    if (execRes.status === SUBMISSION_STATUS.RUNTIME_ERROR) {
-      overallStatus = SUBMISSION_STATUS.RUNTIME_ERROR;
-      // Never return raw stderr for hidden tests: code can print its stdin to stderr and leak the hidden input
-      runtimeErrorOutput = tc.isHidden ? 'Runtime Error on a hidden test case' : execRes.stderr || 'Runtime Error';
-      pushFailure(
-        {
-          testCaseIndex: i + 1,
-          passed: false,
-          isHidden: Boolean(tc.isHidden),
-          status: SUBMISSION_STATUS.RUNTIME_ERROR,
-          input: tc.input,
-          expectedOutput: tc.expectedOutput,
-          actualOutput: execRes.stdout || '',
-          error: runtimeErrorOutput,
-          executionTimeMs: execRes.executionTimeMs,
-        },
-        execRes.stderr || 'Runtime Error'
-      );
-      break;
-    }
-
-    const actualNormalized = (execRes.stdout || '').replace(/\r\n/g, '\n').trim();
-    const expectedNormalized = (tc.expectedOutput || '').replace(/\r\n/g, '\n').trim();
-    const isMatch = actualNormalized === expectedNormalized;
-
-    if (isMatch) {
-      passedTests++;
-      testResults.push({
-        testCaseIndex: i + 1,
-        passed: true,
-        isHidden: Boolean(tc.isHidden),
-        status: SUBMISSION_STATUS.ACCEPTED,
-        executionTimeMs: execRes.executionTimeMs,
-      });
-    } else {
-      if (overallStatus === SUBMISSION_STATUS.ACCEPTED) {
-        overallStatus = SUBMISSION_STATUS.WRONG_ANSWER;
-      }
-      pushFailure({
-        testCaseIndex: i + 1,
-        passed: false,
-        isHidden: Boolean(tc.isHidden),
-        status: SUBMISSION_STATUS.WRONG_ANSWER,
-        input: tc.input,
-        expectedOutput: tc.expectedOutput,
-        actualOutput: execRes.stdout || '',
-        error: 'Wrong Answer',
-        executionTimeMs: execRes.executionTimeMs,
-      });
-    }
-  }
-
-  // Only the FIRST failing case is ever revealed; later hidden failures stay sanitized
   let firstFailedTest = null;
-  if (firstFailed) {
-    if (!firstFailed.raw.isHidden || revealHidden) {
-      firstFailedTest = revealTestCaseResult(firstFailed.raw);
-      testResults[firstFailed.position] = firstFailedTest;
-    } else {
-      firstFailedTest = testResults[firstFailed.position];
+  let protectedFailure = null;
+  let revealedDebugging = false;
+  const validStatuses = new Set([
+    SUBMISSION_STATUS.ACCEPTED, SUBMISSION_STATUS.WRONG_ANSWER,
+    SUBMISSION_STATUS.COMPILE_ERROR, SUBMISSION_STATUS.RUNTIME_ERROR, SUBMISSION_STATUS.TIME_LIMIT_EXCEEDED,
+  ]);
+
+  // Run disclosable cases separately and first. Protected case ordering/results never enter feedback.
+  // The judge must isolate every execution; local fallback is only for explicitly trusted development.
+  const groups = [testCases.filter(tc => canRevealCase(tc, mode)), testCases.filter(tc => !canRevealCase(tc, mode))];
+  let visibleIndex = 0;
+  for (const cases of groups) {
+    if (!cases.length) continue;
+    const results = await runBatch(sourceCode, language, cases.map(tc => tc.input), timeLimitMs, memoryLimitKb).catch(failSubmission);
+    let stoppedOnFailure = false;
+    for (let i = 0; i < cases.length; i++) {
+      const tc = cases[i];
+      const result = results?.[i];
+      if (!result || !validStatuses.has(result.status) || typeof result.stdout !== 'string') {
+        await failSubmission(new ApiError(503, 'The judge returned an incomplete evaluation. Please retry.'));
+      }
+      const revealable = canRevealCase(tc, mode);
+      const matched = result.status === SUBMISSION_STATUS.ACCEPTED &&
+        (result.stdout || '').replace(/\r\n/g, '\n').trim() === (tc.expectedOutput || '').replace(/\r\n/g, '\n').trim();
+      const status = result.status === SUBMISSION_STATUS.ACCEPTED && !matched ? SUBMISSION_STATUS.WRONG_ANSWER : result.status;
+      if (matched) passedTests++;
+      else if (overallStatus === SUBMISSION_STATUS.ACCEPTED || status !== SUBMISSION_STATUS.WRONG_ANSWER) overallStatus = status;
+      const error = clip(status === SUBMISSION_STATUS.COMPILE_ERROR ? (revealable ? result.compile_output || 'Compilation Error' : 'Compilation Error')
+        : status === SUBMISSION_STATUS.RUNTIME_ERROR ? (revealable ? result.stderr || 'Runtime Error' : 'Runtime Error on a hidden test case')
+        : status === SUBMISSION_STATUS.TIME_LIMIT_EXCEEDED ? 'Time Limit Exceeded' : 'Wrong Answer').value;
+      if (status === SUBMISSION_STATUS.COMPILE_ERROR) compileErrorOutput = error;
+      if (status === SUBMISSION_STATUS.RUNTIME_ERROR) runtimeErrorOutput = error;
+
+      if (revealable) {
+        visibleIndex++;
+        maxTimeMs = Math.max(maxTimeMs || 0, result.executionTimeMs || 0);
+        const entry = { testCaseIndex: visibleIndex, passed: matched, isHidden: false, status, executionTimeMs: result.executionTimeMs };
+        if (!matched && !firstFailedTest) {
+          firstFailedTest = revealTestCaseResult({ ...entry, input: tc.input, expectedOutput: tc.expectedOutput, actualOutput: result.stdout || '', error });
+          revealedDebugging = disclosureOf(tc) === DISCLOSURE.DEBUG;
+          testResults.push(firstFailedTest);
+        } else if (isPublicSample(tc)) testResults.push(entry);
+      } else if (!matched && !protectedFailure) {
+        protectedFailure = { passed: false, isHidden: true, status, error };
+      }
+      if ([SUBMISSION_STATUS.COMPILE_ERROR, SUBMISSION_STATUS.RUNTIME_ERROR, SUBMISSION_STATUS.TIME_LIMIT_EXCEEDED].includes(status)) {
+        stoppedOnFailure = true;
+        break;
+      }
     }
+    if (!stoppedOnFailure && results.length !== cases.length) {
+      await failSubmission(new ApiError(503, 'The judge returned an incomplete evaluation. Please retry.'));
+    }
+    if (overallStatus === SUBMISSION_STATUS.COMPILE_ERROR) break;
   }
+  firstFailedTest ||= protectedFailure;
+  // Persist exposure before returning debugging data. A failed persistence never discloses the case.
+  submission.debuggingFeedbackExposed = revealedDebugging;
+  submission.assistedDebugging = assistedDebugging || revealedDebugging;
 
   submission.status = overallStatus;
   submission.evaluation = {
@@ -262,15 +226,15 @@ const submitAndEvaluateCode = async (
   await submission.save();
 
   // Invalidate student dashboard metrics, question submissions, and catalog user stats
-  const targetQId = question._id || questionId;
+  const targetQId = isGlobal ? globalRef.masterQuestionId : question._id || questionId;
   // Run in parallel: each delPattern is a full keyspace SCAN, and awaiting them one by one added
   // seven sequential sweeps to every submission. The catalog list cache is not flushed here: it holds
   // no per-student or submission data (solved status lives in cache:student:status:*).
   await Promise.all([
     cacheService.delPattern(`cache:student:dash:*${user._id}*`),
     cacheService.delPattern(`cache:student:status:${user._id}:*`),
-    cacheService.delPattern(`cache:submissions:user:${user._id}:*`),
-    cacheService.del([`cache:submission:detail:${submission._id}`, `cache:submissions:${targetQId}:${user._id}`]),
+    cacheService.delPattern(`cache:submissions:user:*:${user._id}:*`),
+    cacheService.del([`cache:submission:detail:${getTenantId() || 'platform'}:${submission._id}`, `cache:submissions:${getTenantId() || 'platform'}:${targetQId}:${user._id}`]),
     cacheService.delPattern(`cache:question:${targetQId}:*`),
     cacheService.delPattern(`cache:teacher:questions:${user.collegeId || 'plat'}:*`), // this college only
     cacheService.delPattern(`cache:teacher:review:submissions:${targetQId}:*`),
@@ -278,7 +242,22 @@ const submitAndEvaluateCode = async (
     cacheService.delPattern(`cache:student:teacher:*:${user._id}`),
   ]);
 
-  if (!questionOverride) firstQuestionSubmission({ question, student: user });
+  if (!questionOverride && !isGlobal) firstQuestionSubmission({ question, student: user });
+  // Global questions feed structured learning too: evidence is keyed by the master's _id (the pipeline resolves it
+  // from MasterQuestion when the shared bank is active), so progress is identical for tenant-copy and global content.
+  if (!questionOverride && question?.learning?.primaryTopicId && user?.collegeId) {
+    require('../../learning/services/learningPipeline.service')
+      .processVerifiedSubmissionEvidence({
+        collegeId: user.collegeId,
+        studentId: user._id,
+        questionId: isGlobal ? question._id : targetQId,
+        submissionId: submission._id,
+        status: submission.status,
+        assistedDebugging: Boolean(submission.assistedDebugging),
+        unseenAssessment: mode === 'assessment',
+      })
+      .catch(() => {});
+  }
 
   return {
     submissionId: submission._id,
@@ -291,16 +270,22 @@ const submitAndEvaluateCode = async (
     firstFailedTest,
     evaluation: submission.evaluation,
     errorMessage: compileErrorOutput || runtimeErrorOutput || null,
+    assistedDebugging: submission.assistedDebugging,
     createdAt: submission.createdAt,
   };
 };
+
+/** Independent learners have no tenant; their records are reached only through user-scoped platform queries. */
+const submitAndEvaluateCode = (questionId, user, options) => isIndependentLearner(user)
+  ? runAsPlatform(() => submitAndEvaluateCodeInScope(questionId, user, options))
+  : submitAndEvaluateCodeInScope(questionId, user, options);
 
 const listUserSubmissions = async (userId, queryParams) => {
   const page = parseInt(queryParams.page, 10) || 1;
   const limit = Math.min(parseInt(queryParams.limit, 10) || 20, 100);
   const skip = (page - 1) * limit;
 
-  const cacheKey = `cache:submissions:user:${userId}:${page}:${limit}`;
+  const cacheKey = `cache:submissions:user:${getTenantId() || 'platform'}:${userId}:${page}:${limit}`;
 
   return cacheService.remember(cacheKey, 30, async () => {
     const [submissions, total] = await Promise.all([
@@ -313,6 +298,16 @@ const listUserSubmissions = async (userId, queryParams) => {
       Submission.countDocuments({ studentId: userId }),
     ]);
 
+    const masterIds = [...new Set(submissions.map(s => s.questionRef?.masterQuestionId).filter(Boolean))];
+    if (masterIds.length) {
+      const masters = await runAsPlatform(() => MasterQuestion.find({ masterQuestionId: { $in: masterIds } })
+        .select('masterQuestionId title slug difficulty').lean());
+      const byId = new Map(masters.map(m => [m.masterQuestionId, m]));
+      for (const submission of submissions) {
+        const master = byId.get(submission.questionRef?.masterQuestionId);
+        if (master) submission.questionId = { _id: master.masterQuestionId, title: master.title, slug: master.slug, difficulty: master.difficulty };
+      }
+    }
     return {
       submissions,
       pagination: {
@@ -326,12 +321,19 @@ const listUserSubmissions = async (userId, queryParams) => {
 };
 
 const listQuestionSubmissionsForUser = async (questionId, userId) => {
-  const cacheKey = `cache:submissions:${questionId}:${userId}`;
+  const cacheKey = `cache:submissions:${getTenantId() || 'platform'}:${questionId}:${userId}`;
   return cacheService.remember(cacheKey, 60, async () => {
-    const submissions = await Submission.find({
-      questionId,
-      studentId: userId,
-    })
+    let match = { questionId, studentId: userId };
+    if (String(questionId).startsWith('mq_')) {
+      const aliases = await runAsPlatform(() => LegacyQuestionAlias.find({ collegeId: getTenantId(),
+        masterQuestionId: questionId, verifiedAt: { $ne: null },
+        compatibility: { $in: [...IDENTITY_ALIAS_COMPATIBILITY] } }).select('legacyQuestionId').lean());
+      match = { studentId: userId, $or: [
+        { 'questionRef.masterQuestionId': questionId },
+        { questionId: { $in: aliases.map(a => a.legacyQuestionId) } },
+      ] };
+    }
+    const submissions = await Submission.find(match)
       .sort({ createdAt: -1 })
       .limit(20);
 
@@ -361,7 +363,7 @@ const canAccessSubmission = async (submission, user) => {
 };
 
 const getSubmissionDetail = async (submissionId, user) => {
-  const cacheKey = `cache:submission:detail:${submissionId}`;
+  const cacheKey = `cache:submission:detail:${getTenantId() || 'platform'}:${submissionId}`;
   const submission = await cacheService.remember(cacheKey, 60, async () => {
     return Submission.findById(submissionId)
       .populate('questionId', 'title slug difficulty createdBy departmentId')
@@ -377,6 +379,12 @@ const getSubmissionDetail = async (submissionId, user) => {
     throw new ApiError(403, 'You do not have permission to view this submission.');
   }
 
+  if (submission.questionRef?.masterQuestionId && !submission.questionId) {
+    const master = await runAsPlatform(() => MasterQuestion.findOne({ masterQuestionId: submission.questionRef.masterQuestionId })
+      .select('masterQuestionId title slug difficulty').lean());
+    if (master) submission.questionId = { _id: master.masterQuestionId, title: master.title,
+      slug: master.slug, difficulty: master.difficulty };
+  }
   return submission;
 };
 

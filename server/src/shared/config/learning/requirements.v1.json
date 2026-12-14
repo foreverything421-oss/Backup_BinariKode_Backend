@@ -1,0 +1,2750 @@
+{
+  "version": 1,
+  "requirements": [
+    {
+      "id": "programming-basics:hello-world",
+      "topicId": "programming-basics",
+      "title": "Hello World",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "programming-basics:print-a-given-message",
+      "topicId": "programming-basics",
+      "title": "Print a Given Message",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "programming-basics:print-multiple-lines",
+      "topicId": "programming-basics",
+      "title": "Print Multiple Lines",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "programming-basics:print-numbers",
+      "topicId": "programming-basics",
+      "title": "Print Numbers",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "programming-basics:understand-basic-program-execution",
+      "topicId": "programming-basics",
+      "title": "Understand Basic Program Execution",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "variables:swap-two-numbers",
+      "topicId": "variables",
+      "title": "Swap Two Numbers",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "variables:convert-integer-to-floating-point",
+      "topicId": "variables",
+      "title": "Convert Integer to Floating Point",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "variables:calculate-simple-interest",
+      "topicId": "variables",
+      "title": "Calculate Simple Interest",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "variables:calculate-average-of-numbers",
+      "topicId": "variables",
+      "title": "Calculate Average of Numbers",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "input-output:read-and-print-an-integer",
+      "topicId": "input-output",
+      "title": "Read and Print an Integer",
+      "aliases": [
+        "Read and Print Integer"
+      ],
+      "kind": "programming"
+    },
+    {
+      "id": "input-output:read-two-numbers",
+      "topicId": "input-output",
+      "title": "Read Two Numbers",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "input-output:print-student-details",
+      "topicId": "input-output",
+      "title": "Print Student Details",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "input-output:calculate-sum-of-two-inputs",
+      "topicId": "input-output",
+      "title": "Calculate Sum of Two Inputs",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "input-output:format-decimal-output",
+      "topicId": "input-output",
+      "title": "Format Decimal Output",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "input-output:read-and-print-a-string",
+      "topicId": "input-output",
+      "title": "Read and Print a String",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "operators:basic-calculator",
+      "topicId": "operators",
+      "title": "Basic Calculator",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "operators:find-quotient-and-remainder",
+      "topicId": "operators",
+      "title": "Find Quotient and Remainder",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "operators:convert-celsius-to-fahrenheit",
+      "topicId": "operators",
+      "title": "Convert Celsius to Fahrenheit",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "operators:calculate-area-of-a-rectangle",
+      "topicId": "operators",
+      "title": "Calculate Area of a Rectangle",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "operators:calculate-percentage",
+      "topicId": "operators",
+      "title": "Calculate Percentage",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "conditions:odd-or-even",
+      "topicId": "conditions",
+      "title": "Odd or Even",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "conditions:positive-negative-or-zero",
+      "topicId": "conditions",
+      "title": "Positive, Negative or Zero",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "conditions:largest-of-two-numbers",
+      "topicId": "conditions",
+      "title": "Largest of Two Numbers",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "conditions:largest-of-three-numbers",
+      "topicId": "conditions",
+      "title": "Largest of Three Numbers",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "conditions:leap-year",
+      "topicId": "conditions",
+      "title": "Leap Year",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "conditions:grade-calculator",
+      "topicId": "conditions",
+      "title": "Grade Calculator",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "conditions:voting-eligibility",
+      "topicId": "conditions",
+      "title": "Voting Eligibility",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "conditions:valid-triangle",
+      "topicId": "conditions",
+      "title": "Valid Triangle",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "conditions:check-divisibility",
+      "topicId": "conditions",
+      "title": "Check Divisibility",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "conditions:electricity-bill-calculator",
+      "topicId": "conditions",
+      "title": "Electricity Bill Calculator",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "loops:print-numbers-from-1-to-n",
+      "topicId": "loops",
+      "title": "Print Numbers from 1 to N",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "loops:print-even-numbers",
+      "topicId": "loops",
+      "title": "Print Even Numbers",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "loops:print-odd-numbers",
+      "topicId": "loops",
+      "title": "Print Odd Numbers",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "loops:sum-of-first-n-natural-numbers",
+      "topicId": "loops",
+      "title": "Sum of First N Natural Numbers",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "loops:factorial-of-a-number",
+      "topicId": "loops",
+      "title": "Factorial of a Number",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "loops:multiplication-table",
+      "topicId": "loops",
+      "title": "Multiplication Table",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "loops:count-digits",
+      "topicId": "loops",
+      "title": "Count Digits",
+      "aliases": [
+        "Count Digits in a Number"
+      ],
+      "kind": "programming"
+    },
+    {
+      "id": "loops:reverse-a-number",
+      "topicId": "loops",
+      "title": "Reverse a Number",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "loops:sum-of-digits",
+      "topicId": "loops",
+      "title": "Sum of Digits",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "loops:check-palindrome-number",
+      "topicId": "loops",
+      "title": "Check Palindrome Number",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "loops:generate-fibonacci-sequence",
+      "topicId": "loops",
+      "title": "Generate Fibonacci Sequence",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "loops:find-factors-of-a-number",
+      "topicId": "loops",
+      "title": "Find Factors of a Number",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "loops:check-prime-number",
+      "topicId": "loops",
+      "title": "Check Prime Number",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "patterns:square-star-pattern",
+      "topicId": "patterns",
+      "title": "Square Star Pattern",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "patterns:right-angled-triangle",
+      "topicId": "patterns",
+      "title": "Right-Angled Triangle",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "patterns:inverted-triangle",
+      "topicId": "patterns",
+      "title": "Inverted Triangle",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "patterns:number-triangle",
+      "topicId": "patterns",
+      "title": "Number Triangle",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "patterns:pyramid-pattern",
+      "topicId": "patterns",
+      "title": "Pyramid Pattern",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "patterns:hollow-rectangle",
+      "topicId": "patterns",
+      "title": "Hollow Rectangle",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "patterns:diamond-pattern",
+      "topicId": "patterns",
+      "title": "Diamond Pattern",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "patterns:floyd-s-triangle",
+      "topicId": "patterns",
+      "title": "Floyd's Triangle",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "functions:function-to-add-two-numbers",
+      "topicId": "functions",
+      "title": "Function to Add Two Numbers",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "functions:function-to-calculate-factorial",
+      "topicId": "functions",
+      "title": "Function to Calculate Factorial",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "functions:function-to-check-prime-number",
+      "topicId": "functions",
+      "title": "Function to Check Prime Number",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "functions:function-to-find-maximum",
+      "topicId": "functions",
+      "title": "Function to Find Maximum",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "functions:function-to-reverse-a-number",
+      "topicId": "functions",
+      "title": "Function to Reverse a Number",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "functions:function-to-calculate-gcd",
+      "topicId": "functions",
+      "title": "Function to Calculate GCD",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "functions:function-to-check-palindrome",
+      "topicId": "functions",
+      "title": "Function to Check Palindrome",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "mathematics:count-digits",
+      "topicId": "mathematics",
+      "title": "Count Digits",
+      "aliases": [
+        "Count Digits in a Number"
+      ],
+      "kind": "programming"
+    },
+    {
+      "id": "mathematics:reverse-integer",
+      "topicId": "mathematics",
+      "title": "Reverse Integer",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "mathematics:palindrome-number",
+      "topicId": "mathematics",
+      "title": "Palindrome Number",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "mathematics:armstrong-number",
+      "topicId": "mathematics",
+      "title": "Armstrong Number",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "mathematics:prime-number",
+      "topicId": "mathematics",
+      "title": "Prime Number",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "mathematics:sieve-of-eratosthenes",
+      "topicId": "mathematics",
+      "title": "Sieve of Eratosthenes",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "mathematics:gcd",
+      "topicId": "mathematics",
+      "title": "GCD",
+      "aliases": [
+        "Greatest Common Divisor"
+      ],
+      "kind": "programming"
+    },
+    {
+      "id": "mathematics:lcm",
+      "topicId": "mathematics",
+      "title": "LCM",
+      "aliases": [
+        "Least Common Multiple"
+      ],
+      "kind": "programming"
+    },
+    {
+      "id": "mathematics:factorial",
+      "topicId": "mathematics",
+      "title": "Factorial",
+      "aliases": [
+        "Factorial of a Number"
+      ],
+      "kind": "programming"
+    },
+    {
+      "id": "mathematics:fibonacci-number",
+      "topicId": "mathematics",
+      "title": "Fibonacci Number",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "mathematics:sum-of-digits",
+      "topicId": "mathematics",
+      "title": "Sum of Digits",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "mathematics:number-divisors",
+      "topicId": "mathematics",
+      "title": "Number Divisors",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "mathematics:perfect-number",
+      "topicId": "mathematics",
+      "title": "Perfect Number",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "mathematics:power-of-a-number",
+      "topicId": "mathematics",
+      "title": "Power of a Number",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "arrays:find-largest-element",
+      "topicId": "arrays",
+      "title": "Find Largest Element",
+      "aliases": [
+        "Find Maximum Element",
+        "Largest Element in Array",
+        "Find the Largest Number in an Array",
+        "Largest Element in an Array"
+      ],
+      "kind": "programming"
+    },
+    {
+      "id": "arrays:find-second-largest-element",
+      "topicId": "arrays",
+      "title": "Find Second Largest Element",
+      "aliases": [
+        "Second Largest Element",
+        "Second Largest Element in Array"
+      ],
+      "kind": "programming"
+    },
+    {
+      "id": "arrays:find-smallest-element",
+      "topicId": "arrays",
+      "title": "Find Smallest Element",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "arrays:check-if-array-is-sorted",
+      "topicId": "arrays",
+      "title": "Check if Array Is Sorted",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "arrays:reverse-an-array",
+      "topicId": "arrays",
+      "title": "Reverse an Array",
+      "aliases": [
+        "Reverse Array"
+      ],
+      "kind": "programming"
+    },
+    {
+      "id": "arrays:remove-duplicates-from-sorted-array",
+      "topicId": "arrays",
+      "title": "Remove Duplicates from Sorted Array",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "arrays:rotate-array-by-one",
+      "topicId": "arrays",
+      "title": "Rotate Array by One",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "arrays:rotate-array-by-k-positions",
+      "topicId": "arrays",
+      "title": "Rotate Array by K Positions",
+      "aliases": [
+        "Rotate Array",
+        "Rotate Array by K"
+      ],
+      "kind": "programming"
+    },
+    {
+      "id": "arrays:left-rotate-array",
+      "topicId": "arrays",
+      "title": "Left Rotate Array",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "arrays:right-rotate-array",
+      "topicId": "arrays",
+      "title": "Right Rotate Array",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "arrays:move-zeroes",
+      "topicId": "arrays",
+      "title": "Move Zeroes",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "arrays:missing-number",
+      "topicId": "arrays",
+      "title": "Missing Number",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "arrays:find-single-occurrence-element",
+      "topicId": "arrays",
+      "title": "Find Single Occurrence Element",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "arrays:maximum-consecutive-ones",
+      "topicId": "arrays",
+      "title": "Maximum Consecutive Ones",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "arrays:union-of-two-sorted-arrays",
+      "topicId": "arrays",
+      "title": "Union of Two Sorted Arrays",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "arrays:intersection-of-two-arrays",
+      "topicId": "arrays",
+      "title": "Intersection of Two Arrays",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "arrays:find-duplicate-elements",
+      "topicId": "arrays",
+      "title": "Find Duplicate Elements",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "arrays:count-frequency-of-elements",
+      "topicId": "arrays",
+      "title": "Count Frequency of Elements",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "arrays:merge-sorted-arrays",
+      "topicId": "arrays",
+      "title": "Merge Sorted Arrays",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "arrays:basic-maximum-subarray-problems",
+      "topicId": "arrays",
+      "title": "Basic Maximum Subarray Problems",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "arrays:left-rotate-by-one",
+      "topicId": "arrays",
+      "title": "Left Rotate by One",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "arrays:right-rotate-by-one",
+      "topicId": "arrays",
+      "title": "Right Rotate by One",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "arrays:rotate-by-k-using-extra-space",
+      "topicId": "arrays",
+      "title": "Rotate by K Using Extra Space",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "arrays:rotate-by-k-using-reversal",
+      "topicId": "arrays",
+      "title": "Rotate by K Using Reversal",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "arrays:rotate-by-k-with-large-k",
+      "topicId": "arrays",
+      "title": "Rotate by K With Large K",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "arrays:rotation-under-additional-constraints",
+      "topicId": "arrays",
+      "title": "Rotation Under Additional Constraints",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "arrays:independent-array-rotation-assessment-variation",
+      "topicId": "arrays",
+      "title": "Independent Array Rotation Assessment Variation",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "strings:reverse-a-string",
+      "topicId": "strings",
+      "title": "Reverse a String",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "strings:valid-palindrome",
+      "topicId": "strings",
+      "title": "Valid Palindrome",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "strings:valid-anagram",
+      "topicId": "strings",
+      "title": "Valid Anagram",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "strings:count-vowels-and-consonants",
+      "topicId": "strings",
+      "title": "Count Vowels and Consonants",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "strings:longest-common-prefix",
+      "topicId": "strings",
+      "title": "Longest Common Prefix",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "strings:first-unique-character",
+      "topicId": "strings",
+      "title": "First Unique Character",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "strings:remove-duplicate-characters",
+      "topicId": "strings",
+      "title": "Remove Duplicate Characters",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "strings:reverse-words-in-a-string",
+      "topicId": "strings",
+      "title": "Reverse Words in a String",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "strings:check-string-rotation",
+      "topicId": "strings",
+      "title": "Check String Rotation",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "strings:count-words",
+      "topicId": "strings",
+      "title": "Count Words",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "strings:check-subsequence",
+      "topicId": "strings",
+      "title": "Check Subsequence",
+      "aliases": [
+        "Is Subsequence"
+      ],
+      "kind": "programming"
+    },
+    {
+      "id": "strings:character-frequency",
+      "topicId": "strings",
+      "title": "Character Frequency",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "strings:toggle-character-case",
+      "topicId": "strings",
+      "title": "Toggle Character Case",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "strings:remove-spaces",
+      "topicId": "strings",
+      "title": "Remove Spaces",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "strings:basic-string-compression",
+      "topicId": "strings",
+      "title": "Basic String Compression",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "sorting:implement-bubble-sort",
+      "topicId": "sorting",
+      "title": "Implement Bubble Sort",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "sorting:implement-selection-sort",
+      "topicId": "sorting",
+      "title": "Implement Selection Sort",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "sorting:implement-insertion-sort",
+      "topicId": "sorting",
+      "title": "Implement Insertion Sort",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "sorting:sort-numbers-in-ascending-order",
+      "topicId": "sorting",
+      "title": "Sort Numbers in Ascending Order",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "sorting:sort-numbers-in-descending-order",
+      "topicId": "sorting",
+      "title": "Sort Numbers in Descending Order",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "sorting:sort-characters",
+      "topicId": "sorting",
+      "title": "Sort Characters",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "sorting:merge-two-sorted-arrays",
+      "topicId": "sorting",
+      "title": "Merge Two Sorted Arrays",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "sorting:sort-elements-by-frequency",
+      "topicId": "sorting",
+      "title": "Sort Elements by Frequency",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "searching:implement-linear-search",
+      "topicId": "searching",
+      "title": "Implement Linear Search",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "searching:implement-binary-search",
+      "topicId": "searching",
+      "title": "Implement Binary Search",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "searching:search-insert-position",
+      "topicId": "searching",
+      "title": "Search Insert Position",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "searching:first-occurrence-of-an-element",
+      "topicId": "searching",
+      "title": "First Occurrence of an Element",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "searching:last-occurrence-of-an-element",
+      "topicId": "searching",
+      "title": "Last Occurrence of an Element",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "searching:count-occurrences-in-sorted-array",
+      "topicId": "searching",
+      "title": "Count Occurrences in Sorted Array",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "searching:find-floor-and-ceiling",
+      "topicId": "searching",
+      "title": "Find Floor and Ceiling",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "hashing:two-sum",
+      "topicId": "hashing",
+      "title": "Two Sum",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "hashing:contains-duplicate",
+      "topicId": "hashing",
+      "title": "Contains Duplicate",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "hashing:frequency-of-elements",
+      "topicId": "hashing",
+      "title": "Frequency of Elements",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "hashing:intersection-of-two-arrays",
+      "topicId": "hashing",
+      "title": "Intersection of Two Arrays",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "hashing:first-repeating-element",
+      "topicId": "hashing",
+      "title": "First Repeating Element",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "hashing:first-non-repeating-element",
+      "topicId": "hashing",
+      "title": "First Non-Repeating Element",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "hashing:check-anagram-using-hashing",
+      "topicId": "hashing",
+      "title": "Check Anagram Using Hashing",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "hashing:find-common-elements",
+      "topicId": "hashing",
+      "title": "Find Common Elements",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "hashing:find-elements-appearing-once",
+      "topicId": "hashing",
+      "title": "Find Elements Appearing Once",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "hashing:count-distinct-elements",
+      "topicId": "hashing",
+      "title": "Count Distinct Elements",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "hashing:find-pair-with-given-sum",
+      "topicId": "hashing",
+      "title": "Find Pair with Given Sum",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "two-pointers:two-sum-ii",
+      "topicId": "two-pointers",
+      "title": "Two Sum II",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "two-pointers:valid-palindrome",
+      "topicId": "two-pointers",
+      "title": "Valid Palindrome",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "two-pointers:merge-sorted-arrays",
+      "topicId": "two-pointers",
+      "title": "Merge Sorted Arrays",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "two-pointers:remove-element",
+      "topicId": "two-pointers",
+      "title": "Remove Element",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "two-pointers:squares-of-a-sorted-array",
+      "topicId": "two-pointers",
+      "title": "Squares of a Sorted Array",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "two-pointers:move-zeroes",
+      "topicId": "two-pointers",
+      "title": "Move Zeroes",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "two-pointers:reverse-vowels-of-a-string",
+      "topicId": "two-pointers",
+      "title": "Reverse Vowels of a String",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "two-pointers:pair-with-target-sum",
+      "topicId": "two-pointers",
+      "title": "Pair with Target Sum",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "two-pointers:remove-duplicates-using-two-pointers",
+      "topicId": "two-pointers",
+      "title": "Remove Duplicates Using Two Pointers",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "recursion:recursive-factorial",
+      "topicId": "recursion",
+      "title": "Recursive Factorial",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "recursion:recursive-fibonacci",
+      "topicId": "recursion",
+      "title": "Recursive Fibonacci",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "recursion:recursive-sum-of-natural-numbers",
+      "topicId": "recursion",
+      "title": "Recursive Sum of Natural Numbers",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "recursion:print-numbers-recursively",
+      "topicId": "recursion",
+      "title": "Print Numbers Recursively",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "recursion:reverse-array-using-recursion",
+      "topicId": "recursion",
+      "title": "Reverse Array Using Recursion",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "recursion:palindrome-using-recursion",
+      "topicId": "recursion",
+      "title": "Palindrome Using Recursion",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "recursion:recursive-binary-search",
+      "topicId": "recursion",
+      "title": "Recursive Binary Search",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "recursion:find-maximum-recursively",
+      "topicId": "recursion",
+      "title": "Find Maximum Recursively",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "recursion:calculate-power-recursively",
+      "topicId": "recursion",
+      "title": "Calculate Power Recursively",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "sliding-window:maximum-sum-subarray-of-size-k",
+      "topicId": "sliding-window",
+      "title": "Maximum Sum Subarray of Size K",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "sliding-window:longest-substring-without-repeating-characters",
+      "topicId": "sliding-window",
+      "title": "Longest Substring Without Repeating Characters",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "sliding-window:maximum-average-subarray",
+      "topicId": "sliding-window",
+      "title": "Maximum Average Subarray",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "sliding-window:longest-repeating-character-replacement",
+      "topicId": "sliding-window",
+      "title": "Longest Repeating Character Replacement",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "sliding-window:max-consecutive-ones-iii",
+      "topicId": "sliding-window",
+      "title": "Max Consecutive Ones III",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "sliding-window:minimum-size-subarray-sum",
+      "topicId": "sliding-window",
+      "title": "Minimum Size Subarray Sum",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "sliding-window:fruits-into-baskets",
+      "topicId": "sliding-window",
+      "title": "Fruits Into Baskets",
+      "aliases": [
+        "Fruit Into Baskets"
+      ],
+      "kind": "programming"
+    },
+    {
+      "id": "sliding-window:find-all-anagrams-in-a-string",
+      "topicId": "sliding-window",
+      "title": "Find All Anagrams in a String",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "sliding-window:permutation-in-string",
+      "topicId": "sliding-window",
+      "title": "Permutation in String",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "sliding-window:longest-substring-with-at-most-k-distinct-characters",
+      "topicId": "sliding-window",
+      "title": "Longest Substring with At Most K Distinct Characters",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "advanced-binary-search:search-in-rotated-sorted-array",
+      "topicId": "advanced-binary-search",
+      "title": "Search in Rotated Sorted Array",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "advanced-binary-search:find-minimum-in-rotated-sorted-array",
+      "topicId": "advanced-binary-search",
+      "title": "Find Minimum in Rotated Sorted Array",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "advanced-binary-search:find-peak-element",
+      "topicId": "advanced-binary-search",
+      "title": "Find Peak Element",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "advanced-binary-search:koko-eating-bananas",
+      "topicId": "advanced-binary-search",
+      "title": "Koko Eating Bananas",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "advanced-binary-search:capacity-to-ship-packages-within-d-days",
+      "topicId": "advanced-binary-search",
+      "title": "Capacity to Ship Packages Within D Days",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "advanced-binary-search:allocate-minimum-number-of-pages",
+      "topicId": "advanced-binary-search",
+      "title": "Allocate Minimum Number of Pages",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "advanced-binary-search:aggressive-cows",
+      "topicId": "advanced-binary-search",
+      "title": "Aggressive Cows",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "advanced-binary-search:search-a-2d-matrix",
+      "topicId": "advanced-binary-search",
+      "title": "Search a 2D Matrix",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "advanced-binary-search:single-element-in-a-sorted-array",
+      "topicId": "advanced-binary-search",
+      "title": "Single Element in a Sorted Array",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "advanced-binary-search:find-smallest-divisor-given-a-threshold",
+      "topicId": "advanced-binary-search",
+      "title": "Find Smallest Divisor Given a Threshold",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "prefix-sums:running-sum-of-an-array",
+      "topicId": "prefix-sums",
+      "title": "Running Sum of an Array",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "prefix-sums:range-sum-query",
+      "topicId": "prefix-sums",
+      "title": "Range Sum Query",
+      "aliases": [
+        "Range Sum Query - Immutable"
+      ],
+      "kind": "programming"
+    },
+    {
+      "id": "prefix-sums:find-pivot-index",
+      "topicId": "prefix-sums",
+      "title": "Find Pivot Index",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "prefix-sums:product-of-array-except-self",
+      "topicId": "prefix-sums",
+      "title": "Product of Array Except Self",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "prefix-sums:subarray-sum-equals-k",
+      "topicId": "prefix-sums",
+      "title": "Subarray Sum Equals K",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "prefix-sums:continuous-subarray-sum",
+      "topicId": "prefix-sums",
+      "title": "Continuous Subarray Sum",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "prefix-sums:find-equilibrium-index",
+      "topicId": "prefix-sums",
+      "title": "Find Equilibrium Index",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "prefix-sums:maximum-length-subarray-with-given-sum",
+      "topicId": "prefix-sums",
+      "title": "Maximum Length Subarray with Given Sum",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "linked-lists:implement-singly-linked-list",
+      "topicId": "linked-lists",
+      "title": "Implement Singly Linked List",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "linked-lists:implement-doubly-linked-list",
+      "topicId": "linked-lists",
+      "title": "Implement Doubly Linked List",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "linked-lists:reverse-linked-list",
+      "topicId": "linked-lists",
+      "title": "Reverse Linked List",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "linked-lists:middle-of-linked-list",
+      "topicId": "linked-lists",
+      "title": "Middle of Linked List",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "linked-lists:linked-list-cycle",
+      "topicId": "linked-lists",
+      "title": "Linked List Cycle",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "linked-lists:linked-list-cycle-ii",
+      "topicId": "linked-lists",
+      "title": "Linked List Cycle II",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "linked-lists:merge-two-sorted-lists",
+      "topicId": "linked-lists",
+      "title": "Merge Two Sorted Lists",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "linked-lists:remove-nth-node-from-end",
+      "topicId": "linked-lists",
+      "title": "Remove Nth Node From End",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "linked-lists:reorder-list",
+      "topicId": "linked-lists",
+      "title": "Reorder List",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "linked-lists:palindrome-linked-list",
+      "topicId": "linked-lists",
+      "title": "Palindrome Linked List",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "linked-lists:add-two-numbers",
+      "topicId": "linked-lists",
+      "title": "Add Two Numbers",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "linked-lists:intersection-of-two-linked-lists",
+      "topicId": "linked-lists",
+      "title": "Intersection of Two Linked Lists",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "linked-lists:remove-duplicates-from-sorted-list",
+      "topicId": "linked-lists",
+      "title": "Remove Duplicates from Sorted List",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "linked-lists:rotate-linked-list",
+      "topicId": "linked-lists",
+      "title": "Rotate Linked List",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "stack-queue:implement-stack",
+      "topicId": "stack-queue",
+      "title": "Implement Stack",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "stack-queue:implement-queue",
+      "topicId": "stack-queue",
+      "title": "Implement Queue",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "stack-queue:implement-queue-using-stacks",
+      "topicId": "stack-queue",
+      "title": "Implement Queue Using Stacks",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "stack-queue:implement-stack-using-queues",
+      "topicId": "stack-queue",
+      "title": "Implement Stack Using Queues",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "stack-queue:valid-parentheses",
+      "topicId": "stack-queue",
+      "title": "Valid Parentheses",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "stack-queue:min-stack",
+      "topicId": "stack-queue",
+      "title": "Min Stack",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "stack-queue:daily-temperatures",
+      "topicId": "stack-queue",
+      "title": "Daily Temperatures",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "stack-queue:next-greater-element",
+      "topicId": "stack-queue",
+      "title": "Next Greater Element",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "stack-queue:next-smaller-element",
+      "topicId": "stack-queue",
+      "title": "Next Smaller Element",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "stack-queue:evaluate-reverse-polish-notation",
+      "topicId": "stack-queue",
+      "title": "Evaluate Reverse Polish Notation",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "stack-queue:design-circular-queue",
+      "topicId": "stack-queue",
+      "title": "Design Circular Queue",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "stack-queue:asteroid-collision",
+      "topicId": "stack-queue",
+      "title": "Asteroid Collision",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "stack-queue:online-stock-span",
+      "topicId": "stack-queue",
+      "title": "Online Stock Span",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "trees-bst:binary-tree-inorder-traversal",
+      "topicId": "trees-bst",
+      "title": "Binary Tree Inorder Traversal",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "trees-bst:binary-tree-preorder-traversal",
+      "topicId": "trees-bst",
+      "title": "Binary Tree Preorder Traversal",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "trees-bst:binary-tree-postorder-traversal",
+      "topicId": "trees-bst",
+      "title": "Binary Tree Postorder Traversal",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "trees-bst:maximum-depth-of-binary-tree",
+      "topicId": "trees-bst",
+      "title": "Maximum Depth of Binary Tree",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "trees-bst:minimum-depth-of-binary-tree",
+      "topicId": "trees-bst",
+      "title": "Minimum Depth of Binary Tree",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "trees-bst:invert-binary-tree",
+      "topicId": "trees-bst",
+      "title": "Invert Binary Tree",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "trees-bst:same-tree",
+      "topicId": "trees-bst",
+      "title": "Same Tree",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "trees-bst:symmetric-tree",
+      "topicId": "trees-bst",
+      "title": "Symmetric Tree",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "trees-bst:balanced-binary-tree",
+      "topicId": "trees-bst",
+      "title": "Balanced Binary Tree",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "trees-bst:diameter-of-binary-tree",
+      "topicId": "trees-bst",
+      "title": "Diameter of Binary Tree",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "trees-bst:binary-tree-level-order-traversal",
+      "topicId": "trees-bst",
+      "title": "Binary Tree Level Order Traversal",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "trees-bst:binary-tree-right-side-view",
+      "topicId": "trees-bst",
+      "title": "Binary Tree Right Side View",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "trees-bst:path-sum",
+      "topicId": "trees-bst",
+      "title": "Path Sum",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "trees-bst:validate-binary-search-tree",
+      "topicId": "trees-bst",
+      "title": "Validate Binary Search Tree",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "trees-bst:search-in-a-bst",
+      "topicId": "trees-bst",
+      "title": "Search in a BST",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "trees-bst:insert-into-a-bst",
+      "topicId": "trees-bst",
+      "title": "Insert into a BST",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "trees-bst:delete-node-in-a-bst",
+      "topicId": "trees-bst",
+      "title": "Delete Node in a BST",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "trees-bst:lowest-common-ancestor",
+      "topicId": "trees-bst",
+      "title": "Lowest Common Ancestor",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "trees-bst:kth-smallest-element-in-a-bst",
+      "topicId": "trees-bst",
+      "title": "Kth Smallest Element in a BST",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "heaps:implement-min-heap",
+      "topicId": "heaps",
+      "title": "Implement Min Heap",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "heaps:implement-max-heap",
+      "topicId": "heaps",
+      "title": "Implement Max Heap",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "heaps:kth-largest-element-in-an-array",
+      "topicId": "heaps",
+      "title": "Kth Largest Element in an Array",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "heaps:kth-smallest-element",
+      "topicId": "heaps",
+      "title": "Kth Smallest Element",
+      "aliases": [
+        "Kth Smallest Element in an Array"
+      ],
+      "kind": "programming"
+    },
+    {
+      "id": "heaps:top-k-frequent-elements",
+      "topicId": "heaps",
+      "title": "Top K Frequent Elements",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "heaps:k-closest-points-to-origin",
+      "topicId": "heaps",
+      "title": "K Closest Points to Origin",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "heaps:last-stone-weight",
+      "topicId": "heaps",
+      "title": "Last Stone Weight",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "heaps:find-k-closest-elements",
+      "topicId": "heaps",
+      "title": "Find K Closest Elements",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "heaps:merge-k-sorted-arrays",
+      "topicId": "heaps",
+      "title": "Merge K Sorted Arrays",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "heaps:task-scheduler",
+      "topicId": "heaps",
+      "title": "Task Scheduler",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "heaps:reorganize-string",
+      "topicId": "heaps",
+      "title": "Reorganize String",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "backtracking:subsets",
+      "topicId": "backtracking",
+      "title": "Subsets",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "backtracking:subsets-ii",
+      "topicId": "backtracking",
+      "title": "Subsets II",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "backtracking:permutations",
+      "topicId": "backtracking",
+      "title": "Permutations",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "backtracking:permutations-ii",
+      "topicId": "backtracking",
+      "title": "Permutations II",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "backtracking:combination-sum",
+      "topicId": "backtracking",
+      "title": "Combination Sum",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "backtracking:combination-sum-ii",
+      "topicId": "backtracking",
+      "title": "Combination Sum II",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "backtracking:letter-combinations-of-a-phone-number",
+      "topicId": "backtracking",
+      "title": "Letter Combinations of a Phone Number",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "backtracking:generate-parentheses",
+      "topicId": "backtracking",
+      "title": "Generate Parentheses",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "backtracking:word-search",
+      "topicId": "backtracking",
+      "title": "Word Search",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "backtracking:palindrome-partitioning",
+      "topicId": "backtracking",
+      "title": "Palindrome Partitioning",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "backtracking:rat-in-a-maze",
+      "topicId": "backtracking",
+      "title": "Rat in a Maze",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "greedy:assign-cookies",
+      "topicId": "greedy",
+      "title": "Assign Cookies",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "greedy:activity-selection",
+      "topicId": "greedy",
+      "title": "Activity Selection",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "greedy:jump-game",
+      "topicId": "greedy",
+      "title": "Jump Game",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "greedy:jump-game-ii",
+      "topicId": "greedy",
+      "title": "Jump Game II",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "greedy:gas-station",
+      "topicId": "greedy",
+      "title": "Gas Station",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "greedy:non-overlapping-intervals",
+      "topicId": "greedy",
+      "title": "Non-overlapping Intervals",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "greedy:merge-intervals",
+      "topicId": "greedy",
+      "title": "Merge Intervals",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "greedy:insert-interval",
+      "topicId": "greedy",
+      "title": "Insert Interval",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "greedy:minimum-number-of-arrows-to-burst-balloons",
+      "topicId": "greedy",
+      "title": "Minimum Number of Arrows to Burst Balloons",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "greedy:fractional-knapsack",
+      "topicId": "greedy",
+      "title": "Fractional Knapsack",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "greedy:minimum-platforms",
+      "topicId": "greedy",
+      "title": "Minimum Platforms",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "graphs:implement-graph-using-adjacency-list",
+      "topicId": "graphs",
+      "title": "Implement Graph Using Adjacency List",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "graphs:breadth-first-search",
+      "topicId": "graphs",
+      "title": "Breadth-First Search",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "graphs:depth-first-search",
+      "topicId": "graphs",
+      "title": "Depth-First Search",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "graphs:number-of-islands",
+      "topicId": "graphs",
+      "title": "Number of Islands",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "graphs:flood-fill",
+      "topicId": "graphs",
+      "title": "Flood Fill",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "graphs:clone-graph",
+      "topicId": "graphs",
+      "title": "Clone Graph",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "graphs:rotting-oranges",
+      "topicId": "graphs",
+      "title": "Rotting Oranges",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "graphs:number-of-provinces",
+      "topicId": "graphs",
+      "title": "Number of Provinces",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "graphs:detect-cycle-in-an-undirected-graph",
+      "topicId": "graphs",
+      "title": "Detect Cycle in an Undirected Graph",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "graphs:detect-cycle-in-a-directed-graph",
+      "topicId": "graphs",
+      "title": "Detect Cycle in a Directed Graph",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "graphs:is-graph-bipartite",
+      "topicId": "graphs",
+      "title": "Is Graph Bipartite?",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "graphs:number-of-connected-components",
+      "topicId": "graphs",
+      "title": "Number of Connected Components",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "graphs:surrounded-regions",
+      "topicId": "graphs",
+      "title": "Surrounded Regions",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "graphs:pacific-atlantic-water-flow",
+      "topicId": "graphs",
+      "title": "Pacific Atlantic Water Flow",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "dynamic-programming:climbing-stairs",
+      "topicId": "dynamic-programming",
+      "title": "Climbing Stairs",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "dynamic-programming:min-cost-climbing-stairs",
+      "topicId": "dynamic-programming",
+      "title": "Min Cost Climbing Stairs",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "dynamic-programming:house-robber",
+      "topicId": "dynamic-programming",
+      "title": "House Robber",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "dynamic-programming:house-robber-ii",
+      "topicId": "dynamic-programming",
+      "title": "House Robber II",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "dynamic-programming:coin-change",
+      "topicId": "dynamic-programming",
+      "title": "Coin Change",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "dynamic-programming:coin-change-ii",
+      "topicId": "dynamic-programming",
+      "title": "Coin Change II",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "dynamic-programming:unique-paths",
+      "topicId": "dynamic-programming",
+      "title": "Unique Paths",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "dynamic-programming:unique-paths-ii",
+      "topicId": "dynamic-programming",
+      "title": "Unique Paths II",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "dynamic-programming:minimum-path-sum",
+      "topicId": "dynamic-programming",
+      "title": "Minimum Path Sum",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "dynamic-programming:triangle-minimum-path-sum",
+      "topicId": "dynamic-programming",
+      "title": "Triangle Minimum Path Sum",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "dynamic-programming:partition-equal-subset-sum",
+      "topicId": "dynamic-programming",
+      "title": "Partition Equal Subset Sum",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "dynamic-programming:target-sum",
+      "topicId": "dynamic-programming",
+      "title": "Target Sum",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "dynamic-programming:0-1-knapsack",
+      "topicId": "dynamic-programming",
+      "title": "0/1 Knapsack",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "dynamic-programming:unbounded-knapsack",
+      "topicId": "dynamic-programming",
+      "title": "Unbounded Knapsack",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "dynamic-programming:longest-increasing-subsequence",
+      "topicId": "dynamic-programming",
+      "title": "Longest Increasing Subsequence",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "dynamic-programming:longest-common-subsequence",
+      "topicId": "dynamic-programming",
+      "title": "Longest Common Subsequence",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "dynamic-programming:longest-palindromic-subsequence",
+      "topicId": "dynamic-programming",
+      "title": "Longest Palindromic Subsequence",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "dynamic-programming:edit-distance",
+      "topicId": "dynamic-programming",
+      "title": "Edit Distance",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "dynamic-programming:word-break",
+      "topicId": "dynamic-programming",
+      "title": "Word Break",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "dynamic-programming:decode-ways",
+      "topicId": "dynamic-programming",
+      "title": "Decode Ways",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "dynamic-programming:maximum-product-subarray",
+      "topicId": "dynamic-programming",
+      "title": "Maximum Product Subarray",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "dynamic-programming:best-time-to-buy-and-sell-stock-with-cooldown",
+      "topicId": "dynamic-programming",
+      "title": "Best Time to Buy and Sell Stock with Cooldown",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "dynamic-programming:best-time-to-buy-and-sell-stock-with-transaction-fee",
+      "topicId": "dynamic-programming",
+      "title": "Best Time to Buy and Sell Stock with Transaction Fee",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "dynamic-programming:distinct-subsequences",
+      "topicId": "dynamic-programming",
+      "title": "Distinct Subsequences",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "dynamic-programming:matrix-chain-multiplication",
+      "topicId": "dynamic-programming",
+      "title": "Matrix Chain Multiplication",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "dynamic-programming:burst-balloons",
+      "topicId": "dynamic-programming",
+      "title": "Burst Balloons",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "dynamic-programming:palindrome-partitioning-ii",
+      "topicId": "dynamic-programming",
+      "title": "Palindrome Partitioning II",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "dynamic-programming:interleaving-string",
+      "topicId": "dynamic-programming",
+      "title": "Interleaving String",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "advanced-graphs:course-schedule",
+      "topicId": "advanced-graphs",
+      "title": "Course Schedule",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "advanced-graphs:course-schedule-ii",
+      "topicId": "advanced-graphs",
+      "title": "Course Schedule II",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "advanced-graphs:network-delay-time",
+      "topicId": "advanced-graphs",
+      "title": "Network Delay Time",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "advanced-graphs:cheapest-flights-within-k-stops",
+      "topicId": "advanced-graphs",
+      "title": "Cheapest Flights Within K Stops",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "advanced-graphs:word-ladder",
+      "topicId": "advanced-graphs",
+      "title": "Word Ladder",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "advanced-graphs:word-ladder-ii",
+      "topicId": "advanced-graphs",
+      "title": "Word Ladder II",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "advanced-graphs:min-cost-to-connect-all-points",
+      "topicId": "advanced-graphs",
+      "title": "Min Cost to Connect All Points",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "advanced-graphs:alien-dictionary",
+      "topicId": "advanced-graphs",
+      "title": "Alien Dictionary",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "advanced-graphs:shortest-path-in-a-binary-matrix",
+      "topicId": "advanced-graphs",
+      "title": "Shortest Path in a Binary Matrix",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "advanced-graphs:path-with-minimum-effort",
+      "topicId": "advanced-graphs",
+      "title": "Path With Minimum Effort",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "advanced-graphs:dijkstra-implementation",
+      "topicId": "advanced-graphs",
+      "title": "Dijkstra Implementation",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "advanced-graphs:bellman-ford-implementation",
+      "topicId": "advanced-graphs",
+      "title": "Bellman-Ford Implementation",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "advanced-graphs:floyd-warshall-implementation",
+      "topicId": "advanced-graphs",
+      "title": "Floyd-Warshall Implementation",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "advanced-graphs:minimum-spanning-tree",
+      "topicId": "advanced-graphs",
+      "title": "Minimum Spanning Tree",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "advanced-graphs:critical-connections-in-a-network",
+      "topicId": "advanced-graphs",
+      "title": "Critical Connections in a Network",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "advanced-graphs:find-eventual-safe-states",
+      "topicId": "advanced-graphs",
+      "title": "Find Eventual Safe States",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "advanced-graphs:strongly-connected-components",
+      "topicId": "advanced-graphs",
+      "title": "Strongly Connected Components",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "advanced-trees-tries:serialize-and-deserialize-binary-tree",
+      "topicId": "advanced-trees-tries",
+      "title": "Serialize and Deserialize Binary Tree",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "advanced-trees-tries:construct-binary-tree-from-preorder-and-inorder-traversal",
+      "topicId": "advanced-trees-tries",
+      "title": "Construct Binary Tree from Preorder and Inorder Traversal",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "advanced-trees-tries:binary-tree-maximum-path-sum",
+      "topicId": "advanced-trees-tries",
+      "title": "Binary Tree Maximum Path Sum",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "advanced-trees-tries:flatten-binary-tree-to-linked-list",
+      "topicId": "advanced-trees-tries",
+      "title": "Flatten Binary Tree to Linked List",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "advanced-trees-tries:recover-binary-search-tree",
+      "topicId": "advanced-trees-tries",
+      "title": "Recover Binary Search Tree",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "advanced-trees-tries:all-nodes-distance-k-in-binary-tree",
+      "topicId": "advanced-trees-tries",
+      "title": "All Nodes Distance K in Binary Tree",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "advanced-trees-tries:implement-trie",
+      "topicId": "advanced-trees-tries",
+      "title": "Implement Trie",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "advanced-trees-tries:design-add-and-search-words",
+      "topicId": "advanced-trees-tries",
+      "title": "Design Add and Search Words",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "advanced-trees-tries:word-search-ii",
+      "topicId": "advanced-trees-tries",
+      "title": "Word Search II",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "advanced-trees-tries:replace-words",
+      "topicId": "advanced-trees-tries",
+      "title": "Replace Words",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "advanced-trees-tries:maximum-xor-of-two-numbers",
+      "topicId": "advanced-trees-tries",
+      "title": "Maximum XOR of Two Numbers",
+      "aliases": [
+        "Maximum XOR of Two Numbers in an Array"
+      ],
+      "kind": "programming"
+    },
+    {
+      "id": "dsu:implement-disjoint-set-union",
+      "topicId": "dsu",
+      "title": "Implement Disjoint Set Union",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "dsu:redundant-connection",
+      "topicId": "dsu",
+      "title": "Redundant Connection",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "dsu:accounts-merge",
+      "topicId": "dsu",
+      "title": "Accounts Merge",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "dsu:number-of-provinces-using-dsu",
+      "topicId": "dsu",
+      "title": "Number of Provinces Using DSU",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "dsu:number-of-operations-to-make-network-connected",
+      "topicId": "dsu",
+      "title": "Number of Operations to Make Network Connected",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "dsu:most-stones-removed-with-same-row-or-column",
+      "topicId": "dsu",
+      "title": "Most Stones Removed with Same Row or Column",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "dsu:number-of-islands-ii",
+      "topicId": "dsu",
+      "title": "Number of Islands II",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "dsu:satisfiability-of-equality-equations",
+      "topicId": "dsu",
+      "title": "Satisfiability of Equality Equations",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "bit-manipulation:single-number",
+      "topicId": "bit-manipulation",
+      "title": "Single Number",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "bit-manipulation:single-number-ii",
+      "topicId": "bit-manipulation",
+      "title": "Single Number II",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "bit-manipulation:single-number-iii",
+      "topicId": "bit-manipulation",
+      "title": "Single Number III",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "bit-manipulation:counting-bits",
+      "topicId": "bit-manipulation",
+      "title": "Counting Bits",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "bit-manipulation:number-of-1-bits",
+      "topicId": "bit-manipulation",
+      "title": "Number of 1 Bits",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "bit-manipulation:reverse-bits",
+      "topicId": "bit-manipulation",
+      "title": "Reverse Bits",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "bit-manipulation:power-of-two",
+      "topicId": "bit-manipulation",
+      "title": "Power of Two",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "bit-manipulation:missing-number-using-xor",
+      "topicId": "bit-manipulation",
+      "title": "Missing Number Using XOR",
+      "aliases": [
+        "Missing Number"
+      ],
+      "kind": "programming"
+    },
+    {
+      "id": "bit-manipulation:sum-of-two-integers",
+      "topicId": "bit-manipulation",
+      "title": "Sum of Two Integers",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "bit-manipulation:maximum-xor",
+      "topicId": "bit-manipulation",
+      "title": "Maximum XOR",
+      "aliases": [
+        "Maximum XOR of Two Numbers in an Array"
+      ],
+      "kind": "programming"
+    },
+    {
+      "id": "bit-manipulation:generate-subsets-using-bitmasking",
+      "topicId": "bit-manipulation",
+      "title": "Generate Subsets Using Bitmasking",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "range-structures:implement-segment-tree",
+      "topicId": "range-structures",
+      "title": "Implement Segment Tree",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "range-structures:implement-fenwick-tree",
+      "topicId": "range-structures",
+      "title": "Implement Fenwick Tree",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "range-structures:range-sum-query-mutable",
+      "topicId": "range-structures",
+      "title": "Range Sum Query \u2014 Mutable",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "range-structures:range-minimum-query",
+      "topicId": "range-structures",
+      "title": "Range Minimum Query",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "range-structures:range-maximum-query",
+      "topicId": "range-structures",
+      "title": "Range Maximum Query",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "range-structures:count-of-smaller-numbers-after-self",
+      "topicId": "range-structures",
+      "title": "Count of Smaller Numbers After Self",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "range-structures:count-inversions",
+      "topicId": "range-structures",
+      "title": "Count Inversions",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "range-structures:range-updates-using-lazy-propagation",
+      "topicId": "range-structures",
+      "title": "Range Updates Using Lazy Propagation",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "range-structures:range-sum-after-updates",
+      "topicId": "range-structures",
+      "title": "Range Sum After Updates",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "advanced-greedy:job-sequencing-with-deadlines",
+      "topicId": "advanced-greedy",
+      "title": "Job Sequencing with Deadlines",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "advanced-greedy:minimum-cost-to-connect-ropes",
+      "topicId": "advanced-greedy",
+      "title": "Minimum Cost to Connect Ropes",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "advanced-greedy:minimum-refueling-stops",
+      "topicId": "advanced-greedy",
+      "title": "Minimum Refueling Stops",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "advanced-greedy:candy-distribution",
+      "topicId": "advanced-greedy",
+      "title": "Candy Distribution",
+      "aliases": [
+        "Candy"
+      ],
+      "kind": "programming"
+    },
+    {
+      "id": "advanced-greedy:minimum-number-of-taps-to-water-a-garden",
+      "topicId": "advanced-greedy",
+      "title": "Minimum Number of Taps to Water a Garden",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "advanced-greedy:ipo-capital-maximization",
+      "topicId": "advanced-greedy",
+      "title": "IPO Capital Maximization",
+      "aliases": [
+        "IPO"
+      ],
+      "kind": "programming"
+    },
+    {
+      "id": "advanced-greedy:course-schedule-iii",
+      "topicId": "advanced-greedy",
+      "title": "Course Schedule III",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "mixed-patterns:median-of-two-sorted-arrays",
+      "topicId": "mixed-patterns",
+      "title": "Median of Two Sorted Arrays",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "mixed-patterns:trapping-rain-water",
+      "topicId": "mixed-patterns",
+      "title": "Trapping Rain Water",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "mixed-patterns:minimum-window-substring",
+      "topicId": "mixed-patterns",
+      "title": "Minimum Window Substring",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "mixed-patterns:sliding-window-maximum",
+      "topicId": "mixed-patterns",
+      "title": "Sliding Window Maximum",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "mixed-patterns:largest-rectangle-in-histogram",
+      "topicId": "mixed-patterns",
+      "title": "Largest Rectangle in Histogram",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "mixed-patterns:merge-k-sorted-lists",
+      "topicId": "mixed-patterns",
+      "title": "Merge K Sorted Lists",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "mixed-patterns:find-median-from-data-stream",
+      "topicId": "mixed-patterns",
+      "title": "Find Median from Data Stream",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "mixed-patterns:n-queens",
+      "topicId": "mixed-patterns",
+      "title": "N-Queens",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "mixed-patterns:sudoku-solver",
+      "topicId": "mixed-patterns",
+      "title": "Sudoku Solver",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "mixed-patterns:count-of-range-sum",
+      "topicId": "mixed-patterns",
+      "title": "Count of Range Sum",
+      "aliases": [],
+      "kind": "programming"
+    },
+    {
+      "id": "complexity:constant-linear",
+      "topicId": "complexity",
+      "title": "Constant linear complexity understanding",
+      "aliases": [],
+      "kind": "mcq"
+    },
+    {
+      "id": "complexity:quadratic",
+      "topicId": "complexity",
+      "title": "Quadratic complexity understanding",
+      "aliases": [],
+      "kind": "mcq"
+    },
+    {
+      "id": "complexity:logarithmic",
+      "topicId": "complexity",
+      "title": "Logarithmic complexity understanding",
+      "aliases": [],
+      "kind": "mcq"
+    },
+    {
+      "id": "complexity:nested-loop-analysis",
+      "topicId": "complexity",
+      "title": "Nested loop analysis complexity understanding",
+      "aliases": [],
+      "kind": "mcq"
+    },
+    {
+      "id": "complexity:auxiliary-space",
+      "topicId": "complexity",
+      "title": "Auxiliary space complexity understanding",
+      "aliases": [],
+      "kind": "mcq"
+    },
+    {
+      "id": "complexity:algorithm-comparison",
+      "topicId": "complexity",
+      "title": "Algorithm comparison complexity understanding",
+      "aliases": [],
+      "kind": "mcq"
+    }
+  ]
+}

@@ -86,6 +86,14 @@ const questionSnapshotSchema = new mongoose.Schema(
       ref: 'Question',
       required: true,
     },
+    questionRef: {
+      kind: { type: String, enum: ['global', 'faculty', 'legacy'] },
+      masterQuestionId: { type: String, default: null },
+      facultyQuestionId: { type: mongoose.Schema.Types.ObjectId, default: null },
+      version: { type: Number, min: 1 },
+      contentHash: { type: String, default: null },
+      testSuiteHash: { type: String, default: null },
+    },
     version: {
       type: Number,
       default: 1,

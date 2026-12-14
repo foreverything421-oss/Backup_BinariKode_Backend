@@ -522,7 +522,7 @@ const startAssessment = async (studentId, assessmentId, user) => {
     warningCount: session.warningCount,
     maxWarnings: assessment.proctoringConfig?.maxWarnings ?? 2,
     proctoringConfig: assessment.proctoringConfig,
-    revealFailedTestCase: Boolean(assessment.revealFailedTestCase),
+    revealFailedTestCase: false,
     sections: assessment.sections ? studentSections(assessment.sections) : undefined,
     mcqAnswers: session.mcqAnswers || [],
     questions: questionsPayload,
@@ -663,7 +663,6 @@ const evaluateAssessmentQuestionCode = async (
     language,
     questionOverride: targetQuestion,
     // Teacher opt-in: show the first failing hidden case (input / expected / output) to the student
-    revealHidden: Boolean(assessment.revealFailedTestCase),
   });
 
   const maxQuestionPoints =

@@ -23,6 +23,7 @@ function buildStudentQuestionFilter(student, collegeSettings = {}) {
   const baseFilter = {
     status: QUESTION_STATUS.PUBLISHED,
     isAssessmentOnly: { $ne: true },
+    'learning.pool': { $nin: ['reserved_assessment', 'private_teacher'] },
   };
 
   // If college policy strictly prohibits cross-department practice
@@ -71,7 +72,8 @@ function canStudentSeeQuestion(question, student, collegeSettings = {}) {
   if (!question || !student) return false;
 
   // Must be published and not hidden for assessment
-  if (question.status !== QUESTION_STATUS.PUBLISHED || question.isAssessmentOnly) {
+  if (question.status !== QUESTION_STATUS.PUBLISHED || question.isAssessmentOnly ||
+    ['reserved_assessment', 'private_teacher'].includes(question.learning?.pool)) {
     return false;
   }
 
@@ -85,8 +87,9 @@ function canStudentSeeQuestion(question, student, collegeSettings = {}) {
   }
 
   // If cross-department practice is disabled and departments don't match
-  if (!allowCrossDept && studentDeptId && questionDeptId && studentDeptId !== questionDeptId) {
-    return false;
+  if (!allowCrossDept && studentDeptId) {
+    return studentDeptId === questionDeptId &&
+      [VISIBILITY_SCOPE.COLLEGE, VISIBILITY_SCOPE.DEPARTMENT].includes(scope);
   }
 
   if (scope === VISIBILITY_SCOPE.COLLEGE) {

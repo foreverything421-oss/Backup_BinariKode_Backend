@@ -67,6 +67,8 @@ function request({ method, path, headers = {}, body = null }) {
     port = server.address().port;
     console.log(`E2E test HTTP server running on port ${port} (DB: ${mongoose.connection.name})`);
 
+    // The college is re-created with a new _id every run; drop any cached tenant resolution for its code/slug.
+    await Promise.all(['ati01'].map((k) => require('../src/shared/services/cacheService').del(`tenant:college:${k}`).catch(() => {})));
     await runAsPlatform(async () => {
       // Seed clean isolated test data
       const college = await College.create({
@@ -227,7 +229,9 @@ function request({ method, path, headers = {}, body = null }) {
         body: { sourceCode: 'a,b=map(int,input().split());print(5)', language: 'python' },
       });
       assert.strictEqual(practiceFailHidden.status, 200);
-      const hiddenCase = practiceFailHidden.body.data.testResults.find((t) => t.isHidden);
+      // Current disclosure policy: a failing hidden case is reported only via firstFailedTest, never in testResults.
+      assert.ok(!practiceFailHidden.body.data.testResults.some((t) => t.isHidden), 'hidden cases must not be listed in testResults');
+      const hiddenCase = practiceFailHidden.body.data.firstFailedTest;
       assert.ok(hiddenCase && hiddenCase.passed === false);
       assert.strictEqual(hiddenCase.input, undefined, 'Hidden test case input must be stripped');
       assert.strictEqual(hiddenCase.expectedOutput, undefined, 'Hidden test case expectedOutput must be stripped');
@@ -287,8 +291,11 @@ function request({ method, path, headers = {}, body = null }) {
       assert.strictEqual(examPartialSub.body.data.passedTests, 1);
       assert.strictEqual(examPartialSub.body.data.totalTests, 2);
       assert.strictEqual(examPartialSub.body.data.allPassed, false);
-      const hiddenExamCase = examPartialSub.body.data.testResults.find((t) => t.isHidden);
+      assert.ok(!examPartialSub.body.data.testResults.some((t) => t.isHidden), 'hidden cases must not be listed in testResults');
+      const hiddenExamCase = examPartialSub.body.data.firstFailedTest;
+      assert.ok(hiddenExamCase && hiddenExamCase.isHidden === true && hiddenExamCase.passed === false);
       assert.strictEqual(hiddenExamCase.expectedOutput, undefined, 'Exam Submit Code must not leak hidden expectedOutput');
+      assert.strictEqual(hiddenExamCase.input, undefined, 'Exam Submit Code must not leak hidden input');
 
       // Re-submit corrected code -> all pass
       const examFullSub = await request({
@@ -416,6 +423,7 @@ function request({ method, path, headers = {}, body = null }) {
       console.log('PASS [Security]: CRIT-01, CRIT-05, MED-03, MED-04 checks passed');
     });
   } finally {
+    await require('../src/shared/services/cacheService').del('tenant:college:ati01').catch(() => {});
     if (mongoose.connection.readyState === 1) {
       await mongoose.connection.dropDatabase().catch(() => {});
       await mongoose.disconnect();
