@@ -39,7 +39,7 @@ const verifyQuestionInSandbox = async (questionDef) => {
     if (execRes.status === SUBMISSION_STATUS.RUNTIME_ERROR) {
       return {
         passed: false,
-        error: `[Runtime Error] on Test Case #${i + 1} (${tc.isHidden ? 'Hidden' : 'Public'}):\nInput:\n${tc.input}\nError:\n${execRes.stderr}`,
+        error: `[Runtime Error] on Test Case #${i + 1}.`,
       };
     }
 
@@ -56,7 +56,7 @@ const verifyQuestionInSandbox = async (questionDef) => {
     if (actual !== expected) {
       return {
         passed: false,
-        error: `[Wrong Answer] on Test Case #${i + 1} (${tc.isHidden ? 'Hidden' : 'Public'}):\nInput:\n${tc.input}\nExpected:\n"${expected}"\nActual:\n"${actual}"`,
+        error: `[Wrong Answer] on Test Case #${i + 1}.`,
       };
     }
 
