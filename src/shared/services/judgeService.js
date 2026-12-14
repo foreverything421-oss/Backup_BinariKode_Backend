@@ -3,7 +3,8 @@ const path = require('path');
 const os = require('os');
 const { execFile, spawn } = require('child_process');
 const { LANGUAGE_IDS, SUBMISSION_STATUS } = require('../utils/constants');
-const { enqueueJudgeExecution } = require('./judgeQueue');
+// Loaded lazily: importing the judge helpers (CLI/verification scripts) must not open BullMQ/Redis connections.
+const enqueueJudgeExecution = (...args) => require('./judgeQueue').enqueueJudgeExecution(...args);
 const ApiError = require('../utils/ApiError');
 
 const JUDGE0_API_URL = process.env.JUDGE0_API_URL || 'http://localhost:2358';
@@ -71,7 +72,7 @@ const executeViaJudge0 = async (sourceCode, language, stdin = '', timeLimitMs = 
   const result = await response.json();
   const judgeStatusId = result.status?.id;
 
-  let status = SUBMISSION_STATUS.ACCEPTED;
+  let status = SUBMISSION_STATUS.INTERNAL_ERROR;
   if (judgeStatusId === 3) status = SUBMISSION_STATUS.ACCEPTED;
   else if (judgeStatusId === 4) status = SUBMISSION_STATUS.WRONG_ANSWER;
   else if (judgeStatusId === 5) status = SUBMISSION_STATUS.TIME_LIMIT_EXCEEDED;
@@ -125,9 +126,36 @@ const getExecutionEnv = () => {
   };
 };
 
+
+/**
+ * Wraps a command in a bubblewrap sandbox: no network, no host filesystem (read-only /usr only),
+ * private /tmp, new PID/IPC/UTS namespaces, killed with the parent, plus resource limits.
+ * The local runner refuses to execute at all if bwrap is unavailable.
+ */
+const BWRAP = ['/usr/bin/bwrap', '/bin/bwrap'].find((b) => fs.existsSync(b));
+const PRLIMIT = ['/usr/bin/prlimit', '/bin/prlimit'].find((b) => fs.existsSync(b));
+const sandboxCommand = (command, args, cwd) => {
+  if (!BWRAP) throw new ApiError(503, 'Code execution is temporarily unavailable. Please try again shortly.');
+  const limits = PRLIMIT ? [PRLIMIT, '--cpu=20', '--fsize=67108864', '--nofile=256', '--core=0', '--'] : [];
+  return {
+    command: BWRAP,
+    args: [
+      '--unshare-all', '--die-with-parent', '--new-session', '--clearenv',
+      '--setenv', 'PATH', '/usr/local/bin:/usr/bin:/bin', '--setenv', 'HOME', '/tmp', '--setenv', 'LANG', 'C.UTF-8',
+      '--ro-bind', '/usr', '/usr', '--symlink', 'usr/lib', '/lib', '--symlink', 'usr/lib64', '/lib64',
+      '--symlink', 'usr/bin', '/bin', '--symlink', 'usr/sbin', '/sbin',
+      '--ro-bind-try', '/etc/alternatives', '/etc/alternatives', '--ro-bind-try', '/etc/java-21-openjdk', '/etc/java-21-openjdk',
+      '--ro-bind-try', '/etc/ld.so.cache', '/etc/ld.so.cache',
+      '--proc', '/proc', '--dev', '/dev', '--tmpfs', '/tmp', '--bind', cwd, '/work', '--chdir', '/work',
+      ...limits, command, ...args,
+    ],
+  };
+};
+
 const runCompiler = (bin, args, cwd, timeoutMs = 8000, customEnv) =>
   new Promise((resolve, reject) => {
-    execFile(bin, args, { cwd, timeout: timeoutMs, env: customEnv, maxBuffer: 512 * 1024 }, (err, _stdout, stderr) => {
+    const sb = sandboxCommand(bin, args, cwd);
+    execFile(sb.command, sb.args, { cwd, timeout: timeoutMs, env: customEnv, maxBuffer: 512 * 1024 }, (err, _stdout, stderr) => {
       if (err) return reject({ compile: true, stderr: stderr || err.message });
       resolve();
     });
@@ -251,7 +279,8 @@ const runProcessWithStdin = (command, args, cwd, stdin, timeoutMs, customEnv) =>
     let timedOut = false;
     let outputExceeded = false;
 
-    const child = spawn(command, args, {
+    const sb = sandboxCommand(command, args, cwd);
+    const child = spawn(sb.command, sb.args, {
       cwd,
       env: customEnv || getExecutionEnv(),
       detached: true,
@@ -370,7 +399,9 @@ const runCodeDirect = async (sourceCode, language = 'java', stdin = '', timeLimi
 
   // The local runner executes student code directly on this host (no container, no network isolation).
   // Set REQUIRE_JUDGE0=true wherever a Judge0 sandbox is deployed so code never runs on the API server.
-  if (process.env.REQUIRE_JUDGE0 === 'true') {
+  const trustedLocalExecution = process.env.NODE_ENV === 'test' ||
+    (process.env.NODE_ENV === 'development' && process.env.ALLOW_LOCAL_CODE_EXECUTION === 'true');
+  if (process.env.REQUIRE_JUDGE0 === 'true' || !trustedLocalExecution) {
     throw new ApiError(503, 'Code execution is temporarily unavailable. Please try again shortly.');
   }
 
@@ -401,13 +432,17 @@ const runCode = async (sourceCode, language = 'java', stdin = '', timeLimitMs = 
 
 const getExecutionEngine = async () => {
   const isJudge0Available = await checkJudge0Health();
-  return isJudge0Available ? 'judge0' : 'local-sandbox';
+  return isJudge0Available ? 'judge0' : 'unavailable';
 };
 
 module.exports = {
   runCode,
   runBatch,
   runCodeDirect,
+  runCodeLocallyForValidation: async (...args) => {
+    if (process.env.NODE_ENV !== 'test') throw new Error('Local validation requires test environment');
+    return executeLocally(...args);
+  },
   checkJudge0Health,
   getExecutionEngine,
 };

@@ -16,9 +16,15 @@ const PORT = process.env.PORT || 5000;
 
 const startServer = async () => {
   await connectDB();
-  // Ensure bookmark uniqueness is enforced before accepting concurrent saves.
-  await require('./src/models/SavedQuestion').createIndexes();
-  await require('./src/models/AuthorizedEmail').createIndexes();
+  // Index builds never run implicitly against a shared database (a differing live index raises IndexKeySpecsConflict
+  // and used to crash startup). Reviewed changes go through src/scripts/question-manager/pipeline/sharedBankIndexes.js.
+  // Opt in for a disposable local database only: MONGOOSE_AUTO_INDEX=true.
+  if (process.env.MONGOOSE_AUTO_INDEX === 'true') {
+    await require('./src/models/SavedQuestion').createIndexes();
+    await require('./src/models/AuthorizedEmail').createIndexes();
+  } else {
+    console.log('ℹ️  Automatic index creation is disabled (MONGOOSE_AUTO_INDEX!=true); existing indexes are untouched.');
+  }
 
   const server = app.listen(PORT, () => {
     console.log(`🚀 Server running on http://localhost:${PORT}`);
