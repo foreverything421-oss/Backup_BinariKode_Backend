@@ -5,3 +5,6 @@ dist/
 .DS_Store
 coverage/
 dump.rdb
+
+# Restricted local artifacts: production backups, snapshots, run reports, inventories (contain student data / IDs; never commit).
+server/.local/
