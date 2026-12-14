@@ -9,5 +9,6 @@ nixPkgs = [
   "...",
   "jdk21",
   "python3",
-  "gcc"
+  "gcc",
+  "bubblewrap"
 ]
