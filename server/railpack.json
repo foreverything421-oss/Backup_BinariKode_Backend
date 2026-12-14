@@ -4,14 +4,16 @@
     "...",
     "default-jdk-headless",
     "python3",
-    "g++"
+    "g++",
+    "bubblewrap"
   ],
   "deploy": {
     "aptPackages": [
       "...",
       "default-jdk-headless",
       "python3",
-      "g++"
+      "g++",
+    "bubblewrap"
     ]
   }
 }
