@@ -1,21 +1,23 @@
 import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/auth/hooks/useAuth';
 import api from '@/shared/services/api';
 import QuestionFormPage from '@/teacher/features/question-management/pages/QuestionFormPage';
 import toast from 'react-hot-toast';
+import QuestionClassificationEditor from './components/QuestionClassificationEditor';
 
 const questionService = {
   getQuestion: id => api.get(`/platform/questions/${id}`),
   updateQuestion: (id, data) => api.patch(`/platform/questions/${id}`, data),
 };
 export function PlatformQuestionForm() {
+  const { id } = useParams();
   const { user } = useAuth();
   const [params] = useSearchParams();
   if (user?.role !== 'super_admin') return <p>Super admin access required.</p>;
-  return <QuestionFormPage basePath="/admin/questions" questionService={{ ...questionService,
+  return <div className="space-y-6"><QuestionFormPage basePath="/admin/questions" questionService={{ ...questionService,
     createQuestion: data => api.post('/platform/questions', { ...data, collegeId: params.get('collegeId') }),
-  }} />;
+  }} />{id && <QuestionClassificationEditor key={id} questionId={id} />}</div>;
 }
 export default function PlatformQuestionsPage() {
   const { user } = useAuth();
@@ -32,6 +34,16 @@ export default function PlatformQuestionsPage() {
   const [result, setResult] = useState(null);
   const [error, setError] = useState(false);
   const [revision, setRevision] = useState(0);
+  const [taxonomy, setTaxonomy] = useState(null);
+  const [filters, setFilters] = useState({ level: '', topic: '', subtopic: '', pool: '', reviewStatus: '', missingMetadata: '' });
+  const filter = (field, value) => { setPage(1); setFilters(previous => ({ ...previous, [field]: value, ...(field === 'level' ? { topic: '', subtopic: '' } : field === 'topic' ? { subtopic: '' } : {}) })); };
+  useEffect(() => {
+    if (user?.role !== 'super_admin') return;
+    let cancelled = false;
+    api.get('/platform/questions/taxonomy').then(({ data }) => { if (!cancelled) setTaxonomy(data.data); })
+      .catch(() => { if (!cancelled) toast.error('Learning filters could not be loaded.'); });
+    return () => { cancelled = true; };
+  }, [user?.role]);
   useEffect(() => {
     if (user?.role !== 'super_admin') return;
     let cancelled = false;
@@ -51,11 +63,11 @@ export default function PlatformQuestionsPage() {
     if (user?.role !== 'super_admin') return;
     let cancelled = false;
     setResult(null); setError(false);
-    const timer = setTimeout(() => api.get('/platform/questions', { params: { collegeId: collegeId || undefined, search, page, limit: 25 } })
+    const timer = setTimeout(() => api.get('/platform/questions', { params: { collegeId: collegeId || undefined, search, page, limit: 25, ...Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== '')) } })
       .then(({ data }) => { if (!cancelled) setResult(data.data); })
       .catch(() => { if (!cancelled) setError(true); }), 250);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [collegeId, search, page, revision, user?.role]);
+  }, [collegeId, search, page, revision, user?.role, filters]);
   if (user?.role !== 'super_admin') return <p>Super admin access required.</p>;
   const remove = async id => {
     if (!window.confirm('Delete this question? Questions with submissions will be archived.')) return;
@@ -64,6 +76,7 @@ export default function PlatformQuestionsPage() {
   };
   return <div className="space-y-4">
     <h2 className="text-2xl font-bold">Platform questions</h2>
+    <Link className="btn-secondary" to="/admin/global-questions">Global Question Bank</Link>
     <div className="flex flex-wrap gap-3">
       <select aria-label="College" className="input max-w-xs" value={collegeId} onChange={e => { setCollegeId(e.target.value); setPage(1); }}>
         <option value="">All colleges</option>{colleges.map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
@@ -71,6 +84,18 @@ export default function PlatformQuestionsPage() {
       <input className="input max-w-sm" placeholder="Search questions" value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} />
       {collegeId ? <Link className="btn-primary" to={`/admin/questions/new?collegeId=${collegeId}`}>Add question</Link> : <span className="text-sm self-center">Select a college to add a question.</span>}
     </div>
+    {taxonomy && <div className="flex flex-wrap gap-3" aria-label="Learning classification filters">
+      {[
+        ['level', 'Learning level', taxonomy.officialLevels.map(value => [value, value])],
+        ['topic', 'Topic', taxonomy.topics.filter(item => !filters.level || item.level === filters.level).map(item => [item.id, item.title])],
+        ['subtopic', 'Subtopic', taxonomy.topics.filter(item => (!filters.level || item.level === filters.level) && (!filters.topic || item.id === filters.topic)).flatMap(item => item.subtopics.map(subtopic => [subtopic.id, subtopic.title]))],
+        ['pool', 'Pool', taxonomy.pools.map(value => [value, value.replaceAll('_', ' ')])],
+        ['reviewStatus', 'Classification review', [['draft', 'Draft'], ['reviewed', 'Reviewed']]],
+        ['missingMetadata', 'Metadata', [['true', 'Missing classification']]],
+      ].map(([field, label, options]) => <label key={field} className="text-sm">{label}<select className="input block max-w-xs" value={filters[field]} onChange={event => filter(field, event.target.value)}>
+        <option value="">All</option>{options.map(([value, title]) => <option key={value} value={value}>{title}</option>)}
+      </select></label>)}
+    </div>}
     {error ? <button className="btn-secondary" onClick={() => setRevision(n => n + 1)}>Loading failed — retry</button> : !result ? <p>Loading questions…</p> : <>
       {result.questions.length === 0 && <p>No questions found.</p>}
       {result.questions.map(q => <div key={q._id} className="card p-4 flex items-center justify-between gap-3">

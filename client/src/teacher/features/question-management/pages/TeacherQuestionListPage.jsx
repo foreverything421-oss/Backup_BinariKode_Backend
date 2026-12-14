@@ -142,6 +142,7 @@ const TenantQuestionListPage = () => {
 
       {/* Dual Tabs: My Questions vs All Questions */}
       <div className="flex items-center gap-2 border-b border-[#e0dbce] dark:border-[#292524] pb-2">
+        <Link to="/teacher/global-questions" className="btn-secondary btn-sm">Global Question Bank · read-only</Link>
         <button
           onClick={() => setScopeTab('me')}
           className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold font-ibm-sans transition-colors cursor-pointer flex items-center gap-1.5 ${

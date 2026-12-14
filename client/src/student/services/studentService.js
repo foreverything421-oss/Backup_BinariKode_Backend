@@ -6,6 +6,7 @@ export const studentService = {
   saveQuestion: (id) => api.put(`/student/solve-later/${id}`),
   removeSavedQuestion: (id) => api.delete(`/student/solve-later/${id}`),
   getDashboardMetrics: () => api.get('/student/dashboard/metrics'),
+  getDashboardInsights: () => api.get('/student/dashboard/insights'),
   getQuestions: (params) => api.get('/questions', { params }),
   getQuestion: (id) => api.get(`/questions/${id}`),
   runCode: (id, data) => api.post(`/questions/${id}/run`, data),

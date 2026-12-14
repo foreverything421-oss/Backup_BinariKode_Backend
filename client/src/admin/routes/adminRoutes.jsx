@@ -1,6 +1,7 @@
 import MicroHubPage from '../features/micro-hub/MicroHubPage';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import PlatformQuestionsPage, { PlatformQuestionForm } from '../features/questions/PlatformQuestionsPage';
+import GlobalQuestionsPage, { GlobalQuestionEditor } from '../features/questions/GlobalQuestionsPage';
 import NotificationsPage from '@/shared/pages/NotificationsPage';
 import DashboardLayout from '@/shared/layout/DashboardLayout';
 import AdminDashboardPage from '../features/dashboard/pages/AdminDashboardPage';
@@ -17,6 +18,9 @@ export const AdminRoutes = () => (
       <Route path="/micro-hub" element={<Navigate to="/admin" replace />} />
       <Route path="/organizations/:id/team" element={<MicroHubPage />} />
       <Route path="/questions" element={<PlatformQuestionsPage />} />
+      <Route path="/global-questions" element={<GlobalQuestionsPage />} />
+      <Route path="/global-questions/new" element={<GlobalQuestionEditor />} />
+      <Route path="/global-questions/:id/edit" element={<GlobalQuestionEditor />} />
       <Route path="/questions/new" element={<PlatformQuestionForm />} />
       <Route path="/questions/:id/edit" element={<PlatformQuestionForm />} />
       <Route path="/" element={<AdminDashboardPage />} />

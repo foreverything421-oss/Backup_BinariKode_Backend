@@ -6,6 +6,7 @@ export const teacherService = {
   getStudentQuestionActivity: (id, params) => api.get(`/teacher/students/${id}/question-activity`, { params }),
   createQuestion: (data) => api.post('/teacher/questions', data),
   getMyQuestions: (params) => api.get('/teacher/questions', { params }),
+  getGlobalQuestionBank: (params) => api.get('/teacher/questions/global-bank', { params }),
   getQuestionTags: () => api.get('/teacher/questions/tags'),
   getQuestion: (id) => api.get(`/teacher/questions/${id}`),
   updateQuestion: (id, data) => api.patch(`/teacher/questions/${id}`, data),

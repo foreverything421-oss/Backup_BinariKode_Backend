@@ -2,8 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Bookmark, Terminal, LayoutDashboard, Users, BookOpen, ClipboardList,
-  LogOut, ChevronRight, Shield, FileCheck, Building2,
-  Sun, Moon, Settings, X, Check, ChevronUp
+  LogOut, ChevronRight, Shield, FileCheck, Building2, Sun, Moon, Settings, X, Check, ChevronUp
 } from 'lucide-react';
 import { LogoBadge } from '@/shared/components/Logo';
 import { useAuth } from '@/auth/hooks/useAuth';
@@ -48,10 +47,10 @@ const NAV_ITEMS = {
   ],
   student: [
     { to: '/student', icon: LayoutDashboard, label: 'Dashboard', exact: true },
+    { to: '/student/practice', icon: BookOpen, label: 'Practice' },
     { to: '/student/tests', icon: FileCheck, label: 'Assessments' },
-    { to: '/student/questions', icon: BookOpen, label: 'Questions' },
     { to: '/student/submissions', icon: ClipboardList, label: 'My Submissions' },
-    { to: '/student/solve-later', icon: Bookmark, label: 'Solve later' },
+    { to: '/student/solve-later', icon: Bookmark, label: 'Solve Later' },
   ],
 };
 
@@ -87,10 +86,10 @@ const Sidebar = ({ open = false, onClose = () => {} }) => {
     { to: '/admin', icon: LayoutDashboard, label: 'Dashboard', exact: true },
     { to: '/teacher/tests', icon: FileCheck, label: 'Assessments' },
     { to: '/teacher/questions', icon: BookOpen, label: 'Questions' },
-  ] : (NAV_ITEMS[user?.role] || []).filter((item) => user?.tenantKind !== 'micro_hub' || !['/student/questions', '/student/solve-later'].includes(item.to));
+  ] : (NAV_ITEMS[user?.role] || []).filter((item) => user?.tenantKind !== 'micro_hub' || !['/student/questions', '/student/practice', '/student/solve-later'].includes(item.to));
 
   const isActive = (to, exact) =>
-    exact ? location.pathname === to : location.pathname.startsWith(to);
+    exact ? location.pathname === to : location.pathname.startsWith(to) || (to === '/student/practice' && location.pathname.startsWith('/student/questions'));
 
   const handleLogout = async () => {
     setLoggingOut(true);

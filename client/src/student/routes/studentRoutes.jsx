@@ -1,4 +1,4 @@
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import SolveLaterPage from '../features/solve-later/pages/SolveLaterPage';
 import NotificationsPage from '@/shared/pages/NotificationsPage';
 import DashboardLayout from '@/shared/layout/DashboardLayout';
@@ -8,15 +8,28 @@ import QuestionDetailPage from '../features/problem-catalog/pages/QuestionDetail
 import MySubmissionsPage from '../features/my-submissions/pages/MySubmissionsPage';
 import StudentAssessmentListPage from '../features/assessments/pages/StudentAssessmentListPage';
 import StudentAssessmentLobbyPage from '../features/assessments/pages/StudentAssessmentLobbyPage';
+import LearningAssessmentPage from '../features/learning/pages/LearningAssessmentPage';
+
+// Old /student/learning links and bookmarks now open Practice → Learning Path (query string and hash are preserved).
+const LegacyLearningRedirect = () => {
+  const { search } = useLocation();
+  const params = new URLSearchParams(search);
+  params.set('tab', 'learning');
+  return <Navigate to={`/student/practice?${params.toString()}`} replace />;
+};
 
 export const StudentRoutes = () => (
   <DashboardLayout>
     <Routes>
       <Route path="/" element={<StudentDashboardPage />} />
+      <Route path="/learning" element={<LegacyLearningRedirect />} />
+      <Route path="/learning/assessment" element={<LearningAssessmentPage />} />
       <Route path="/tests" element={<StudentAssessmentListPage />} />
       <Route path="/assessments" element={<StudentAssessmentListPage />} />
       <Route path="/tests/:id/lobby" element={<StudentAssessmentLobbyPage />} />
       <Route path="/assessments/:id/lobby" element={<StudentAssessmentLobbyPage />} />
+      <Route path="/practice" element={<StudentQuestionListPage />} />
+      <Route path="/practice/:id" element={<QuestionDetailPage />} />
       <Route path="/questions" element={<StudentQuestionListPage />} />
       <Route path="/questions/:id" element={<QuestionDetailPage />} />
       <Route path="/solve-later" element={<SolveLaterPage />} />

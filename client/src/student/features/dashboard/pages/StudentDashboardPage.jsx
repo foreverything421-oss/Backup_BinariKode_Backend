@@ -28,6 +28,7 @@ import {
 import { studentService } from '@/student/services/studentService';
 import { useAuth } from '@/auth/context/AuthContext';
 import EditProfileModal from '@/student/components/EditProfileModal';
+import DashboardInsights, { CodingActivityCard } from '../components/DashboardInsights';
 import toast from 'react-hot-toast';
 
 const CollegeStudentDashboardPage = () => {
@@ -36,6 +37,8 @@ const CollegeStudentDashboardPage = () => {
 
   const [metrics, setMetrics] = useState(null);
   const [recommendedQuestions, setRecommendedQuestions] = useState([]);
+  const [insights, setInsights] = useState(null);
+  const personalized = insights?.learning?.recommendations || [];
   const [loading, setLoading] = useState(true);
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
 
@@ -146,6 +149,88 @@ const CollegeStudentDashboardPage = () => {
     ];
     return list.filter((item) => item.count > 0);
   }, [languages]);
+
+  const recentAcceptedCard = (
+          <div className="card p-5 space-y-4 border border-stone-300 dark:border-[#292524]">
+            <div className="flex items-center justify-between border-b border-stone-300 dark:border-[#292524] pb-3.5">
+              <div>
+                <h3 className="text-base font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2 tracking-tight">
+                  <CheckCircle2 size={18} className="text-emerald-600 dark:text-emerald-400" /> Recent Accepted Solves
+                </h3>
+                <p className="text-xs text-stone-600 dark:text-stone-400 font-medium mt-0.5">
+                  Latest problems successfully verified across Practice and Exam Assessments
+                </p>
+              </div>
+              <Link
+                to="/student/submissions"
+                className="text-xs text-amber-700 dark:text-amber-400 hover:text-amber-800 dark:hover:text-amber-300 font-semibold font-ibm-mono inline-flex items-center gap-1 group"
+              >
+                All submissions <ArrowUpRight size={13} className="group-hover:translate-x-0.5 transition-transform" />
+              </Link>
+            </div>
+
+            {loading ? (
+              <TableRowsSkeleton rows={4} cols={4} />
+            ) : recentAccepted.length === 0 ? (
+              <div className="py-10 text-center text-stone-500 dark:text-stone-400 text-xs font-ibm-mono">
+                No accepted solutions yet. Solve a problem from the catalog or participate in an assessment!
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm font-ibm-sans">
+                  <thead className="text-[11px] uppercase text-stone-700 dark:text-stone-400 font-bold font-ibm-mono border-b border-stone-300 dark:border-[#292524]/70">
+                    <tr>
+                      <th className="py-2.5 px-3">Problem</th>
+                      <th className="py-2.5 px-3 w-24">Difficulty</th>
+                      <th className="py-2.5 px-3 w-36">Source</th>
+                      <th className="py-2.5 px-3 w-24 text-right">Time</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-stone-300 dark:divide-[#292524]/60 font-ibm-sans">
+                    {recentAccepted.map((item) => (
+                      <tr
+                        key={`${item.id}-${item.solvedAt}`}
+                        className="hover:bg-amber-50/40 dark:hover:bg-[#1c1917]/60 transition-colors group"
+                      >
+                        <td className="py-3 px-3">
+                          <Link
+                            to={`/student/questions/${item.id}`}
+                            className="font-semibold text-stone-900 dark:text-stone-100 group-hover:text-amber-700 dark:group-hover:text-amber-400 transition-colors flex items-center gap-1.5"
+                          >
+                            <span>{item.title}</span>
+                            <ArrowRight size={12} className="opacity-0 group-hover:opacity-100 transition-opacity text-amber-600" />
+                          </Link>
+                          {item.language && (
+                            <span className="text-[10px] font-ibm-mono text-stone-600 dark:text-stone-400 font-semibold uppercase mt-0.5 block">
+                              Lang: {item.language}
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3 px-3">
+                          {getDifficultyBadge(item.difficulty)}
+                        </td>
+                        <td className="py-3 px-3 text-xs font-ibm-mono">
+                          {item.source === 'assessment' ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900/40 text-[11px] font-medium truncate max-w-[130px]" title={item.assessmentTitle || 'Assessment'}>
+                              Exam: {item.assessmentTitle || 'Assessment'}
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-400 border border-stone-300 dark:border-stone-700 text-[11px] font-semibold">
+                              Practice
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3 px-3 text-right text-xs font-ibm-mono text-stone-600 dark:text-stone-400 font-medium whitespace-nowrap">
+                          {formatRelativeTime(item.solvedAt)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+  );
 
   return (
     <div className="space-y-6 animate-fade-in font-ibm-sans pb-10">
@@ -625,88 +710,24 @@ const CollegeStudentDashboardPage = () => {
             </div>
           </div>
 
-          {/* Recent Accepted Submissions ("Recent AC" Table / List) */}
-          <div className="card p-5 space-y-4 border border-stone-300 dark:border-[#292524]">
-            <div className="flex items-center justify-between border-b border-stone-300 dark:border-[#292524] pb-3.5">
-              <div>
-                <h3 className="text-base font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2 tracking-tight">
-                  <CheckCircle2 size={18} className="text-emerald-600 dark:text-emerald-400" /> Recent Accepted Solves
-                </h3>
-                <p className="text-xs text-stone-600 dark:text-stone-400 font-medium mt-0.5">
-                  Latest problems successfully verified across Practice and Exam Assessments
-                </p>
-              </div>
-              <Link
-                to="/student/submissions"
-                className="text-xs text-amber-700 dark:text-amber-400 hover:text-amber-800 dark:hover:text-amber-300 font-semibold font-ibm-mono inline-flex items-center gap-1 group"
-              >
-                All submissions <ArrowUpRight size={13} className="group-hover:translate-x-0.5 transition-transform" />
-              </Link>
+          {insights?.heatmap && <CodingActivityCard days={insights.heatmap} />}
+
+          {/* Personalized recommendations replace the general list only when real learning evidence exists */}
+          {personalized.length > 0 ? (
+            <div className="card p-5 space-y-3 border border-stone-300 dark:border-[#292524]">
+              <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100 flex items-center gap-1.5 tracking-tight">
+                <BookOpen size={16} className="text-amber-700 dark:text-amber-400" /> Recommended for you
+              </h3>
+              <ul className="space-y-2">
+                {personalized.map((r) => (
+                  <li key={r.topicId} className="flex items-center justify-between gap-3 text-xs">
+                    <span className="text-stone-700 dark:text-stone-300"><strong className="text-stone-900 dark:text-stone-100">{r.title}</strong> — {r.reason}</span>
+                    <Link to={`/student/practice?tab=all&tag=${encodeURIComponent(r.topicId.replace(/-/g, ' '))}`} className="text-amber-700 dark:text-amber-400 font-semibold shrink-0">Practice</Link>
+                  </li>
+                ))}
+              </ul>
             </div>
-
-            {loading ? (
-              <TableRowsSkeleton rows={4} cols={4} />
-            ) : recentAccepted.length === 0 ? (
-              <div className="py-10 text-center text-stone-500 dark:text-stone-400 text-xs font-ibm-mono">
-                No accepted solutions yet. Solve a problem from the catalog or participate in an assessment!
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm font-ibm-sans">
-                  <thead className="text-[11px] uppercase text-stone-700 dark:text-stone-400 font-bold font-ibm-mono border-b border-stone-300 dark:border-[#292524]/70">
-                    <tr>
-                      <th className="py-2.5 px-3">Problem</th>
-                      <th className="py-2.5 px-3 w-24">Difficulty</th>
-                      <th className="py-2.5 px-3 w-36">Source</th>
-                      <th className="py-2.5 px-3 w-24 text-right">Time</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-stone-300 dark:divide-[#292524]/60 font-ibm-sans">
-                    {recentAccepted.map((item) => (
-                      <tr
-                        key={`${item.id}-${item.solvedAt}`}
-                        className="hover:bg-amber-50/40 dark:hover:bg-[#1c1917]/60 transition-colors group"
-                      >
-                        <td className="py-3 px-3">
-                          <Link
-                            to={`/student/questions/${item.id}`}
-                            className="font-semibold text-stone-900 dark:text-stone-100 group-hover:text-amber-700 dark:group-hover:text-amber-400 transition-colors flex items-center gap-1.5"
-                          >
-                            <span>{item.title}</span>
-                            <ArrowRight size={12} className="opacity-0 group-hover:opacity-100 transition-opacity text-amber-600" />
-                          </Link>
-                          {item.language && (
-                            <span className="text-[10px] font-ibm-mono text-stone-600 dark:text-stone-400 font-semibold uppercase mt-0.5 block">
-                              Lang: {item.language}
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-3 px-3">
-                          {getDifficultyBadge(item.difficulty)}
-                        </td>
-                        <td className="py-3 px-3 text-xs font-ibm-mono">
-                          {item.source === 'assessment' ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900/40 text-[11px] font-medium truncate max-w-[130px]" title={item.assessmentTitle || 'Assessment'}>
-                              Exam: {item.assessmentTitle || 'Assessment'}
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-400 border border-stone-300 dark:border-stone-700 text-[11px] font-semibold">
-                              Practice
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-3 px-3 text-right text-xs font-ibm-mono text-stone-600 dark:text-stone-400 font-medium whitespace-nowrap">
-                          {formatRelativeTime(item.solvedAt)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-
-          {/* Recommended Challenges Row */}
+          ) : (
           <div className="card p-5 space-y-4 border border-stone-300 dark:border-[#292524]">
             <div className="flex items-center justify-between border-b border-stone-300 dark:border-[#292524] pb-3">
               <div>
@@ -766,8 +787,12 @@ const CollegeStudentDashboardPage = () => {
               </div>
             )}
           </div>
+          )}
         </div>
       </div>
+
+      {/* Middle & bottom sections: learning summary, activity, assessments, languages (real backend data) */}
+      <DashboardInsights onInsights={setInsights} recentSlot={recentAcceptedCard} />
 
       {/* Edit Profile Modal */}
       <EditProfileModal

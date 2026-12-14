@@ -78,7 +78,6 @@ const AssessmentForm = ({ targetCollege }) => {
     autoSubmitOnViolations: true,
   });
   // Show students the first failing (even hidden) test case after a failed submit
-  const [revealFailedTestCase, setRevealFailedTestCase] = useState(false);
 
   // Track if initial load is done so draft auto-saver doesn't trigger prematurely
   const initialLoadDone = useRef(false);
@@ -234,7 +233,6 @@ const AssessmentForm = ({ targetCollege }) => {
               autoSubmitOnViolations: t.proctoringConfig.autoSubmitOnViolations ?? true,
             });
           }
-          setRevealFailedTestCase(Boolean(t.revealFailedTestCase));
           if (t.audience) {
             if (t.audience.scope === 'departments') {
               const firstDept = t.audience.departmentIds?.[0]?._id || t.audience.departmentIds?.[0] || '';
@@ -273,7 +271,6 @@ const AssessmentForm = ({ targetCollege }) => {
                 }
                 if (draft.resultsVisibility) setResultsVisibility(draft.resultsVisibility);
                 if (draft.proctoringConfig) setProctoringConfig(draft.proctoringConfig);
-                if (typeof draft.revealFailedTestCase === 'boolean') setRevealFailedTestCase(draft.revealFailedTestCase);
                 if (draft.audienceMode) setAudienceMode(draft.audienceMode);
                 if (draft.selectedDeptId) setSelectedDeptId(draft.selectedDeptId);
                 if (draft.selectedYears) setSelectedYears(draft.selectedYears);
@@ -318,7 +315,6 @@ const AssessmentForm = ({ targetCollege }) => {
       examSections,
       selectedQuestionDetails,
       proctoringConfig,
-      revealFailedTestCase,
       audienceMode,
       selectedDeptId,
       selectedYears,
@@ -338,7 +334,6 @@ const AssessmentForm = ({ targetCollege }) => {
     examSections,
     selectedQuestionDetails,
     proctoringConfig,
-    revealFailedTestCase,
     audienceMode,
     selectedDeptId,
     selectedYears,
@@ -476,7 +471,6 @@ const AssessmentForm = ({ targetCollege }) => {
       ...(examSections ? { sections: examSections, status: targetStatus } : { questions: selectedQuestions }),
       audience,
       proctoringConfig,
-      revealFailedTestCase,
       resultsVisibility,
     };
 
@@ -871,23 +865,9 @@ const AssessmentForm = ({ targetCollege }) => {
               </div>
             </label>
 
-            {/* Reveal first failing test case */}
-            <label className="p-3.5 rounded-lg border border-[#e0dbce] dark:border-[#292524] bg-[#f6f4ee]/50 dark:bg-[#1c1917]/50 flex items-start gap-3 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={revealFailedTestCase}
-                onChange={(e) => setRevealFailedTestCase(e.target.checked)}
-                className="mt-1 h-4 w-4 accent-amber-600 rounded cursor-pointer"
-              />
-              <div>
-                <span className="text-xs font-bold text-stone-900 dark:text-stone-100 block">
-                  Reveal First Failing Test Case
-                </span>
-                <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5 leading-relaxed">
-                  After a failed submit, students see the input, expected output and their output of the first failing case, including hidden ones. Students could collect hidden cases this way, so leave it off for graded exams.
-                </p>
-              </div>
-            </label>
+            <p className="text-xs text-stone-500 dark:text-stone-400">
+              Hidden evaluation cases stay protected in every assessment. Students receive public sample feedback and sanitized verdicts.
+            </p>
           </div>
         </div>
 

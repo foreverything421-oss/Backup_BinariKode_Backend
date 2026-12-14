@@ -2,10 +2,12 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   BookOpen, Search, Terminal, RefreshCw,
-  GraduationCap, Code2, Tag, X
+  GraduationCap, Compass, Layers, Tag, X
 } from 'lucide-react';
 import { studentService } from '@/student/services/studentService';
 import VirtualizedQuestionList, { QuestionRowSkeleton } from '../components/VirtualizedQuestionList';
+import { learningService } from '@/student/services/learningService';
+import LearningPathPanel from '@/student/features/learning/components/LearningPathPanel';
 import toast from 'react-hot-toast';
 
 const PAGE_SIZE = 30;
@@ -30,7 +32,7 @@ const POPULAR_TOPICS = [
   { value: 'fundamentals', label: 'Fundamentals' },
 ];
 
-const StudentQuestionListPage = () => {
+const ProblemList = ({ tab }) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialTag = searchParams.get('tag') || '';
 
@@ -41,7 +43,7 @@ const StudentQuestionListPage = () => {
   const [search, setSearch] = useState('');
   const [difficulty, setDifficulty] = useState('');
   const [selectedTag, setSelectedTag] = useState(initialTag);
-  const [source, setSource] = useState('');
+  const source = tab === 'faculty' ? 'faculty' : '';   // Faculty Questions: institution-scoped; All Problems: everything accessible
 
   const loadMoreRef = useRef(null);
   const isFetchingRef = useRef(false);
@@ -134,50 +136,6 @@ const StudentQuestionListPage = () => {
 
   return (
     <div className="space-y-6 animate-fade-in font-ibm-sans">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-extrabold text-stone-900 dark:text-stone-100 flex items-center gap-2.5 tracking-tight">
-            <Terminal className="text-amber-700 dark:text-amber-400" size={24} />
-            Coding Problem Catalog
-          </h2>
-          <p className="text-stone-600 dark:text-stone-400 text-sm mt-1">
-            Browse published challenges. Code and run tests in Java, Python, or C++ with automated sandboxed evaluation.
-          </p>
-        </div>
-      </div>
-
-      {/* Section Filter Pills */}
-      <div className="flex items-center gap-2 border-b border-[#e0dbce] dark:border-[#292524] pb-2">
-        {[
-          { label: 'All Problems', value: '', icon: null },
-          { label: 'Faculty Questions', value: 'faculty', icon: GraduationCap },
-          { label: 'Practice Problems', value: 'practice', icon: Code2 },
-        ].map((tab) => {
-          const Icon = tab.icon;
-          const isActive = source === tab.value;
-          return (
-            <button
-              key={tab.label}
-              onClick={() => setSource(tab.value)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold font-ibm-sans transition-colors cursor-pointer flex items-center gap-1.5 ${
-                isActive
-                  ? 'bg-amber-700 dark:bg-amber-600 text-white shadow-xs'
-                  : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-100 dark:hover:bg-[#1c1917]'
-              }`}
-            >
-              {Icon && <Icon size={14} />}
-              {tab.label}
-              {isActive && !loading && (
-                <span className="text-[10px] px-1.5 py-0.2 rounded-full font-ibm-mono bg-white/20 text-white">
-                  {pagination.total}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
-
       {/* Search & Filters */}
       <div className="card p-3 flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
         <div className="relative flex-1">
@@ -343,6 +301,61 @@ const StudentQuestionListPage = () => {
           </div>
         </div>
       )}
+    </div>
+  );
+};
+
+const TABS = [
+  { id: 'learning', label: 'Learning Path', icon: Compass },
+  { id: 'faculty', label: 'Faculty Questions', icon: GraduationCap },
+  { id: 'all', label: 'All Problems', icon: Layers },
+];
+
+const StudentQuestionListPage = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requested = searchParams.get('tab');
+  // Learning Path is only offered when the server reports it enabled; Practice always defaults to All Problems.
+  const [learningEnabled, setLearningEnabled] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    learningService.getState()
+      .then((res) => { if (alive) setLearningEnabled(Boolean(res.data?.data?.rolloutEnabled)); })
+      .catch(() => { if (alive) setLearningEnabled(false); });
+    return () => { alive = false; };
+  }, []);
+  const visibleTabs = learningEnabled ? TABS : TABS.filter((t) => t.id !== 'learning');
+  const tab = visibleTabs.some((t) => t.id === requested) ? requested : 'all';
+
+  const selectTab = (id) => setSearchParams((prev) => {
+    const next = new URLSearchParams();
+    next.set('tab', id);
+    if (id !== 'learning' && prev.get('tag')) next.set('tag', prev.get('tag'));
+    return next;
+  });
+
+  return (
+    <div className="space-y-5 animate-fade-in font-ibm-sans">
+      <div>
+        <h2 className="text-2xl font-extrabold text-stone-900 dark:text-stone-100 flex items-center gap-2.5 tracking-tight">
+          <Terminal className="text-amber-700 dark:text-amber-400" size={24} />
+          Practice
+        </h2>
+        <p className="text-stone-600 dark:text-stone-400 text-sm mt-1">
+          Solve faculty-assigned questions or browse every problem.
+        </p>
+      </div>
+
+      <div className="flex items-center gap-2 border-b border-[#e0dbce] dark:border-[#292524] pb-2 overflow-x-auto" role="tablist" aria-label="Practice sections">
+        {visibleTabs.map(({ id, label, icon: Icon }) => (
+          <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => selectTab(id)}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold font-ibm-sans transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+              tab === id ? 'bg-amber-700 dark:bg-amber-600 text-white shadow-xs' : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-100 dark:hover:bg-[#1c1917]'}`}>
+            <Icon size={14} />{label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'learning' ? <LearningPathPanel /> : <ProblemList key={tab} tab={tab} />}
     </div>
   );
 };

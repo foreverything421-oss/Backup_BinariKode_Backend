@@ -3,6 +3,7 @@ import NotificationsPage from '@/shared/pages/NotificationsPage';
 import DashboardLayout from '@/shared/layout/DashboardLayout';
 import TeacherDashboardPage from '../features/dashboard/pages/TeacherDashboardPage';
 import TeacherQuestionListPage from '../features/question-management/pages/TeacherQuestionListPage';
+import GlobalQuestionBankPage from '../features/question-management/pages/GlobalQuestionBankPage';
 import QuestionFormPage from '../features/question-management/pages/QuestionFormPage';
 import QuestionDashboardPage from '../features/submissions-review/pages/QuestionDashboardPage';
 import TeacherStudentsPage from '../features/classroom/pages/TeacherStudentsPage';
@@ -21,6 +22,7 @@ export const TeacherRoutes = () => (
       <Route path="/tests/:id/edit" element={<TeacherAssessmentFormPage />} />
       <Route path="/tests/:id/results" element={<TeacherAssessmentResultsPage />} />
       <Route path="/questions" element={<TeacherQuestionListPage />} />
+      <Route path="/global-questions" element={<GlobalQuestionBankPage />} />
       <Route path="/questions/new" element={<QuestionFormPage />} />
       <Route path="/questions/:id/edit" element={<QuestionFormPage />} />
       <Route path="/questions/:id/dashboard" element={<QuestionDashboardPage />} />

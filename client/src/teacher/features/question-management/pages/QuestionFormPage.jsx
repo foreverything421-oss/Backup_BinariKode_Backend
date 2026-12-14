@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import {
-  Terminal, Plus, Trash2, ArrowLeft, Save, Eye, EyeOff,
+  Terminal, Plus, Trash2, ArrowLeft, Save,
   Code2, Clock, Cpu
 } from 'lucide-react';
 import { teacherService } from '@/teacher/services/teacherService';
@@ -155,7 +155,7 @@ const QuestionFormPage = ({ questionService = teacherService, basePath = '/teach
   const handleTestCaseChange = (idx, field, val) => {
     setFormData((p) => {
       const updated = [...p.testCases];
-      updated[idx] = { ...updated[idx], [field]: val };
+      updated[idx] = { ...updated[idx], [field]: val, ...(field === 'disclosure' ? { isHidden: val !== 'public_sample' } : {}) };
       return { ...p, testCases: updated };
     });
   };
@@ -510,21 +510,16 @@ const QuestionFormPage = ({ questionService = teacherService, basePath = '/teach
                     <span className="text-xs font-bold text-stone-800 dark:text-stone-200 font-ibm-mono">
                       Test Case #{idx + 1}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => handleTestCaseChange(idx, 'isHidden', !tc.isHidden)}
-                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded text-xs font-ibm-mono font-medium transition-colors cursor-pointer ${
-                        tc.isHidden
-                          ? 'bg-stone-200 dark:bg-stone-800 text-stone-700 dark:text-stone-300 border border-stone-300 dark:border-stone-700'
-                          : 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700'
-                      }`}
+                    <select
+                      aria-label={`Disclosure for test case ${idx + 1}`}
+                      value={tc.disclosure || (tc.isHidden === false ? 'public_sample' : 'protected')}
+                      onChange={(e) => handleTestCaseChange(idx, 'disclosure', e.target.value)}
+                      className="input-field text-xs"
                     >
-                      {tc.isHidden ? (
-                        <><EyeOff size={11} /> Hidden Test</>
-                      ) : (
-                        <><Eye size={11} /> Visible Sample Test</>
-                      )}
-                    </button>
+                      <option value="public_sample">Public sample</option>
+                      <option value="debugging">Practice debugging (hidden in assessments)</option>
+                      <option value="protected">Protected evaluation</option>
+                    </select>
                   </div>
 
                   {formData.testCases.length > 1 && (

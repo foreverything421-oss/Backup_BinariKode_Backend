@@ -178,7 +178,7 @@ export function TestCaseRunResults({ result }) {
  * Details of the first failing test case of a submission, with "Add as test case" so the student can
  * reproduce it with Run. Hidden cases that the server did not reveal only show their number.
  */
-export function FailedTestCaseCard({ failed, totalTests, onAddTestCase }) {
+export function FailedTestCaseCard({ failed, onAddTestCase }) {
   if (!failed) return null;
   const hasData = failed.input !== undefined;
   const canAdd = hasData && !failed.truncated && typeof onAddTestCase === 'function';
@@ -187,8 +187,7 @@ export function FailedTestCaseCard({ failed, totalTests, onAddTestCase }) {
     <div className="bg-rose-50 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900/40 rounded-lg p-3 space-y-2 font-ibm-sans">
       <div className="flex flex-wrap items-center justify-between gap-2 font-semibold text-rose-800 dark:text-rose-300 text-xs">
         <span>
-          Failed on test case {failed.testCaseIndex}
-          {totalTests ? ` of ${totalTests}` : ''} {failed.isHidden ? '(hidden)' : ''}
+          {failed.isHidden ? 'A protected evaluation case failed' : `Debugging feedback for case ${failed.testCaseIndex}`}
         </span>
         <span className="text-[11px] uppercase font-ibm-mono">{failed.error && failed.status !== 'runtime_error' && failed.status !== 'compile_error' ? failed.error : (failed.status || 'failed').replace(/_/g, ' ')}</span>
       </div>

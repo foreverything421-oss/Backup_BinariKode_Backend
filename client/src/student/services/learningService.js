@@ -1,0 +1,20 @@
+import api from '@/shared/services/api';
+
+export const learningService = {
+  getState: () => api.get('/student/learning/state'),
+  submitOnboarding: (data) => api.post('/student/learning/onboarding', data),
+  generateRoadmap: () => api.post('/student/learning/roadmap/generate'),
+  getDailyPlan: (regenerate = false) => api.get('/student/learning/daily-plan', { params: regenerate ? { regenerate: 'true' } : undefined }),
+  getDueRevisions: () => api.get('/student/learning/revisions/due'),
+
+  // Learning Assessments (Diagnostic, Foundation Completion, Topic Mastery, Promotion, Remedial)
+  getActiveAssessment: () => api.get('/student/learning/assessments/active'),
+  getAssessmentHistory: () => api.get('/student/learning/assessments/history'),
+  startAssessment: (data) => api.post('/student/learning/assessments/start', data),
+  autosaveAssessment: (attemptId, data) => api.patch(`/student/learning/assessments/${attemptId}/autosave`, data),
+  runAssessmentCoding: (attemptId, itemId, data) =>
+    api.post(`/student/learning/assessments/${attemptId}/items/${itemId}/run`, data),
+  submitAssessment: (attemptId, data = {}) => api.post(`/student/learning/assessments/${attemptId}/submit`, data),
+};
+
+export default learningService;
