@@ -134,7 +134,36 @@ const getExecutionEnv = () => {
  */
 const BWRAP = ['/usr/bin/bwrap', '/bin/bwrap'].find((b) => fs.existsSync(b));
 const PRLIMIT = ['/usr/bin/prlimit', '/bin/prlimit'].find((b) => fs.existsSync(b));
+const javaEtcBinds = (() => {
+  try { return fs.readdirSync('/etc').filter((n) => /^java-[\w.-]+$/.test(n)).flatMap((n) => ['--ro-bind-try', `/etc/${n}`, `/etc/${n}`]); } catch { return []; }
+})();
+// One-time probe: bubblewrap must really be able to create its namespaces on this host (containers often forbid it).
+let sandboxProbe = null;
+let sandboxProbeAt = 0;
+const sandboxUsable = () => {
+  // A positive result is cached for the process lifetime; a failure is retried after 30s (never stuck on a transient error).
+  if (sandboxProbe !== true && Date.now() - sandboxProbeAt > 30000) {
+    sandboxProbeAt = Date.now();
+    try {
+      const { execFileSync } = require('child_process');
+      const probeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cp-probe-'));
+      if (!BWRAP) throw new Error('no bwrap');
+      execFileSync(BWRAP, ['--unshare-all', '--die-with-parent', '--ro-bind', '/usr', '/usr', '--symlink', 'usr/lib', '/lib', '--symlink', 'usr/lib64', '/lib64',
+        '--proc', '/proc', '--dev', '/dev', '--tmpfs', '/tmp', '--bind', probeDir, '/work', '/usr/bin/true'], { timeout: 5000, stdio: 'ignore' });
+      fs.rmSync(probeDir, { recursive: true, force: true });
+      sandboxProbe = true;
+    } catch { sandboxProbe = false; }
+  }
+  return sandboxProbe;
+};
+// 'bwrap' when the sandbox works on this host; 'host' only when ALLOW_UNSANDBOXED_LOCAL_EXECUTION=true (or in tests without bwrap).
+const localSandboxMode = () => {
+  if (BWRAP && sandboxUsable()) return 'bwrap';
+  if (process.env.ALLOW_UNSANDBOXED_LOCAL_EXECUTION === 'true' || process.env.NODE_ENV === 'test') return 'host';
+  return 'none';
+};
 const sandboxCommand = (command, args, cwd) => {
+  if (localSandboxMode() === 'host') return { command, args };   // explicit opt-in only (see gate); env is still scrubbed by the caller
   if (!BWRAP) throw new ApiError(503, 'Code execution is temporarily unavailable. Please try again shortly.');
   const limits = PRLIMIT ? [PRLIMIT, '--cpu=20', '--fsize=67108864', '--nofile=256', '--core=0', '--'] : [];
   return {
@@ -144,7 +173,7 @@ const sandboxCommand = (command, args, cwd) => {
       '--setenv', 'PATH', '/usr/local/bin:/usr/bin:/bin', '--setenv', 'HOME', '/tmp', '--setenv', 'LANG', 'C.UTF-8',
       '--ro-bind', '/usr', '/usr', '--symlink', 'usr/lib', '/lib', '--symlink', 'usr/lib64', '/lib64',
       '--symlink', 'usr/bin', '/bin', '--symlink', 'usr/sbin', '/sbin',
-      '--ro-bind-try', '/etc/alternatives', '/etc/alternatives', '--ro-bind-try', '/etc/java-21-openjdk', '/etc/java-21-openjdk',
+      '--ro-bind-try', '/etc/alternatives', '/etc/alternatives', ...javaEtcBinds,
       '--ro-bind-try', '/etc/ld.so.cache', '/etc/ld.so.cache',
       '--proc', '/proc', '--dev', '/dev', '--tmpfs', '/tmp', '--bind', cwd, '/work', '--chdir', '/work',
       ...limits, command, ...args,
@@ -399,9 +428,12 @@ const runCodeDirect = async (sourceCode, language = 'java', stdin = '', timeLimi
 
   // The local runner executes student code directly on this host (no container, no network isolation).
   // Set REQUIRE_JUDGE0=true wherever a Judge0 sandbox is deployed so code never runs on the API server.
-  const trustedLocalExecution = process.env.NODE_ENV === 'test' ||
-    (process.env.NODE_ENV === 'development' && process.env.ALLOW_LOCAL_CODE_EXECUTION === 'true');
-  if (process.env.REQUIRE_JUDGE0 === 'true' || !trustedLocalExecution) {
+  // Fallback when Judge0 is unreachable. Needs ALLOW_LOCAL_CODE_EXECUTION=true (dev or production) and REQUIRE_JUDGE0 != 'true'.
+  // Runs inside bubblewrap when usable; otherwise only if ALLOW_UNSANDBOXED_LOCAL_EXECUTION=true; else fails closed.
+  const env = process.env.NODE_ENV;
+  const optedIn = process.env.ALLOW_LOCAL_CODE_EXECUTION === 'true' && (env === 'development' || env === 'production');
+  const trustedLocalExecution = env === 'test' || optedIn;
+  if (process.env.REQUIRE_JUDGE0 === 'true' || !trustedLocalExecution || (env !== 'test' && localSandboxMode() === 'none')) {
     throw new ApiError(503, 'Code execution is temporarily unavailable. Please try again shortly.');
   }
 
