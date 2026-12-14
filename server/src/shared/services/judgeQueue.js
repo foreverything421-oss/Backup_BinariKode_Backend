@@ -208,18 +208,26 @@ const getJudgeQueueStats = async () => {
   };
 };
 
-const closeJudgeQueue = async () => {
+const closeJudgeQueue = async (force = false) => {
   bullReady = false;
   const closers = [];
-  if (worker) closers.push(worker.close().catch(() => {}));
+  if (worker) closers.push(worker.close(force).catch(() => {}));
   if (queueEvents) closers.push(queueEvents.close().catch(() => {}));
   if (queue) closers.push(queue.close().catch(() => {}));
-  await Promise.all(closers);
+  if (force) {
+    await Promise.race([Promise.all(closers), new Promise(r => setTimeout(r, 250))]);
+  } else {
+    await Promise.all(closers);
+  }
   if (bullConnection) {
-    try {
-      await bullConnection.quit();
-    } catch {
+    if (force) {
       bullConnection.disconnect();
+    } else {
+      try {
+        await bullConnection.quit();
+      } catch {
+        bullConnection.disconnect();
+      }
     }
   }
   worker = null;
