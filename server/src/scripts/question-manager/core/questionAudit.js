@@ -1,3 +1,4 @@
+const { isPublicSample } = require('../../../shared/policies/testCasePolicy');
 const normalize = (value) => String(value || '').replace(/\r\n/g, '\n').trim();
 
 const auditQuestion = (question) => {
@@ -15,7 +16,7 @@ const auditQuestion = (question) => {
     if (seen.has(input)) duplicates++;
     else {
       seen.add(input);
-      if (tc.isHidden) hiddenDistinct++;
+      if (!isPublicSample(tc)) hiddenDistinct++;
     }
   }
 
