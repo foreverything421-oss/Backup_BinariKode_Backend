@@ -115,6 +115,10 @@ function tenantScopePlugin(schema) {
       return;
     }
 
+    if (this.ownerType === 'independent' && !this.collegeId) {
+      if (getTenantId()) throw new Error('TenantIsolationError: Independent-learner records cannot be created inside a tenant context.');
+      return;
+    }
     const tenantId = getTenantId();
     if (!tenantId) return;
     if (!this.collegeId) {
@@ -130,6 +134,10 @@ function tenantScopePlugin(schema) {
   // Pre-save hook for document creations and updates
   schema.pre('save', function () {
     if (isPlatformContext()) {
+      return;
+    }
+    if (this.ownerType === 'independent' && !this.collegeId) {
+      if (getTenantId()) throw new Error('TenantIsolationError: Independent-learner records cannot be created inside a tenant context.');
       return;
     }
 

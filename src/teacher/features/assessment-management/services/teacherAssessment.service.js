@@ -2,6 +2,9 @@ const { normalizeSections, sectionScores } = require('../../../../shared/policie
 const Assessment = require('../../../../models/Assessment');
 const AssessmentSession = require('../../../../models/AssessmentSession');
 const Question = require('../../../../models/Question');
+const MasterQuestion = require('../../../../models/MasterQuestion');
+const { runAsPlatform } = require('../../../../shared/context/tenantContext');
+const { sharedBankEnabled, isGlobalPublic } = require('../../../../shared/services/questionResolver');
 const Department = require('../../../../models/Department');
 const User = require('../../../../models/User');
 const AuditLog = require('../../../../models/AuditLog');
@@ -53,7 +56,6 @@ const createAssessment = async (userOrId, data) => {
     audience,
     registration,
     resultsVisibility,
-    revealFailedTestCase,
     status,
   } = data;
 
@@ -112,7 +114,13 @@ const createAssessment = async (userOrId, data) => {
   if (Array.isArray(questions) && questions.length > 0) {
     for (const q of questions) {
       const qId = q.questionId || q._id;
-      const exists = await Question.findById(qId);
+      let exists = await Question.findById(qId);
+      let global = false;
+      if (!exists && sharedBankEnabled()) {
+        exists = await runAsPlatform(() => MasterQuestion.findById(qId));
+        global = Boolean(exists);
+        if (global && !isGlobalPublic(exists)) throw new ApiError(403, 'Global question is not public practice content.');
+      }
       if (!exists) {
         throw new ApiError(400, `Question with ID ${qId} does not exist.`);
       }
@@ -129,9 +137,12 @@ const createAssessment = async (userOrId, data) => {
       });
       questionSnapshots.push({
         questionId: exists._id,
+        questionRef: global ? { kind: 'global', masterQuestionId: exists.masterQuestionId,
+          version: exists.version, contentHash: exists.contentHash, testSuiteHash: exists.testSuiteHash }
+          : { kind: 'faculty', facultyQuestionId: exists._id, version: exists.version || 1 },
         version: exists.version || 1,
         points,
-        frozenContent: exists.toObject(),
+        frozenContent: global ? (() => { const frozen = exists.toObject(); delete frozen.referenceSolutions; return frozen; })() : exists.toObject(),
       });
     }
   }
@@ -152,7 +163,7 @@ const createAssessment = async (userOrId, data) => {
     audience: audienceConfig,
     registration: registration || { required: false },
     resultsVisibility: resultsVisibility || 'after_end',
-    revealFailedTestCase: revealFailedTestCase === true,
+    revealFailedTestCase: false,
     proctoringConfig: {
       maxWarnings: proctoringConfig?.maxWarnings !== undefined ? parseInt(proctoringConfig.maxWarnings, 10) : 2,
       forceFullscreen: proctoringConfig?.forceFullscreen !== undefined ? Boolean(proctoringConfig.forceFullscreen) : true,
@@ -315,7 +326,6 @@ const getTeacherAssessmentById = async (userOrId, assessmentId) => {
   return cacheService.remember(cacheKey, 30, async () => {
     const assessment = await Assessment.findOne(query)
       .select('-questionSnapshots')
-      .populate('questions.questionId', 'title difficulty tags createdBy')
       .populate('teacherId', 'fullName email role avatar')
       .populate('departmentId', 'name code')
       .populate('registeredStudents.studentId', 'fullName email rollNumber passingYear section')
@@ -323,6 +333,17 @@ const getTeacherAssessmentById = async (userOrId, assessmentId) => {
 
     if (!assessment) {
       throw new ApiError(404, 'Assessment not found.');
+    }
+    const ids = (assessment.questions || []).map(item => item.questionId).filter(Boolean);
+    if (ids.length) {
+      const [tenantQuestions, globalQuestions] = await Promise.all([
+        Question.find({ _id: { $in: ids } }).select('title difficulty tags createdBy').lean(),
+        runAsPlatform(() => MasterQuestion.find({ _id: { $in: ids } })
+          .select('masterQuestionId title difficulty tags').lean()),
+      ]);
+      const byId = new Map([...tenantQuestions, ...globalQuestions].map(item => [String(item._id), item]));
+      assessment.questions = assessment.questions.map(item => ({ ...item,
+        questionId: byId.get(String(item.questionId)) || item.questionId }));
     }
 
     const sessionStats = await AssessmentSession.aggregate([
@@ -442,7 +463,13 @@ const updateTeacherAssessment = async (userOrId, assessmentId, updateData) => {
         const snapshots = [];
         for (const q of updateData.questions) {
           const qId = q.questionId || q._id;
-          const exists = await Question.findById(qId);
+          let exists = await Question.findById(qId);
+          let global = false;
+          if (!exists && sharedBankEnabled()) {
+            exists = await runAsPlatform(() => MasterQuestion.findById(qId));
+            global = Boolean(exists);
+            if (global && !isGlobalPublic(exists)) throw new ApiError(403, 'Global question is not public practice content.');
+          }
           if (!exists) {
             throw new ApiError(400, `Question with ID ${qId} does not exist.`);
           }
@@ -460,9 +487,12 @@ const updateTeacherAssessment = async (userOrId, assessmentId, updateData) => {
           if (exists) {
             snapshots.push({
               questionId: exists._id,
+              questionRef: global ? { kind: 'global', masterQuestionId: exists.masterQuestionId,
+                version: exists.version, contentHash: exists.contentHash, testSuiteHash: exists.testSuiteHash }
+                : { kind: 'faculty', facultyQuestionId: exists._id, version: exists.version || 1 },
               version: exists.version || 1,
               points,
-              frozenContent: exists.toObject(),
+              frozenContent: global ? (() => { const frozen = exists.toObject(); delete frozen.referenceSolutions; return frozen; })() : exists.toObject(),
             });
           }
         }
@@ -483,7 +513,7 @@ const updateTeacherAssessment = async (userOrId, assessmentId, updateData) => {
         }
         assessment.audience = nextAudience;
       } else if (field === 'revealFailedTestCase') {
-        assessment.revealFailedTestCase = updateData.revealFailedTestCase === true;
+        assessment.revealFailedTestCase = false;
       } else {
         assessment[field] = updateData[field];
       }
@@ -580,13 +610,23 @@ const getAssessmentResults = async (userOrId, assessmentId) => {
   const data = await cacheService.remember(cacheKey, 30, async () => {
     const assessment = await Assessment.findOne(query)
       .select('-questionSnapshots')
-      .populate('questions.questionId', 'title difficulty')
       .populate('teacherId', 'fullName email role avatar')
       .populate('departmentId', 'name code')
       .lean();
 
     if (!assessment) {
       throw new ApiError(404, 'Assessment not found.');
+    }
+    const resultIds = (assessment.questions || []).map(item => item.questionId).filter(Boolean);
+    if (resultIds.length) {
+      const [tenantQuestions, globalQuestions] = await Promise.all([
+        Question.find({ _id: { $in: resultIds } }).select('title difficulty').lean(),
+        runAsPlatform(() => MasterQuestion.find({ _id: { $in: resultIds } })
+          .select('masterQuestionId title difficulty').lean()),
+      ]);
+      const byId = new Map([...tenantQuestions, ...globalQuestions].map(item => [String(item._id), item]));
+      assessment.questions = assessment.questions.map(item => ({ ...item,
+        questionId: byId.get(String(item.questionId)) || item.questionId }));
     }
 
     const sessions = await AssessmentSession.find({ assessmentId })

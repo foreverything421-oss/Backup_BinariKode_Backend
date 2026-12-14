@@ -12,6 +12,8 @@ const teacherRoutes = require('../features/teachers/routes/studentTeachers.route
 
 // All student endpoints require authentication
 router.use(authenticate);
+// Authenticated question, execution and history responses must not enter browser/proxy caches.
+router.use((req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 
 // Enforce mandatory academic profile completion for students
 router.use((req, res, next) => {
@@ -39,6 +41,7 @@ router.use('/', workspaceRoutes);
 router.use('/', submissionRoutes);
 router.use('/', assessmentRoutes);
 router.use('/', teacherRoutes);
+router.use('/learning', require('../features/learning/routes/learning.routes'));
 
 module.exports = router;
 

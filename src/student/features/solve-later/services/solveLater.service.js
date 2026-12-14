@@ -4,6 +4,7 @@ const Question = require('../../../../models/Question');
 const { buildStudentQuestionFilter } = require('../../../../shared/policies/questionPolicy');
 const { getTenantId } = require('../../../../shared/context/tenantContext');
 const ApiError = require('../../../../shared/utils/ApiError');
+const { sharedBankEnabled } = require('../../../../shared/services/questionResolver');
 
 function owner(user) {
   const tenantId = getTenantId();
@@ -16,6 +17,7 @@ function visible(user, settings) {
   return { ...buildStudentQuestionFilter(user, settings), collegeId: owner(user).collegeId };
 }
 async function save(user, settings, questionId) {
+  if (sharedBankEnabled() || String(questionId).startsWith('mq_')) return require('./sharedSolveLater.service').save(user, settings, questionId);
   const scope = owner(user);
   if (!await Question.exists({ ...visible(user, settings), _id: questionId })) {
     throw new ApiError(404, 'Question not found.');
@@ -31,10 +33,12 @@ async function save(user, settings, questionId) {
   return { questionId, saved: true };
 }
 async function remove(user, questionId) {
+  if (sharedBankEnabled() || String(questionId).startsWith('mq_')) return require('./sharedSolveLater.service').remove(user, questionId);
   await SavedQuestion.deleteOne({ ...owner(user), questionId });
   return { questionId, saved: false };
 }
 async function status(user, settings, ids) {
+  if (sharedBankEnabled() || ids.some(id => String(id).startsWith('mq_'))) return require('./sharedSolveLater.service').status(user, settings, ids);
   const scope = owner(user);
   const questions = await Question.find({ ...visible(user, settings), _id: { $in: ids } }).select('_id').lean();
   const visibleIds = questions.map(q => q._id);
@@ -42,6 +46,9 @@ async function status(user, settings, ids) {
   return { visibleQuestionIds: visibleIds.map(String), savedQuestionIds: saved.map(q => String(q.questionId)) };
 }
 async function list(user, settings, { page, limit }) {
+  if (sharedBankEnabled() || await SavedQuestion.exists({ ...owner(user), masterQuestionId: { $type: 'string' } })) {
+    return require('./sharedSolveLater.service').list(user, settings, { page, limit });
+  }
   const scope = owner(user);
   // Lookup pipelines do not inherit Mongoose tenant middleware: explicitly scope the joined collection.
   const [result] = await SavedQuestion.aggregate([

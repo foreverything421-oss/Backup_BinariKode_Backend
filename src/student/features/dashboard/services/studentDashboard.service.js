@@ -1,10 +1,17 @@
 const mongoose = require('mongoose');
+const { IDENTITY_ALIAS_COMPATIBILITY } = require('../../../../shared/policies/practiceAccess');
+const { practiceStateFilter } = require('../../../../shared/policies/practiceAccess');
 const Question = require('../../../../models/Question');
 const Submission = require('../../../../models/Submission');
 const AssessmentSession = require('../../../../models/AssessmentSession');
 const User = require('../../../../models/User');
 const Department = require('../../../../models/Department');
 const College = require('../../../../models/College');
+const MasterQuestion = require('../../../../models/MasterQuestion');
+const LegacyQuestionAlias = require('../../../../models/LegacyQuestionAlias');
+const QuestionAvailabilityOverride = require('../../../../models/QuestionAvailabilityOverride');
+const { runAsPlatform } = require('../../../../shared/context/tenantContext');
+const { sharedBankEnabled } = require('../../../../shared/services/questionResolver');
 const cacheService = require('../../../../shared/services/cacheService');
 const { buildCollegeRankingsSnapshot } = require('../../../../shared/services/rankingService');
 const { SUBMISSION_STATUS, QUESTION_STATUS } = require('../../../../shared/utils/constants');
@@ -74,7 +81,8 @@ const getStudentDashboardMetrics = async (userOrId) => {
 
   if (!user) return null;
 
-  const cacheKey = `cache:student:dash:v3:${userId}`;
+  // Mode suffix keeps a flag rollback/roll-forward from serving the other mode's data; still matches *${userId}* invalidation.
+  const cacheKey = `cache:student:dash:v3:${userId}:${sharedBankEnabled() ? 'shared' : 'legacy'}`;
 
   return cacheService.remember(cacheKey, 30, async () => {
     const userObjectId = new mongoose.Types.ObjectId(userId);
@@ -89,6 +97,8 @@ const getStudentDashboardMetrics = async (userOrId) => {
         { collegeId: null },
         { 'visibility.scope': 'platform' },
       ];
+    } else if (sharedBankEnabled()) {
+      catalogQuestionQuery._id = { $exists: false };
     }
 
     const [publishedQuestions, practiceSubmissions, assessmentSessions, collegeStudentsCount, deptStudentsCount] =
@@ -122,7 +132,57 @@ const getStudentDashboardMetrics = async (userOrId) => {
       else if (q.difficulty === 'Medium') totalMedium += 1;
       else if (q.difficulty === 'Hard') totalHard += 1;
     });
-    const totalCatalogQuestions = publishedQuestions.length;
+    let totalCatalogQuestions = publishedQuestions.length;
+    const aliasMap = new Map();
+    const masterById = new Map();
+    const assessmentMasterByObjectId = new Map();
+    if (sharedBankEnabled()) {
+      const legacyIds = [
+        ...practiceSubmissions.map(s => s.questionId?._id || s.questionId),
+        ...assessmentSessions.flatMap(s => (s.submissions || []).map(item => item.questionId)),
+      ].filter(Boolean);
+      const aliases = collegeId && legacyIds.length ? await runAsPlatform(() => LegacyQuestionAlias.find({ collegeId,
+        legacyQuestionId: { $in: legacyIds }, verifiedAt: { $ne: null },
+        compatibility: { $in: [...IDENTITY_ALIAS_COMPATIBILITY] } }).lean()) : [];
+      for (const alias of aliases) aliasMap.set(String(alias.legacyQuestionId), alias.masterQuestionId);
+      const masterIds = [...new Set([...aliases.map(a => a.masterQuestionId),
+        ...practiceSubmissions.map(s => s.questionRef?.masterQuestionId).filter(Boolean)])];
+      const masters = masterIds.length ? await runAsPlatform(() => MasterQuestion.find({ masterQuestionId: { $in: masterIds } })
+        .select('masterQuestionId title slug difficulty tags').lean()) : [];
+      for (const master of masters) masterById.set(master.masterQuestionId, master);
+      const assessmentIds = assessmentSessions.flatMap(s => (s.submissions || []).map(item => item.questionId)).filter(Boolean);
+      const assessmentMasters = assessmentIds.length ? await runAsPlatform(() => MasterQuestion.find({ _id: { $in: assessmentIds } })
+        .select('masterQuestionId title slug difficulty tags').lean()) : [];
+      for (const master of assessmentMasters) {
+        masterById.set(master.masterQuestionId, master);
+        assessmentMasterByObjectId.set(String(master._id), master);
+      }
+      const unavailable = collegeId ? await runAsPlatform(() => QuestionAvailabilityOverride.find({ collegeId, available: false })
+        .select('masterQuestionId').lean()) : [];
+      const visibleMasters = await runAsPlatform(() => MasterQuestion.find({ kind: 'programming',
+        status: 'published', publicationState: practiceStateFilter(), accessClass: 'public_practice',
+        masterQuestionId: { $nin: unavailable.map(row => row.masterQuestionId) } })
+        .select('masterQuestionId difficulty').lean());
+      const visibleIds = new Set(visibleMasters.map(master => master.masterQuestionId));
+      const catalogAliases = collegeId ? await runAsPlatform(() => LegacyQuestionAlias.find({ collegeId,
+        legacyQuestionId: { $in: publishedQuestions.map(question => question._id) }, verifiedAt: { $ne: null },
+        compatibility: { $in: [...IDENTITY_ALIAS_COMPATIBILITY] } })
+        .select('legacyQuestionId masterQuestionId').lean()) : [];
+      const hiddenLegacyIds = new Set(catalogAliases.filter(alias => visibleIds.has(alias.masterQuestionId))
+        .map(alias => String(alias.legacyQuestionId)));
+      for (const legacy of publishedQuestions) {
+        if (!hiddenLegacyIds.has(String(legacy._id))) continue;
+        if (legacy.difficulty === 'Easy') totalEasy--;
+        else if (legacy.difficulty === 'Medium') totalMedium--;
+        else if (legacy.difficulty === 'Hard') totalHard--;
+      }
+      for (const master of visibleMasters) {
+        if (master.difficulty === 'Easy') totalEasy++;
+        else if (master.difficulty === 'Medium') totalMedium++;
+        else if (master.difficulty === 'Hard') totalHard++;
+      }
+      totalCatalogQuestions = publishedQuestions.length - hiddenLegacyIds.size + visibleMasters.length;
+    }
 
     // 2. Identify all solved questions (deduplicated across Practice & Assessments)
     const solvedMap = new Map(); // questionId -> { questionId, title, slug, difficulty, tags, language, source, assessmentTitle, solvedAt }
@@ -133,8 +193,10 @@ const getStudentDashboardMetrics = async (userOrId) => {
 
     // A) Process Practice Submissions
     for (const sub of practiceSubmissions) {
-      if (!sub.questionId) continue;
-      const qId = sub.questionId._id.toString();
+      const masterId = sub.questionRef?.masterQuestionId || aliasMap.get(String(sub.questionId?._id || sub.questionId));
+      const questionDetails = masterId ? masterById.get(masterId) : sub.questionId;
+      if (!questionDetails) continue;
+      const qId = masterId || sub.questionId._id.toString();
       attemptedSet.add(qId);
 
       if (sub.status === SUBMISSION_STATUS.ACCEPTED) {
@@ -149,10 +211,10 @@ const getStudentDashboardMetrics = async (userOrId) => {
         if (!solvedMap.has(qId)) {
           solvedMap.set(qId, {
             id: qId,
-            title: sub.questionId.title,
-            slug: sub.questionId.slug,
-            difficulty: sub.questionId.difficulty,
-            tags: sub.questionId.tags || [],
+            title: questionDetails.title,
+            slug: questionDetails.slug,
+            difficulty: questionDetails.difficulty,
+            tags: questionDetails.tags || [],
             language: normLang,
             source: 'practice',
             assessmentTitle: null,
@@ -163,10 +225,10 @@ const getStudentDashboardMetrics = async (userOrId) => {
 
         allRecentList.push({
           id: qId,
-          title: sub.questionId.title,
-          slug: sub.questionId.slug,
-          difficulty: sub.questionId.difficulty,
-          tags: sub.questionId.tags || [],
+          title: questionDetails.title,
+          slug: questionDetails.slug,
+          difficulty: questionDetails.difficulty,
+          tags: questionDetails.tags || [],
           language: normLang,
           source: 'practice',
           assessmentTitle: null,
@@ -184,7 +246,8 @@ const getStudentDashboardMetrics = async (userOrId) => {
 
       for (const item of sessionSubmissions) {
         if (!item.questionId) continue;
-        const qId = item.questionId.toString();
+        const rawId = item.questionId.toString();
+        const qId = aliasMap.get(rawId) || assessmentMasterByObjectId.get(rawId)?.masterQuestionId || rawId;
         attemptedSet.add(qId);
 
         if (item.passedTests > 0 && item.passedTests === item.totalTests) {
@@ -216,10 +279,11 @@ const getStudentDashboardMetrics = async (userOrId) => {
 
         for (const item of sessionSubmissions) {
           if (!item.questionId) continue;
-          const qId = item.questionId.toString();
+          const rawId = item.questionId.toString();
+          const qId = aliasMap.get(rawId) || assessmentMasterByObjectId.get(rawId)?.masterQuestionId || rawId;
 
           if (item.passedTests > 0 && item.passedTests === item.totalTests) {
-            const qDetail = qDetailMap.get(qId);
+            const qDetail = masterById.get(qId) || qDetailMap.get(rawId);
             if (qDetail && !solvedMap.has(qId)) {
               const lang = (item.language || 'java').toLowerCase();
               const normLang = lang.includes('c++') || lang.includes('cpp') ? 'cpp' : lang === 'c' ? 'c' : lang.includes('python') ? 'python' : 'java';
