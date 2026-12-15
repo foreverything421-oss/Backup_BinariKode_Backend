@@ -139,6 +139,17 @@ const LearningAssessmentPage = () => {
     return <div className="p-8 text-center text-sm text-stone-500">Loading active assessment session...</div>;
   }
 
+  if (finalResult?.status === 'invalidated') {
+    return (
+      <div className="p-8 max-w-xl mx-auto text-center space-y-4">
+        <AlertTriangle className="w-10 h-10 text-amber-600 mx-auto" />
+        <h2 className="text-lg font-bold text-stone-900 dark:text-stone-100">Assessment ended — proctoring limit reached</h2>
+        <p className="text-sm text-stone-600 dark:text-stone-400">This attempt was not graded and nothing about your level, badges or roadmap has changed. You can start it again from the beginning.</p>
+        <button onClick={() => navigate('/student/practice?tab=learning')} className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-amber-600 text-white text-sm font-medium">Back to Learning Path</button>
+      </div>
+    );
+  }
+
   if (finalResult?.evaluation) {
     const ev = finalResult.evaluation;
     return (

@@ -53,7 +53,7 @@ export function createLearningExamAdapter({ onSubmitted, initial = null }) {
           codingAnswers: finalCodes.filter(c => c.sourceCode?.trim()).map(c => ({ itemId: c.questionId, language: c.language, sourceCode: c.sourceCode })),
         }).catch(() => {});
         const res = await learningService.submitAssessment(need(), { reason });
-        return wrap({ ...(res.data?.data || {}), status: reason === 'timed_out' ? 'timed_out' : 'submitted', resultsPending: false, learningResult: res.data?.data });
+        return wrap({ ...(res.data?.data || {}), status: res.data?.data?.status || (reason === 'timed_out' ? 'timed_out' : 'submitted'), resultsPending: false, learningResult: res.data?.data });
       },
     },
   };

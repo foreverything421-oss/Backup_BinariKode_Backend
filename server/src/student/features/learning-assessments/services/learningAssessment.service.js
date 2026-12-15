@@ -49,6 +49,7 @@ const ASSESSMENT_BLUEPRINTS = Object.freeze({
 });
 
 const MAX_WARNINGS = 2;
+const MAX_VOIDED_PER_WINDOW = 2, MAX_VOID_WINDOW_MS = 24 * 60 * 60 * 1000;
 const VIOLATION_TYPES = new Set(['tab_switch', 'fullscreen_exit', 'window_blur', 'devtools', 'copy_paste']);
 
 async function recordLearningViolation(student, attemptId, { type } = {}) {
@@ -277,7 +278,7 @@ async function startLearningAssessment(student, input = {}) {
   const pastAttempts = await LearningAssessmentAttempt.find({
     collegeId: student.collegeId,
     studentId: student._id,
-  }).select('assessmentType targetLevel topicId mcqItems.masterQuestionId codingItems.masterQuestionId codingItems.questionId').lean();
+  }).select('assessmentType targetLevel topicId status submittedAt mcqItems.masterQuestionId codingItems.masterQuestionId codingItems.questionId').lean();
 
   const previousMasterIds = new Set();
   for (const att of pastAttempts) {
@@ -285,9 +286,15 @@ async function startLearningAssessment(student, input = {}) {
     for (const c of att.codingItems || []) previousMasterIds.add(c.masterQuestionId || String(c.questionId));
   }
 
-  const sameScopeAttempts = pastAttempts.filter(
+  const sameScopeAll = pastAttempts.filter(
     a => a.assessmentType === assessmentType && a.targetLevel === targetLevel && (a.topicId || null) === (topicId || null)
   );
+  const sameScopeAttempts = sameScopeAll.filter(a => a.status !== 'invalidated');   // voided attempts do not count as retakes
+  const recentVoided = sameScopeAll.filter(a => a.status === 'invalidated' && Date.now() - new Date(a.submittedAt || 0).getTime() < MAX_VOID_WINDOW_MS);
+  if (recentVoided.length >= MAX_VOIDED_PER_WINDOW) {
+    const retryAt = new Date(Math.min(...recentVoided.map(a => new Date(a.submittedAt).getTime())) + MAX_VOID_WINDOW_MS);
+    throw new ApiError(429, `This assessment ended early twice because of proctoring violations. You can try again after ${retryAt.toISOString()}.`);
+  }
 
   const { cfg, mcqItems, codingItems } = await selectFrozenItems(student, {
     assessmentType,
@@ -480,6 +487,15 @@ async function finalizeLearningAssessment(student, attemptId, { reason = 'submit
     });
     if (!attempt) throw new ApiError(404, 'Assessment attempt not found.');
     if (attempt.status !== 'active') return sanitizeAttemptForStudent(attempt);
+
+    // Proctoring termination voids the attempt: nothing is graded and no level, badge, roadmap or progress changes.
+    // The student may start a fresh attempt from the beginning (new questions where available), within a daily cap.
+    if (reason === 'proctoring_limit_reached') {
+      attempt.status = 'invalidated';
+      attempt.submittedAt = new Date();
+      await attempt.save();
+      return sanitizeAttemptForStudent(attempt);
+    }
 
     // Prevent premature manual timed_out claim before actual server expiry
     const now = new Date();
