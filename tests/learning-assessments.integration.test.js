@@ -170,8 +170,8 @@ test('learning assessment lifecycle enforces answer confidentiality, diagnostic 
     const promo = await startLearningAssessment(student, { assessmentType: 'level_promotion', targetLevel: 'beginner' });
     await autosaveLearningAssessment(student, promo._id, {
       mcqAnswers: [
-        { itemId: 'mcq_1', selectedOptionIds: ['A'] },
-        { itemId: 'mcq_2', selectedOptionIds: ['B'] },
+        // item order is randomised: answer each item by its (stable) prompt
+        ...promo.mcqItems.map(it => ({ itemId: it.itemId, selectedOptionIds: [/zero condition/.test(it.prompt) ? 'B' : 'A'] })),
       ],
     });
     await runAssessmentCodingItem(student, promo._id, 'code_1', {

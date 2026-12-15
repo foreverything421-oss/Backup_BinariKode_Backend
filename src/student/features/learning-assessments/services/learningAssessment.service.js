@@ -1,3 +1,4 @@
+const crypto = require('node:crypto');
 const LearningAssessmentAttempt = require('../models/LearningAssessmentAttempt');
 const MasterQuestion = require('../../../../models/MasterQuestion');
 const Question = require('../../../../models/Question');
@@ -103,6 +104,31 @@ function sanitizeAttemptForStudent(attemptDoc) {
   };
 }
 
+// Balanced, unpredictable selection: unseen items first (retakes get new items while any remain), then round-robin across
+// topics and, inside a topic, across question families (slug without its trailing number) so a level-wide assessment
+// covers many topics instead of the first rows the database returns.
+function pickBalanced(list, count, previousMasterIds) {
+  const idOf = q => q.masterQuestionId || q.master?.masterQuestionId || String(q._id);
+  const shuffle = a => { const x = a.slice(); for (let i = x.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [x[i], x[j]] = [x[j], x[i]]; } return x; };
+  const take = (items, n) => {
+    const byTopic = new Map();
+    for (const q of shuffle(items)) { const t = q.learning?.primaryTopicId || 'other'; if (!byTopic.has(t)) byTopic.set(t, []); byTopic.get(t).push(q); }
+    const topics = shuffle([...byTopic.keys()]), usedFamily = new Set(), out = [];
+    while (out.length < n && [...byTopic.values()].some(v => v.length)) {
+      for (const t of topics) {
+        if (out.length >= n) break;
+        const bucket = byTopic.get(t); if (!bucket.length) continue;
+        let i = bucket.findIndex(q => !usedFamily.has(`${t}:${String(q.slug || '').replace(/-\d+$/, '')}`)); if (i < 0) i = 0;
+        const [q] = bucket.splice(i, 1); usedFamily.add(`${t}:${String(q.slug || '').replace(/-\d+$/, '')}`); out.push(q);
+      }
+    }
+    return out;
+  };
+  const unseen = list.filter(q => !previousMasterIds.has(idOf(q))), seen = list.filter(q => previousMasterIds.has(idOf(q)));
+  const out = take(unseen, count);
+  return out.length < count ? out.concat(take(seen, count - out.length)) : out;
+}
+
 async function selectFrozenItems(student, { assessmentType, targetLevel, topicId, subtopicIds, previousMasterIds }) {
   const cfg = ASSESSMENT_BLUEPRINTS[assessmentType]?.[targetLevel] || ASSESSMENT_BLUEPRINTS[assessmentType]?.default;
   if (!cfg) throw new ApiError(400, 'Unsupported learning assessment configuration.');
@@ -139,29 +165,19 @@ async function selectFrozenItems(student, { assessmentType, targetLevel, topicId
   };
 
   const [allMcqs, allCoding] = await Promise.all([
-    runAsPlatform(async () => MasterQuestion.find(mcqQuery).limit(100).lean().exec()),
+    runAsPlatform(async () => MasterQuestion.find(mcqQuery).lean().exec()),
     sharedBankEnabled() ? runAsPlatform(() => MasterQuestion.find({
       kind: 'programming', status: 'published', publicationState: 'approved',
-      accessClass: { $in: ['public_practice', 'reserved_assessment'] },
-      ...Object.fromEntries(Object.entries(codingQuery).filter(([key]) => !['collegeId', 'status'].includes(key))),
-    }).limit(100).lean()) : Question.find(codingQuery).limit(100).lean(),
+      // formal assessments draw ONLY from the reserved pool: practice items are public and must never double as assessment items
+      accessClass: 'reserved_assessment',
+      ...Object.fromEntries(Object.entries(codingQuery).filter(([key]) => !['collegeId', 'status', 'learning.pool'].includes(key))),
+    }).lean()) : Question.find(codingQuery).limit(100).lean(),
   ]);
 
-  // Prefer unseen items for comparable retakes; fall back only if pool exhausted
-  const sortUnseenFirst = list => [
-    ...list.filter(q => !previousMasterIds.has(q.masterQuestionId || q.master?.masterQuestionId || String(q._id))),
-    ...list.filter(q => previousMasterIds.has(q.masterQuestionId || q.master?.masterQuestionId || String(q._id))),
-  ];
+  const sortedCoding = pickBalanced(allCoding, cfg.codingCount, previousMasterIds);
+  const sortedMcqs = pickBalanced(allMcqs, cfg.mcqCount, previousMasterIds);
 
-  // Put reserved_assessment questions before public_practice questions when available
-  const sortedCoding = sortUnseenFirst(allCoding).sort((a, b) => {
-    const aRes = a.learning?.pool === 'reserved_assessment' ? 0 : 1;
-    const bRes = b.learning?.pool === 'reserved_assessment' ? 0 : 1;
-    return aRes - bRes;
-  });
-  const sortedMcqs = sortUnseenFirst(allMcqs);
-
-  const chosenMcqs = sortedMcqs.slice(0, cfg.mcqCount).map((m, idx) => ({
+  const chosenMcqs = sortedMcqs.map((m, idx) => ({
     itemId: `mcq_${idx + 1}`,
     masterQuestionId: m.masterQuestionId,
     prompt: m.mcq?.prompt || m.description,
@@ -176,7 +192,7 @@ async function selectFrozenItems(student, { assessmentType, targetLevel, topicId
     stageTag: m.learning.stage === 'foundation' ? 'foundation' : m.learning.level,
   }));
 
-  const chosenCoding = sortedCoding.slice(0, cfg.codingCount).map((q, idx) => ({
+  const chosenCoding = sortedCoding.map((q, idx) => ({
     itemId: `code_${idx + 1}`,
     masterQuestionId: q.masterQuestionId || q.master?.masterQuestionId || null,
     questionId: q._id,

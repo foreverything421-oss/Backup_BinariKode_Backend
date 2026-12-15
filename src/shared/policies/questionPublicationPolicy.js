@@ -8,6 +8,7 @@ const {
 } = require('./masterQuestionIdentity');
 const { auditQuestion } = require('../../scripts/question-manager/core/questionAudit');
 
+const HIDDEN_TARGETS = Object.freeze({ Easy: 15, Medium: 25, Hard: 40 });
 const PASSING_LOCAL_STATUSES = new Set(['locally_execution_validated', 'judge0_execution_validated', 'approved_for_publication']);
 const PASSING_JUDGE0_STATUSES = new Set(['judge0_execution_validated', 'approved_for_publication']);
 
@@ -57,7 +58,9 @@ function evaluatePublicationEligibility(question, validationRecords = [], option
   const {
     // Judge0 is optional: provider-independent evidence (below) is the default for every pool.
     requireJudge0 = false,
-    minHiddenCases = 8,
+    // coverageTargets: per-difficulty hidden-case minimums for curriculum content (Easy 15, Medium 25, Hard 40). Default keeps the legacy floor of 8.
+    coverageTargets = false,
+    minHiddenCases = coverageTargets ? (HIDDEN_TARGETS[question?.difficulty] || HIDDEN_TARGETS.Medium) : 8,
     allowDraftCandidate = false,
   } = options;
 
