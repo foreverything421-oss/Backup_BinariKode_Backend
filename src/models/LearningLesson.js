@@ -33,6 +33,7 @@ const learningLessonSchema = new mongoose.Schema({
     reviewStatus: { type: String, enum: ['pending', 'reviewed'], default: 'pending' },
     reviewedBy: { type: String, default: null },
     reviewedAt: { type: Date, default: null },
+    reviewedVersion: { type: Number, default: null },
     evidenceReference: { type: String, default: '' },
   },
 }, { timestamps: true, strict: 'throw' });

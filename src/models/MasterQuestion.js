@@ -34,6 +34,8 @@ const provenanceSchema = new mongoose.Schema({
   reviewStatus: { type: String, enum: ['pending', 'reviewed', 'rejected'], default: 'pending' },
   reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   reviewedAt: { type: Date, default: null },
+  reviewedVersion: { type: Number, default: null },
+  reviewNote: { type: String, maxlength: 500, default: '' },
 }, { _id: false, strict: 'throw' });
 
 const exampleSchema = new mongoose.Schema({
