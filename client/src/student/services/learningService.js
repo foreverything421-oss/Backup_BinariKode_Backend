@@ -19,6 +19,7 @@ export const learningService = {
   autosaveAssessment: (attemptId, data) => api.patch(`/student/learning/assessments/${attemptId}/autosave`, data),
   runAssessmentCoding: (attemptId, itemId, data) =>
     api.post(`/student/learning/assessments/${attemptId}/items/${itemId}/run`, data),
+  recordAssessmentViolation: (attemptId, data) => api.post(`/student/learning/assessments/${attemptId}/violation`, data),
   submitAssessment: (attemptId, data = {}) => api.post(`/student/learning/assessments/${attemptId}/submit`, data),
 };
 

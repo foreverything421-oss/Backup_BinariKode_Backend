@@ -32,7 +32,12 @@ const submitAssessment = asyncHandler(async (req, res) => {
   res.json(new ApiResponse(200, result, 'Learning assessment evaluated.'));
 });
 
+const recordViolation = asyncHandler(async (req, res) => {
+  res.json(new ApiResponse(200, await service.recordLearningViolation(req.user, req.params.attemptId, req.body || {})));
+});
+
 module.exports = {
+  recordViolation,
   startAssessment,
   getActiveAssessment,
   getAssessmentHistory,

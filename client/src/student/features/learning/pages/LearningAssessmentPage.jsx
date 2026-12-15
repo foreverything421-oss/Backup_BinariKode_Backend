@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Clock, Save, Play, Send, CheckCircle2, ArrowLeft, AlertTriangle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { learningService } from '@/student/services/learningService';
+import useProctoringWatchdog from '@/student/features/assessments/hooks/useProctoringWatchdog';
 
 const formatSeconds = (msLeft) => {
   const secs = Math.max(0, Math.floor(msLeft / 1000));
@@ -88,6 +89,17 @@ const LearningAssessmentPage = () => {
     }, 1000);
     return () => clearInterval(timer);
   }, [attempt, finalResult, handleSubmit]);
+
+  // Formal assessments use the same protected-screen watchdog as teacher assessments: forced fullscreen, tab-switch/blur detection, server-recorded strikes, auto-submit.
+  const proctor = useProctoringWatchdog({
+    enabled: Boolean(attempt && !finalResult),
+    maxWarnings: attempt?.maxWarnings ?? 2,
+    initialWarnings: attempt?.warningCount ?? 0,
+    forceFullscreen: true,
+    autoSubmitOnViolations: true,
+    onViolation: async (violation) => learningService.recordAssessmentViolation(attempt._id, { type: violation.type }),
+    onAutoSubmit: () => handleSubmit('proctoring_limit_reached'),
+  });
 
   const handleAutosave = async () => {
     if (!attempt || saving) return;
@@ -196,6 +208,36 @@ const LearningAssessmentPage = () => {
 
   return (
     <div className="p-6 max-w-6xl mx-auto space-y-5">
+      {attempt && !finalResult && (
+        <>
+          {!proctor.isFullscreen && !proctor.isTerminated && (
+            <div className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/90">
+              <div className="max-w-md w-full rounded-xl bg-white dark:bg-stone-900 border-2 border-amber-600 p-6 text-center space-y-3">
+                <h2 className="text-lg font-bold text-stone-900 dark:text-stone-100">Fullscreen required</h2>
+                <p className="text-xs text-stone-600 dark:text-stone-300">This assessment is protected. Stay in fullscreen and on this tab. Strikes: {proctor.warnings} / {attempt.maxWarnings ?? 2}.{proctor.fullscreenCountdown !== null && ` Return within ${proctor.fullscreenCountdown}s.`}</p>
+                <button type="button" onClick={proctor.requestFullscreen} className="btn-primary btn-md w-full">Enter fullscreen</button>
+              </div>
+            </div>
+          )}
+          {proctor.activeViolation && !proctor.activeViolation.isTerminated && !proctor.isTerminated && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85">
+              <div className="max-w-md w-full rounded-xl bg-white dark:bg-stone-900 border-2 border-red-500 p-6 text-center space-y-3">
+                <h3 className="text-lg font-bold text-stone-900 dark:text-stone-100">Proctoring warning {proctor.activeViolation.strike} of {attempt.maxWarnings ?? 2}</h3>
+                <p className="text-xs text-stone-600 dark:text-stone-300">{proctor.activeViolation.message}</p>
+                <button type="button" onClick={proctor.dismissViolation} className="btn-danger btn-md w-full">Return to assessment</button>
+              </div>
+            </div>
+          )}
+          {(proctor.activeViolation?.isTerminated || proctor.isTerminated) && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/95">
+              <div className="max-w-md w-full rounded-xl bg-white dark:bg-stone-900 border-2 border-red-600 p-6 text-center">
+                <h3 className="text-lg font-bold text-stone-900 dark:text-stone-100">Assessment ended</h3>
+                <p className="text-xs text-stone-600 dark:text-stone-300 mt-2">Too many proctoring violations. Your answers are being submitted.</p>
+              </div>
+            </div>
+          )}
+        </>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-stone-200 dark:border-stone-800 pb-4">
         <div>
           <h1 className="text-lg font-bold capitalize text-stone-900 dark:text-stone-100">
