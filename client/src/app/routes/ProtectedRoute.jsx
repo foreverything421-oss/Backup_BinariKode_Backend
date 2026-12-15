@@ -1,6 +1,7 @@
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '@/auth/hooks/useAuth';
 import StudentProfileCompletionModal from '@/student/components/StudentProfileCompletionModal';
+import CompanyQuestionsAnnouncement from '@/student/components/CompanyQuestionsAnnouncement';
 
 // Loading spinner component
 export const LoadingScreen = () => (
@@ -113,6 +114,8 @@ export const PublicRoute = ({ children }) => {
     }
     return <Navigate to={getRoleHome(user.role)} replace />;
   }
+
+  if (user.role === 'student') return <>{children}<CompanyQuestionsAnnouncement user={user} /></>;
 
   return children;
 };
