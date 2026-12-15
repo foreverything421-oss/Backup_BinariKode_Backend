@@ -14,6 +14,14 @@ const { runAsPlatform } = require('../../../../shared/context/tenantContext');
 const ApiError = require('../../../../shared/utils/ApiError');
 const MasterQuestion = require('../../../../models/MasterQuestion');
 const StudentLearningState = require('../models/StudentLearningState');
+const cacheService = require('../../../../shared/services/cacheService');
+// Shared, non-personalised read content (lessons, practice MCQs) is cached briefly in Redis; a cache failure never fails a request.
+const cached = async (key, ttl, load) => {
+  try { const hit = await cacheService.get(key); if (hit) return hit; } catch { /* fall through to DB */ }
+  const val = await load();
+  try { await cacheService.set(key, val, ttl); } catch { /* ignore */ }
+  return val;
+};
 const { resolveMcqView } = require('../../../../shared/services/mcqVariants');
 const LANGS = ['python', 'java', 'cpp', 'c', 'pseudocode'];
 const langOf = async (req) => {
@@ -26,11 +34,13 @@ const LESSON_FIELDS = 'lessonId topicId level stage title summary sections examp
 const listLessons = asyncHandler(async (req, res) => {
   const filter = { status: 'published' };
   if (typeof req.query.topicId === 'string' && /^[a-z0-9-]{1,60}$/.test(req.query.topicId)) filter.topicId = req.query.topicId;
-  const lessons = await runAsPlatform(() => LearningLesson.find(filter).select(LESSON_FIELDS).sort({ level: 1, topicId: 1 }).limit(200).lean());
+  const lessons = await cached(`cache:learning:lessons:${filter.topicId || 'all'}`, 300, () => runAsPlatform(() => LearningLesson.find(filter).select(LESSON_FIELDS).sort({ level: 1, topicId: 1 }).limit(200).lean()));
   res.json(new ApiResponse(200, { lessons }));
 });
 const getLesson = asyncHandler(async (req, res) => {
-  const lesson = await runAsPlatform(() => LearningLesson.findOne({ lessonId: req.params.lessonId, status: 'published' }).select(LESSON_FIELDS).lean());
+  const lesson = /^lesson_[a-z0-9_-]{1,100}$/.test(req.params.lessonId)
+    ? await cached(`cache:learning:lesson:${req.params.lessonId}`, 300, () => runAsPlatform(() => LearningLesson.findOne({ lessonId: req.params.lessonId, status: 'published' }).select(LESSON_FIELDS).lean()))
+    : null;
   if (!lesson) throw new ApiError(404, 'Lesson not found.');
   res.json(new ApiResponse(200, lesson));
 });
@@ -41,9 +51,11 @@ const PRACTICE_MCQ_FILTER = { kind: 'mcq', status: 'published', publicationState
 const listPracticeMcqs = asyncHandler(async (req, res) => {
   const filter = { ...PRACTICE_MCQ_FILTER };
   if (typeof req.query.topicId === 'string' && /^[a-z0-9-]{1,60}$/.test(req.query.topicId)) filter['learning.primaryTopicId'] = req.query.topicId;
-  const docs = await runAsPlatform(() => MasterQuestion.find(filter).select('masterQuestionId title difficulty mcq.prompt mcq.options mcq.variants mcq.multipleCorrect learning.primaryTopicId learning.level').sort({ masterQuestionId: 1 }).limit(100).lean());
   const language = await langOf(req);
-  const questions = docs.map(d => { const v = resolveMcqView(d.mcq, language); return ({ id: d.masterQuestionId, title: d.title, difficulty: d.difficulty, topicId: d.learning?.primaryTopicId, level: d.learning?.level, prompt: v.prompt, language: v.language, options: v.options.map(o => ({ id: o.id, text: o.text })), multipleCorrect: Boolean(d.mcq?.multipleCorrect) }); });
+  const questions = await cached(`cache:learning:pmcq:${filter['learning.primaryTopicId'] || 'all'}:${language}`, 300, async () => {
+  const docs = await runAsPlatform(() => MasterQuestion.find(filter).select('masterQuestionId title difficulty mcq.prompt mcq.options mcq.variants mcq.multipleCorrect learning.primaryTopicId learning.level').sort({ masterQuestionId: 1 }).limit(100).lean());
+  return docs.map(d => { const v = resolveMcqView(d.mcq, language); return ({ id: d.masterQuestionId, title: d.title, difficulty: d.difficulty, topicId: d.learning?.primaryTopicId, level: d.learning?.level, prompt: v.prompt, language: v.language, options: v.options.map(o => ({ id: o.id, text: o.text })), multipleCorrect: Boolean(d.mcq?.multipleCorrect) }); });
+  });
   res.json(new ApiResponse(200, { questions }));
 });
 const answerPracticeMcq = asyncHandler(async (req, res) => {
