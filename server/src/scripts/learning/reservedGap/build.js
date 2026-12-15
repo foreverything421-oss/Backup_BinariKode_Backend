@@ -35,7 +35,7 @@ async function runAll(code, lang, inputs) {
       const key = input.replace(/\s+/g, ' ').trim(); if (seen.has(key)) continue; seen.add(key); cands.push({ input, tier: TIERS[k % TIERS.length] });
     }
     const inputs = cands.map(c => c.input), res = {};
-    for (const lang of ['python', 'java', 'cpp', 'c']) res[lang] = await runAll(d[lang], lang, inputs);
+    for (const lang of ['python', 'java', 'cpp', 'c']) res[lang] = await runAll(d[lang === 'python' ? 'py' : lang], lang, inputs);
     const kept = [], why = {};
     cands.forEach((c, i) => {
       const rs = ['python', 'java', 'cpp', 'c'].map(l => res[l][i]), bad = rs.find(r => r.status !== 'accepted');

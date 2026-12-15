@@ -158,3 +158,9 @@ Production `college-coding-platform`: 2,021 MasterQuestions, all `kind: programm
 - 270 public-practice coding questions still need testgen specs (generator + independent oracle + mutants) to reach the targets, starting with the 79 whose constraints were derived from test data. Expect fixed-size C reference buffers to surface (140 occurrences in the bank). Specs go in `testgen/specs/`; run `strengthen.js`, then validate (`validateNewSpecs.js`), copy records, apply updates.
 - `mq_fd-var-boolean-gate`: input domain is only 4 combinations; redesign (e.g. three flags) or keep as draft.
 - Not started: MCQ generator, reserved pool expansion, provenance/replacement review of the 1,442 legacy questions, lesson UI + practice MCQ UI, protected-assessment audit, 18 logos, authenticated live checks.
+
+## Remaining after 2026-12-16 (blockers only)
+- **Owner review (required gate)**: review `server/.local/curriculum-audit/review-packet/`, then run `recordContentReview.js` (dry-run first, `--apply` only by owner) per scope. Until then nothing new is approved/published; curriculum publication and activation wait on it.
+- **Authenticated live smoke test**: needs a dedicated test student account (not provided). **Railway env access** needed to read/enable `ENABLE_PERSONALIZED_LEARNING`; keep off until review, publication and smoke tests pass.
+- **Logos**: 18 companies without permitted official assets keep text fallbacks.
+- Known gaps: `mq_fd-var-boolean-gate` (4-input domain) kept as exception; generated MCQ snippets are Python-only.

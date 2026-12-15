@@ -21,7 +21,8 @@ const arg = (n, d) => { const i = process.argv.indexOf(n); return i > -1 ? proce
   const only = arg('--only') ? new RegExp(arg('--only')) : null;
   const conc = Number(arg('--concurrency', 3));
   await mongoose.connect(uri, { dbName: arg('--db', 'learning_rehearsal'), autoIndex: false, directConnection: true });
-  const items = getPreparedItems().filter(i => i.kind !== 'mcq' && ids.has(i.masterQuestionId) && (!only || only.test(i.masterQuestionId)));
+  const extra = arg('--extra-file') ? JSON.parse(fs.readFileSync(arg('--extra-file'), 'utf8')) : [];
+  const items = getPreparedItems().concat(extra).filter(i => i.kind !== 'mcq' && ids.has(i.masterQuestionId) && (!only || only.test(i.masterQuestionId)));
   const outFile = path.join(__dirname, '../../../.local/curriculum-audit/', arg('--out', 'new-spec-validation.json'));
   const results = fs.existsSync(outFile) && !process.argv.includes('--fresh') ? JSON.parse(fs.readFileSync(outFile, 'utf8')) : {};
   const queue = items.filter(i => !results[i.masterQuestionId]?.passed);
