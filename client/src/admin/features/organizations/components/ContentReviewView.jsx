@@ -30,6 +30,36 @@ const Detail = ({ d }) => (
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const initial = { kind: 'mcq', level: '', topic: '', reviewStatus: 'pending' };
 
+// MCQ language variants (pseudocode / Java / C++ / C renderings of the same question). Approved separately from the base
+// content, so existing approvals are untouched. Java/C++/C variants were executed and matched the verified output.
+const VariantReview = ({ onApproved }) => {
+  const [d, setD] = useState(null); const [note, setNote] = useState(''); const [ok, setOk] = useState(false); const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => { try { setD((await platformService.getVariantReview())?.data || null); } catch { setD(null); } }, []);
+  useEffect(() => { load(); }, [load]);
+  if (!d || !d.summary?.pendingTotal) return null;
+  const sm = d.summary;
+  const approve = async () => {
+    setBusy(true);
+    try { const r = await platformService.approveVariants({ confirmedCount: sm.pendingTotal, note }); toast.success(`Approved ${r?.data?.variantsApproved ?? sm.pendingTotal} variants`); setOk(false); setNote(''); await load(); onApproved?.(); }
+    catch (e) { toast.error(e?.response?.data?.message || 'Approval failed'); } finally { setBusy(false); }
+  };
+  return (
+    <details className="rounded-xl border border-amber-300 dark:border-amber-700 p-3 text-sm">
+      <summary className="cursor-pointer font-semibold">MCQ language variants awaiting review: {sm.pendingTotal} ({Object.entries(sm.pending).map(([l, n]) => `${l} ${n}`).join(', ')})</summary>
+      <div className="mt-3 space-y-3">
+        {(d.samples || []).slice(0, 4).map(q => (
+          <div key={q.id} className="rounded-lg bg-stone-100 dark:bg-stone-900 p-2">
+            <div className="text-xs font-mono text-stone-500">{q.id} · correct {q.correctOptionIds.join(',')}</div>
+            {q.variants.slice(0, 3).map(v => <pre key={v.language} className="text-xs whitespace-pre-wrap mt-1"><b>{v.language}</b> ({v.verification?.method}){'\n'}{v.prompt}</pre>)}
+          </div>))}
+        <input className="input w-full" placeholder="Review note (optional)" value={note} onChange={e => setNote(e.target.value)} />
+        <label className="flex gap-2 items-center text-xs"><input type="checkbox" checked={ok} onChange={e => setOk(e.target.checked)} />I reviewed the samples and approve all {sm.pendingTotal} pending variants.</label>
+        <button className="btn btn-primary text-sm" disabled={!ok || busy} onClick={approve}>{busy ? 'Approving…' : `Approve ${sm.pendingTotal} variants`}</button>
+      </div>
+    </details>
+  );
+};
+
 const ContentReviewView = ({ onApproved }) => {
   const [f, setF] = useState(initial);
   const [rows, setRows] = useState([]);
@@ -133,6 +163,7 @@ const ContentReviewView = ({ onApproved }) => {
 
   return (
     <div className="space-y-3">
+      <VariantReview onApproved={onApproved} />
       <div className="sticky top-0 z-20 bg-white/95 dark:bg-stone-950/95 backdrop-blur py-2 space-y-2 border-b border-stone-200 dark:border-stone-800">
         <div className="flex flex-wrap gap-3 items-end">
           <Select label="Content type" value={f.kind} onChange={v => set('kind', v)} options={[['mcq', 'MCQs'], ['programming', 'Coding questions'], ['lesson', 'Lessons']]} />

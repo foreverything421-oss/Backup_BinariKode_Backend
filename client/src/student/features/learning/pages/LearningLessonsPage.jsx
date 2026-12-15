@@ -2,6 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { learningService } from '@/student/services/learningService';
 
+// Renders ``` fenced code inside question text as code blocks (everything else stays plain text).
+export const FencedText = ({ text }) => (
+  <div className="space-y-2">{String(text || '').split(/```[a-zA-Z0-9+]*\n?/).map((part, i) => i % 2
+    ? <pre key={i} className="p-3 rounded bg-stone-900 text-stone-100 text-xs overflow-x-auto"><code>{part.replace(/\n$/, '')}</code></pre>
+    : part.trim() && <p key={i} className="text-sm whitespace-pre-wrap text-stone-900 dark:text-stone-100">{part.trim()}</p>)}</div>
+);
 const LANG_LABEL = { python: 'Python', java: 'Java', cpp: 'C++', c: 'C', pseudocode: 'Pseudocode' };
 const unwrap = (res) => res?.data?.data ?? res?.data ?? res;
 
@@ -38,12 +44,15 @@ export const LessonReader = () => {
   const { lessonId } = useParams();
   const [lesson, setLesson] = useState(null);
   const [error, setError] = useState('');
-  const [lang, setLang] = useState('python');
+  const [lang, setLang] = useState(null);   // null until the student's preferred language is known; they can still switch tabs
+  useEffect(() => { learningService.getState().then((r) => setLang(unwrap(r)?.preferredLanguage || 'python')).catch(() => setLang('python')); }, []);
   useEffect(() => { setLesson(null); learningService.getLesson(lessonId).then((r) => setLesson(unwrap(r))).catch(() => setError('This lesson could not be loaded.')); }, [lessonId]);
   if (error) return <p className="text-sm text-stone-500 p-4">{error} <Link className="underline" to="/student/learning/lessons">Back to lessons</Link></p>;
   if (!lesson) return <p className="text-sm text-stone-500 p-4">Loading lesson…</p>;
   const langs = [...new Set((lesson.examples || []).map((e) => e.language))];
-  const active = langs.includes(lang) ? lang : langs[0];
+  // lessons have no C example: C students get C++ (closest) and then pseudocode before falling back to the first tab
+  const pref = lang === 'c' ? ['c', 'cpp', 'pseudocode'] : [lang, 'pseudocode'];
+  const active = pref.find((l) => l && langs.includes(l)) || langs[0];
   return (
     <article className="max-w-3xl mx-auto p-4 space-y-5">
       <Link to="/student/learning/lessons" className="text-xs underline text-stone-500">← All lessons</Link>
@@ -78,9 +87,10 @@ export const PracticeMcqPage = () => {
   const [picked, setPicked] = useState({});
   const [result, setResult] = useState({});
   const [error, setError] = useState('');
-  useEffect(() => { setQuestions(null); learningService.listPracticeMcqs(topicId).then((r) => setQuestions(unwrap(r).questions || [])).catch(() => setError('Practice questions are not available right now.')); }, [topicId]);
+  const [pl, setPl] = useState('');   // '' = the student's preferred language (server decides); otherwise an explicit choice
+  useEffect(() => { setQuestions(null); learningService.listPracticeMcqs(topicId, pl || undefined).then((r) => setQuestions(unwrap(r).questions || [])).catch(() => setError('Practice questions are not available right now.')); }, [topicId, pl]);
   const check = async (q) => {
-    try { const r = unwrap(await learningService.answerPracticeMcq(q.id, picked[q.id] || [])); setResult((m) => ({ ...m, [q.id]: r })); } catch { setError('Could not check that answer.'); }
+    try { const r = unwrap(await learningService.answerPracticeMcq(q.id, picked[q.id] || [], pl || undefined)); setResult((m) => ({ ...m, [q.id]: r })); } catch { setError('Could not check that answer.'); }
   };
   const toggle = (q, id) => setPicked((m) => { const cur = m[q.id] || []; return { ...m, [q.id]: q.multipleCorrect ? (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]) : [id] }; });
   if (error) return <p className="text-sm text-stone-500 p-4">{error}</p>;
@@ -89,13 +99,19 @@ export const PracticeMcqPage = () => {
   return (
     <div className="max-w-3xl mx-auto p-4 space-y-5">
       <Link to="/student/learning/lessons" className="text-xs underline text-stone-500">← Lessons</Link>
-      <h1 className="text-xl font-bold text-stone-900 dark:text-stone-100">Practice questions</h1>
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-xl font-bold text-stone-900 dark:text-stone-100">Practice questions</h1>
+        <label className="text-xs text-stone-500 flex items-center gap-1">Code shown in
+          <select value={pl} onChange={(e) => { setPl(e.target.value); setResult({}); setPicked({}); }} className="border border-stone-400 dark:border-stone-700 rounded px-1 py-0.5 bg-transparent">
+            <option value="">My language</option><option value="pseudocode">Pseudocode</option><option value="python">Python</option><option value="java">Java</option><option value="cpp">C++</option><option value="c">C</option>
+          </select></label>
+      </div>
       {questions.map((q, i) => {
         const res = result[q.id];
         return (
           <section key={q.id} className="card p-4 space-y-3 border border-stone-300 dark:border-[#292524]">
             <div className="text-xs text-stone-500">Question {i + 1} · {q.difficulty}</div>
-            <pre className="text-sm whitespace-pre-wrap font-sans text-stone-900 dark:text-stone-100">{q.prompt}</pre>
+            <FencedText text={q.prompt} />
             <div className="space-y-1">
               {q.options.map((o) => {
                 const isCorrect = res?.correctOptionIds.includes(o.id), isPicked = (picked[q.id] || []).includes(o.id);

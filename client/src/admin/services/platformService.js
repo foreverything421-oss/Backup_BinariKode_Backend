@@ -32,6 +32,8 @@ export const platformService = {
 
   listReviewItems: async (params) => (await api.get('/platform/features/review/items', { params })).data,
   getReviewItem: async (kind, id) => (await api.get(`/platform/features/review/items/${kind}/${encodeURIComponent(id)}`)).data,
+  getVariantReview: async () => (await api.get('/platform/features/review/variants')).data,
+  approveVariants: async (body) => (await api.post('/platform/features/review/variants/approve', body)).data,
   scanReview: async (body) => (await api.post('/platform/features/review/scan', body)).data,
   approveBatch: async (body) => (await api.post('/platform/features/review/approve-batch', body)).data,
   getReviewJob: async (id) => (await api.get(`/platform/features/review/jobs/${id}`)).data,

@@ -66,8 +66,23 @@ const mcqOptionSchema = new mongoose.Schema({
   text: { type: String, required: true },
 }, { _id: false });
 
+// Language variants of one MCQ live under the same question identity: same option ids and the same correct ids, only the
+// code shown (and option wording that is language-specific, e.g. error names) differs. A variant is served only once reviewed.
+const mcqVariantSchema = new mongoose.Schema({
+  language: { type: String, enum: ['pseudocode', 'python', 'java', 'cpp', 'c'], required: true },
+  prompt: { type: String, required: true },
+  options: { type: [mcqOptionSchema], default: [] },
+  explanation: { type: String, default: '' },
+  reviewStatus: { type: String, enum: ['pending', 'reviewed'], default: 'pending' },
+  reviewedBy: { type: mongoose.Schema.Types.ObjectId, default: null },
+  reviewedAt: { type: Date, default: null },
+  verification: { type: mongoose.Schema.Types.Mixed, default: null },
+}, { _id: false, strict: 'throw' });
+
 const mcqSchema = new mongoose.Schema({
   prompt: { type: String, required: true },
+  baseLanguage: { type: String, enum: ['python', 'java', 'cpp', 'c', null], default: undefined }, // language of the base prompt's code; unset = language-neutral
+  variants: { type: [mcqVariantSchema], default: undefined },
   options: { type: [mcqOptionSchema], default: [] },
   correctOptionIds: { type: [String], default: [] },
   multipleCorrect: { type: Boolean, default: false },

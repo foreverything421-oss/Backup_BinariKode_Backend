@@ -9,8 +9,8 @@ export const learningService = {
   getDueRevisions: () => api.get('/student/learning/revisions/due'),
   listLessons: (topicId) => api.get('/student/learning/lessons', { params: topicId ? { topicId } : undefined }),
   getLesson: (lessonId) => api.get(`/student/learning/lessons/${encodeURIComponent(lessonId)}`),
-  listPracticeMcqs: (topicId) => api.get('/student/learning/practice-mcqs', { params: topicId ? { topicId } : undefined }),
-  answerPracticeMcq: (id, selectedOptionIds) => api.post(`/student/learning/practice-mcqs/${encodeURIComponent(id)}/answer`, { selectedOptionIds }),
+  listPracticeMcqs: (topicId, language) => api.get('/student/learning/practice-mcqs', { params: { ...(topicId ? { topicId } : {}), ...(language ? { language } : {}) } }),
+  answerPracticeMcq: (id, selectedOptionIds, language) => api.post(`/student/learning/practice-mcqs/${encodeURIComponent(id)}/answer`, { selectedOptionIds }, { params: language ? { language } : undefined }),
 
   // Learning Assessments (Diagnostic, Foundation Completion, Topic Mastery, Promotion, Remedial)
   getActiveAssessment: () => api.get('/student/learning/assessments/active'),
