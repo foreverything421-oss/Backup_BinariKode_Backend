@@ -566,14 +566,16 @@ const CollegeStudentDashboardPage = () => {
               <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100 flex items-center gap-1.5 tracking-tight">
                 <BookOpen size={16} className="text-amber-700 dark:text-amber-400" /> Recommended for you
               </h3>
-              <div className="grid grid-cols-2 gap-2.5">
+              <ul className="divide-y divide-stone-200 dark:divide-stone-800">
                 {personalized.map((r) => (
-                  <Link key={r.topicId} to={`/student/practice?tab=all&tag=${encodeURIComponent(r.topicId.replace(/-/g, ' '))}`}
-                    className="aspect-square p-3 rounded-xl border border-amber-300/60 dark:border-amber-900/50 bg-gradient-to-br from-amber-50 to-orange-50 dark:from-[#1c1917] dark:to-[#141210] hover:shadow-md transition-shadow flex flex-col justify-between">
-                    <div>
-                      <strong className="block text-sm text-stone-900 dark:text-stone-100 leading-snug line-clamp-2">{r.title}</strong>
-                      <span className="block mt-1 text-[11px] text-stone-600 dark:text-stone-400 leading-snug line-clamp-3">{r.reason}</span>
-                    </div>
+                  <li key={r.topicId}>
+                    <Link to={`/student/practice?tab=all&tag=${encodeURIComponent(r.topicId.replace(/-/g, ' '))}`} className="flex items-center justify-between gap-3 py-2.5 group">
+                      <span className="min-w-0 text-xs text-stone-600 dark:text-stone-400"><strong className="block text-sm text-stone-900 dark:text-stone-100 truncate">{r.title}</strong><span className="block truncate">{r.reason}</span></span>
+                      <span className="shrink-0 text-xs font-semibold text-amber-700 dark:text-amber-400 inline-flex items-center gap-1">Practice <ArrowRight size={11} className="group-hover:translate-x-0.5 transition-transform" /></span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
                     <span className="text-xs font-semibold text-amber-700 dark:text-amber-400 inline-flex items-center gap-1">Practice <ArrowRight size={11} /></span>
                   </Link>
                 ))}
