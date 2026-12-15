@@ -20,6 +20,7 @@ export const SuperAdminDashboardHub = ({ onSwitchToCampusView }) => {
 
   // Active organizations list & platform overview
   const [colleges, setColleges] = useState([]);
+  const [readinessKey, setReadinessKey] = useState(0);
   const [overview, setOverview] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -490,8 +491,8 @@ export const SuperAdminDashboardHub = ({ onSwitchToCampusView }) => {
         <PlatformTelemetryView overview={overview} onRefreshOverview={refreshOverviewSilent} />
       )}
 
-      {activeTab === 'content_review' && <ContentReviewView />}
-      {activeTab === 'features' && <FeatureManagementView colleges={colleges} />}
+      {activeTab === 'content_review' && <ContentReviewView onApproved={() => setReadinessKey(k => k + 1)} />}
+      {activeTab === 'features' && <FeatureManagementView key={readinessKey} colleges={colleges} />}
 
       {/* View: Audit & Security Logs */}
       {activeTab === 'audit_logs' && (
