@@ -2,8 +2,8 @@
 'use strict';
 /**
  * Shared-bank index reconciliation. `plan` (default) is read-only; `apply` creates missing indexes and performs the
- * one known safe swap. Only ADDS indexes, except dropping the superseded non-partial unique savedquestions index
- * AFTER an equivalent partial unique index exists (uniqueness is never unenforced during the swap).
+ * one known safe swap. A temporary unique index guards writes while replacing the superseded
+ * non-partial unique savedquestions index (uniqueness is never unenforced during the swap).
  *
  *   node sharedBankIndexes.js plan  --db <name> [--uri <local-uri>]
  *   node sharedBankIndexes.js apply --db <name> --confirm-database <name> [--allow-production] [--uri <uri>]
@@ -66,34 +66,79 @@ async function plan(db) {
   return { mode: 'plan', writes: 0, actions, blocked: actions.filter(a => a.action === 'BLOCKED_conflict').length };
 }
 
+const TEMP_PREFIX = 'tmp_swap_';
+const keyList = k => JSON.stringify(Object.entries(k));
+async function verifyIndex(col, name, { key, unique, partial }) {
+  const found = (await col.indexes()).find(i => i.name === name);
+  if (!found) throw new Error(`Index ${col.collectionName}.${name} is missing after creation.`);
+  if (keyList(found.key) !== keyList(key) || !!found.unique !== !!unique || JSON.stringify(found.partialFilterExpression || null) !== JSON.stringify(partial || null))
+    throw new Error(`Index ${col.collectionName}.${name} does not have the expected definition.`);
+}
+const dupScan = (col, filter, group) => col.aggregate([{ $match: filter }, { $group: { _id: group, n: { $sum: 1 } } }, { $match: { n: { $gt: 1 } } }, { $limit: 1 }]).toArray();
+
+/**
+ * Online create-before-drop swap (no window without a uniqueness guard, no app downtime):
+ *   1. create + verify a temporary unique index with the key fields reordered (a distinct spec MongoDB allows alongside the old one);
+ *   2. drop the old non-partial unique index (the temporary one keeps enforcing uniqueness);
+ *   3. create + verify the declared partial unique index (on failure the old index is restored and the temporary one is kept);
+ *   4. drop the temporary index only after step 3 is verified. Every step is idempotent, so a re-run resumes after an interruption.
+ */
+async function swapOnline(col, c) {
+  const { name, ...rest } = c.opts;
+  const tempName = `${TEMP_PREFIX}${name}`;
+  const tempKey = Object.fromEntries(Object.entries(c.key).reverse());
+  const dupFilter = { [Object.keys(rest.partialFilterExpression)[0]]: { $type: 'objectId' } };
+  const dupGroup = Object.fromEntries(Object.keys(c.key).map(k => [k, `$${k}`]));
+  if ((await dupScan(col, dupFilter, dupGroup)).length) throw new Error(`Duplicate documents exist for ${col.collectionName}.${name}; resolve them before swapping.`);
+  await col.createIndex(tempKey, { unique: true, name: tempName });
+  await verifyIndex(col, tempName, { key: tempKey, unique: true });
+  await col.dropIndex(name);
+  try {
+    await col.createIndex(c.key, { ...rest, name });
+    await verifyIndex(col, name, { key: c.key, unique: true, partial: rest.partialFilterExpression });
+  } catch (err) {
+    await col.createIndex(c.key, { unique: true, name }).catch(() => {});   // restore protection; temp index is retained either way
+    throw new Error(`Swap failed; uniqueness protection retained (temporary index kept): ${err.message}`);
+  }
+  if ((await dupScan(col, dupFilter, dupGroup)).length) throw new Error(`Duplicates found after swapping ${col.collectionName}.${name}; temporary index kept, investigate.`);
+  await col.dropIndex(tempName);
+  return `swap ${col.collectionName}.${name} (online)`;
+}
+
+/** Resume helper: a leftover temporary index is removed only once its declared partial replacement exists and verifies. */
+async function finalizeTemps(db) {
+  const out = [];
+  for (const [collection, r] of Object.entries(await inspect(db))) {
+    const col = db.collection(collection);
+    if (!r.collectionExists) continue;
+    for (const i of await col.indexes()) {
+      if (!i.name.startsWith(TEMP_PREFIX)) continue;
+      const finalName = i.name.slice(TEMP_PREFIX.length);
+      const declared = r.present.find(x => x.name === finalName && x.opts.unique && x.opts.partialFilterExpression);
+      if (!declared) continue;
+      await verifyIndex(col, i.name, { key: Object.fromEntries(Object.entries(declared.key).reverse()), unique: true });
+      await col.dropIndex(i.name); out.push(`drop leftover ${collection}.${i.name}`);
+    }
+  }
+  return out;
+}
+
 async function apply(db) {
   const before = await plan(db);
   if (before.blocked) throw new Error('Unresolvable index conflict present; nothing was changed.');
   const found = await inspect(db);
   const done = [];
-  for (const [collection, r] of Object.entries(found)) {
+  // savedquestions (the swap) first, submissions last.
+  const order = Object.entries(found).sort(([x], [y]) => (x === 'savedquestions' ? -1 : y === 'savedquestions' ? 1 : x === 'submissions' ? 1 : y === 'submissions' ? -1 : 0));
+  for (const [collection, r] of order) {
     const col = db.collection(collection);
     if (!r.collectionExists && (r.missing.length || r.conflicting.length)) await db.createCollection(collection);
+    for (const c of r.conflicting) done.push(await swapOnline(col, c));
     for (const m of r.missing) {
       const { name, ...rest } = m.opts; await col.createIndex(m.key, { ...rest, name }); done.push(`create ${collection}.${name}`);
     }
-    for (const c of r.conflicting) {
-      // MongoDB forbids two indexes with identical key+options under different names, so the swap has a brief
-      // (milliseconds, <1k documents) window without uniqueness. Guard it: refuse if duplicates already exist, restore
-      // the old index if the new build fails, and re-scan for duplicates afterwards.
-      const { name, ...rest } = c.opts;
-      const dupFilter = { [Object.keys(rest.partialFilterExpression)[0]]: { $type: 'objectId' } };
-      const dupGroup = Object.fromEntries(Object.keys(c.key).map(k => [k, `$${k}`]));
-      const dups = await col.aggregate([{ $match: dupFilter }, { $group: { _id: dupGroup, n: { $sum: 1 } } }, { $match: { n: { $gt: 1 } } }, { $limit: 1 }]).toArray();
-      if (dups.length) throw new Error(`Duplicate documents exist for ${collection}.${name}; resolve them before swapping.`);
-      await col.dropIndex(name);
-      try { await col.createIndex(c.key, { ...rest, name }); }
-      catch (err) { await col.createIndex(c.key, { unique: true, name }).catch(() => {}); throw new Error(`Swap failed and the previous index was restored: ${err.message}`); }
-      const late = await col.aggregate([{ $match: dupFilter }, { $group: { _id: dupGroup, n: { $sum: 1 } } }, { $match: { n: { $gt: 1 } } }, { $limit: 1 }]).toArray();
-      if (late.length) throw new Error(`Duplicates appeared during the swap of ${collection}.${name}; investigate.`);
-      done.push(`swap ${collection}.${name}`);
-    }
   }
+  done.push(...await finalizeTemps(db));
   const after = await plan(db);
   return { mode: 'apply', done, remaining: after.actions, ok: after.actions.length === 0 };
 }

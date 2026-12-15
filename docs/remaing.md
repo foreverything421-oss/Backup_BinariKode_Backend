@@ -1,12 +1,14 @@
 # BinariKode — remaining work
 
+> **Current shared-bank status, 2026-12-15:** Additive migration, online indexes, per-college activation (`ocdsnk`, `default`, OIST `0105`) and owner-approved cleanup of 6,027 exact duplicates are complete. `questions` is 2,077; the 2,021 masters and 8,082 aliases remain. Do not rerun the import or cleanup, delete the retained questions, or remove restricted backups/run records. The global shared-bank flag and personalized learning remain off. Remaining work: monitor shared-mode behavior and preserve restore readiness; reconcile any new references before a future cleanup proposal; separately validate real Judge0, browser and load behavior; complete 572 deferred canonical repairs, provenance review and curriculum publication gates before personalized learning. The older rollout checklist below is historical; see the [runbook](shared-question-bank-production-runbook.md).
+
 > **Current question-bank checkpoint, 2026-12-14:** **1,449/2,021** original canonical questions have validated local four-language repairs (`1,810` total prepared specs: `1,750` programming + `60` MCQs). The **572** remaining originals are **intentionally deferred until after structured learning launch**; preserve their existing access policy and do not label them validated. The two completed production migrations corrected **1,732 + 3,996 = 5,728** of the supplied **8,104** existing documents. Keep their backups and results. Do not automatically publish the 1,810 prepared specifications. Earlier 810/1,572 figures below are historical snapshots.
 
-> **Preservation policy clarification:** OIST Bhopal (`college code 0105`) is the real institution: preserve all its practice submissions, solved history, bookmarks, assessment data and learning progress. Other institutions are test institutions; only historical practice submissions and derived solved history may be discarded if necessary after separate authorization. Preserve those records where aliases make compatibility straightforward. Do not delete any institution, account, department, faculty question, assessment, assessment submission/result or institutional configuration. No production cleanup is authorized yet.
+> **Historical preservation policy clarification (2026-12-14):** OIST Bhopal (`college code 0105`) is the real institution: preserve all its practice submissions, solved history, bookmarks, assessment data and learning progress. Other institutions are test institutions; only historical practice submissions and derived solved history may be discarded if necessary after separate authorization. Preserve those records where aliases make compatibility straightforward. Do not delete any institution, account, department, faculty question, assessment, assessment submission/result or institutional configuration. The later approved exact-duplicate cleanup is recorded above.
 
 Updated 2026-12-14. The current architectural direction is the [shared global question bank audit](shared-question-bank-architecture.md). Personalized DSA learning remains gated (`ENABLE_PERSONALIZED_LEARNING` disabled). Sections 1–3 below record the earlier learning roadmap and contain historical counts; use this checkpoint and the migration-status sections at the end for current question-bank totals.
 
-## Current remaining work: shared question architecture
+## Historical shared question architecture checklist (superseded by the current status above)
 
 > **Implementation checkpoint:** Core additive models and a flag-gated resolver/catalog, admin global CRUD, faculty global picker, initial typed submission/bookmark paths and no-copy institution provisioning are in the local workspace. An isolated two-institution shared-bank integration test, the master-pipeline integration test, 33 selected regression tests, 20 learning/rules tests, four Redis/judge-safety tests, frontend build and lint passed locally. The HTTP student-activity test remains unverified because this local Node runtime lacks built-in fetch dependencies. Full 22-point acceptance, independent-learner persistence, global Judge0 execution, assessment/session grading, learning and Redis isolation regression, load checks and production preflight remain open. `ENABLE_SHARED_QUESTION_BANK` and `ENABLE_PERSONALIZED_LEARNING` must stay disabled in production.
 
@@ -100,7 +102,7 @@ This historical checkpoint was recorded before Batches 10B–11B completed. Comp
   - **572** remaining unrepaired original canonical legacy questions (`batchTaskRunner.js select`).
   - Real Judge0 cluster validation (`environment: 'judge0'`), human provenance sign-off (`provenance.reviewStatus = 'reviewed'`), and `ENABLE_PERSONALIZED_LEARNING` rollout remain deferred.
 
-## Remaining work after the production data migration (2026-12-15)
+## Historical pre-rollout checklist after the production data migration (2026-12-15; superseded)
 Order matters: deploy → indexes → staged activation → cleanup → personalized learning → independent learners.
 
 **Blockers before deployment**
