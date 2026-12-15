@@ -23,6 +23,7 @@ const StudentRoutes = lazy(() => import('@/student/routes/studentRoutes'));
 // Dedicated Full-Screen Student Coding Workspace
 const CodingWorkspacePage = lazy(() => import('@/student/features/code-workspace/pages/CodingWorkspacePage'));
 // Dedicated Full-Screen Proctored Exam Room
+const LearningExamRoom = lazy(() => import('@/student/features/learning/pages/LearningExamRoom'));
 const StudentExamWorkspacePage = lazy(() => import('@/student/features/assessments/pages/StudentExamWorkspacePage'));
 
 // Home Page (retro boot + landing page)
@@ -104,6 +105,9 @@ const AppRouter = () => {
               </ProtectedRoute>
             }
           />
+
+          {/* Learning assessments use the same dedicated proctored room */}
+          <Route path="/student/learning/assessment/take" element={<ProtectedRoute allowedRoles={['student']}><LearningExamRoom /></ProtectedRoute>} />
 
           {/* Student Dedicated Proctored Exam Room */}
           <Route

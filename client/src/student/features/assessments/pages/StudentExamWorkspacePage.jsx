@@ -59,8 +59,17 @@ if __name__ == "__main__":
     main()`,
 };
 
-const StudentExamWorkspacePage = () => {
-  const { id } = useParams();
+// MCQ prompts may contain fenced code blocks; keep their line breaks and show them as code.
+const McqPrompt = ({ text }) => (
+  <div className="space-y-3">{String(text || '').split(/```[a-zA-Z0-9+]*\n?/).map((part, i) => i % 2
+    ? <pre key={i} className="bg-[#fbfaf7] dark:bg-[#1c1917] border border-[#e0dbce] dark:border-[#292524] rounded-lg p-3 text-sm font-ibm-mono overflow-x-auto">{part.replace(/\n$/, '')}</pre>
+    : part.trim() && <h1 key={i} className="text-xl font-semibold whitespace-pre-wrap">{part.trim()}</h1>)}</div>
+);
+
+const StudentExamWorkspacePage = ({ adapter = null } = {}) => {
+  const params = useParams();
+  const id = adapter?.id ?? params.id;
+  const svc = adapter?.service || studentService;   // learning assessments reuse this room through an adapter
   const navigate = useNavigate();
   const { isDark, toggleTheme } = useTheme();
 
@@ -81,7 +90,7 @@ const StudentExamWorkspacePage = () => {
     setMcqSaveStatus((previous) => ({ ...previous, [questionId]: 'saving' }));
     mcqSaveQueue.current = mcqSaveQueue.current.catch(() => {}).then(async () => {
       try {
-        await studentService.autosaveDraft(id, { questionId, selectedOptionIds });
+        await svc.autosaveDraft(id, { questionId, selectedOptionIds });
         if (mcqAnswersRef.current[questionId] === selectedOptionIds) setMcqSaveStatus((previous) => ({ ...previous, [questionId]: 'saved' }));
       } catch {
         if (mcqAnswersRef.current[questionId] === selectedOptionIds) setMcqSaveStatus((previous) => ({ ...previous, [questionId]: 'error' }));
@@ -179,12 +188,13 @@ const StudentExamWorkspacePage = () => {
 
       try {
         await mcqSaveQueue.current;
-        const res = await studentService.submitAssessment(id, {
+        const res = await svc.submitAssessment(id, {
           reason,
           finalCodes,
           finalMcqAnswers: Object.entries(mcqAnswersRef.current).map(([questionId, selectedOptionIds]) => ({ questionId, selectedOptionIds })),
         });
         submittedOverviewRef.current = res.data.data;
+        if (adapter?.onSubmitted) { adapter.onSubmitted(res.data.data); return; }
         setSubmittedOverview(res.data.data);
         if (reason === 'proctoring_limit_reached') {
           toast.error('Exam locked and auto-submitted due to proctoring violations.');
@@ -221,7 +231,7 @@ const StudentExamWorkspacePage = () => {
     forceFullscreen: sessionData?.proctoringConfig?.forceFullscreen !== false,
     autoSubmitOnViolations: sessionData?.proctoringConfig?.autoSubmitOnViolations !== false,
     onViolation: async (violation) => {
-      return studentService.recordViolation(id, { type: violation.type });
+      return svc.recordViolation(id, { type: violation.type });
     },
     onAutoSubmit: () => {
       executeFinalSubmit('proctoring_limit_reached');
@@ -233,7 +243,7 @@ const StudentExamWorkspacePage = () => {
     const initWorkspace = async () => {
       setLoading(true);
       try {
-        const res = await studentService.startAssessment(id);
+        const res = await svc.startAssessment(id);
         const rawData = res.data.data;
         const data = { ...rawData, questions: workspaceQuestions(rawData) };
         const restoredAnswers = Object.fromEntries((data.mcqAnswers || []).map((answer) => [answer.questionId, answer.selectedOptionIds]));
@@ -305,7 +315,7 @@ const StudentExamWorkspacePage = () => {
         }
       } catch (err) {
         toast.error(err.response?.data?.message || 'Failed to initialize exam workspace.');
-        navigate('/student/tests');
+        navigate(adapter?.exitPath || '/student/tests');
       } finally {
         setLoading(false);
       }
@@ -367,7 +377,7 @@ const StudentExamWorkspacePage = () => {
     autosaveTimeoutRef.current = setTimeout(async () => {
       setSaveStatus('saving');
       try {
-        await studentService.autosaveDraft(id, {
+        await svc.autosaveDraft(id, {
           questionId: qId,
           code: updated,
           language: activeLang,
@@ -459,7 +469,7 @@ const StudentExamWorkspacePage = () => {
     setConsoleOpenByQ((prev) => ({ ...prev, [targetQId]: true }));
 
     try {
-      const res = await studentService.runAssessmentQuestion(id, targetQId, {
+      const res = await svc.runAssessmentQuestion(id, targetQId, {
         sourceCode,
         language,
         ...(customMode ? { testCases: getCasesForQuestion(currentQ) } : {}),
@@ -507,7 +517,7 @@ const StudentExamWorkspacePage = () => {
     setConsoleOpenByQ((prev) => ({ ...prev, [targetQId]: true }));
 
     try {
-      const res = await studentService.submitAssessmentQuestion(id, targetQId, {
+      const res = await svc.submitAssessmentQuestion(id, targetQId, {
         sourceCode,
         language,
       });
@@ -717,7 +727,7 @@ const StudentExamWorkspacePage = () => {
                 if (document.fullscreenElement) {
                   document.exitFullscreen().catch(() => {});
                 }
-                navigate('/student/tests');
+                navigate(adapter?.exitPath || '/student/tests');
               }}
               className="btn-primary btn-lg flex-1 flex items-center justify-center gap-2 cursor-pointer font-bold"
             >
@@ -886,7 +896,7 @@ const StudentExamWorkspacePage = () => {
       </nav>}
       {currentQ.type === 'mcq' ? <main className="flex-1 overflow-y-auto p-4 sm:p-8"><div className="max-w-3xl mx-auto space-y-5">
         <div className="flex justify-between gap-3"><span>{currentQ.sectionTitle} · Question {currentQuestionIdx + 1}</span><strong>{currentQ.points} marks</strong></div>
-        <h1 className="text-xl font-semibold whitespace-pre-wrap">{currentQ.text}</h1>
+        <McqPrompt text={currentQ.text} />
         <p>{currentQ.answerMode === 'multiple' ? 'Select all correct answers.' : 'Select one answer.'}</p>
         <fieldset className="space-y-3" disabled={isSubmitting || isTerminated || timeRemaining <= 0}>
           <legend className="sr-only">Answer options</legend>

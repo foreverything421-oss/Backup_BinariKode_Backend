@@ -8,6 +8,7 @@ import { studentService } from '@/student/services/studentService';
 import VirtualizedQuestionList, { QuestionRowSkeleton } from '../components/VirtualizedQuestionList';
 import CompanyMarks from '../components/CompanyMarks';
 import { learningService } from '@/student/services/learningService';
+import { useAuth } from '@/auth/hooks/useAuth';
 import LearningPathPanel from '@/student/features/learning/components/LearningPathPanel';
 import toast from 'react-hot-toast';
 
@@ -358,20 +359,45 @@ const TABS = [
   { id: 'all', label: 'All Problems', icon: Layers },
 ];
 
+const LAST_KEY = 'practiceLastView:v1:';
+const readLast = (uid) => { try { return JSON.parse(localStorage.getItem(LAST_KEY + uid) || 'null'); } catch { return null; } };
+
 const StudentQuestionListPage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { user } = useAuth();
+  const uid = user?._id || user?.id || '';
   const requested = searchParams.get('tab');
-  // Learning Path is only offered when the server reports it enabled; Practice always defaults to All Problems.
+  // Learning Path is only offered when the server reports it enabled for this student.
   const [learningEnabled, setLearningEnabled] = useState(false);
+  const [stateLoaded, setStateLoaded] = useState(false);
   useEffect(() => {
     let alive = true;
     learningService.getState()
       .then((res) => { if (alive) setLearningEnabled(Boolean(res.data?.data?.rolloutEnabled)); })
-      .catch(() => { if (alive) setLearningEnabled(false); });
+      .catch(() => { if (alive) setLearningEnabled(false); })
+      .finally(() => { if (alive) setStateLoaded(true); });
     return () => { alive = false; };
   }, []);
   const visibleTabs = learningEnabled ? TABS : TABS.filter((t) => t.id !== 'learning');
-  const tab = visibleTabs.some((t) => t.id === requested) ? requested : 'all';
+  const isValid = (id) => visibleTabs.some((t) => t.id === id);
+
+  // Landing without an explicit tab: resume where the student left (tab + filters); first visit opens Learning Path when live, else All Problems.
+  useEffect(() => {
+    if (!stateLoaded || requested) return;
+    const last = readLast(uid);
+    const target = last && isValid(last.tab) ? last : { tab: learningEnabled ? 'learning' : 'all', query: '' };
+    const next = new URLSearchParams(target.query || ''); next.set('tab', target.tab);
+    setSearchParams(next, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stateLoaded, requested, learningEnabled, uid]);
+
+  const tab = isValid(requested) ? requested : 'all';
+  // Remember the current view (tab and its filters) for next time.
+  useEffect(() => {
+    if (!stateLoaded || !requested || !uid) return;
+    const q = new URLSearchParams(searchParams); q.delete('tab');
+    try { localStorage.setItem(LAST_KEY + uid, JSON.stringify({ tab, query: q.toString() })); } catch { /* storage unavailable */ }
+  }, [stateLoaded, requested, tab, searchParams, uid]);
 
   const selectTab = (id) => setSearchParams((prev) => {
     const next = new URLSearchParams();
@@ -402,7 +428,7 @@ const StudentQuestionListPage = () => {
         ))}
       </div>
 
-      {tab === 'learning' ? <LearningPathPanel /> : <ProblemList key={tab} tab={tab} />}
+      {!stateLoaded && !requested ? <div className="p-6 text-sm text-stone-500">Loading…</div> : tab === 'learning' ? <LearningPathPanel /> : <ProblemList key={tab} tab={tab} />}
     </div>
   );
 };

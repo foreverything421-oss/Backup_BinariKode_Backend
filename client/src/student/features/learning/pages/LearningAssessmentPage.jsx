@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { Clock, Save, Play, Send, CheckCircle2, ArrowLeft, AlertTriangle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { learningService } from '@/student/services/learningService';
@@ -14,6 +14,7 @@ const formatSeconds = (msLeft) => {
 
 const LearningAssessmentPage = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const [attempt, setAttempt] = useState(null);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState('mcq');
@@ -25,7 +26,7 @@ const LearningAssessmentPage = () => {
   const [submitting, setSubmitting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [msLeft, setMsLeft] = useState(0);
-  const [finalResult, setFinalResult] = useState(null);
+  const [finalResult, setFinalResult] = useState(() => location.state?.result || null);
 
   const loadActive = useCallback(async () => {
     setLoading(true);
@@ -56,8 +57,12 @@ const LearningAssessmentPage = () => {
   }, []);
 
   useEffect(() => {
+    if (finalResult) { setLoading(false); return; }
     loadActive();
-  }, [loadActive]);
+  }, [loadActive, finalResult]);
+
+  // Active attempts open in the same proctored exam room as college assessments.
+  useEffect(() => { if (attempt && !finalResult) navigate('/student/learning/assessment/take', { replace: true }); }, [attempt, finalResult, navigate]);
 
   const handleSubmit = useCallback(async (reason = 'submitted') => {
     if (!attempt || submitting) return;
