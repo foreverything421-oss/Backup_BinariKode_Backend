@@ -315,7 +315,10 @@ async function runMasterImport(items, options = {}) {
             requireJudge0,
           });
           // Never auto-publish if provenance/classification review or Judge0 is pending
-          const targetPubState = eligibility.eligible
+          // Existing grandfathered public-practice masters keep their state: a content repair must never hide them.
+          const targetPubState = existing?.publicationState === 'legacy_grandfathered'
+            ? 'legacy_grandfathered'
+            : eligibility.eligible
             ? 'approved'
             : eligibility.status === 'pending_review' || eligibility.status === 'pending_judge0_validation'
               ? 'pending_review'
