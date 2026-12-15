@@ -41,3 +41,28 @@ test('content review: list, blockers, explicit approval with identity/version, n
   assert.ok(await AuditLog.findOne({ action: 'CONTENT_REVIEW_RECORDED', actorId: admin._id }));
   const det = await svc.detail('mcq', 'mq_unknown'); assert.equal(det.approvable, false); assert.equal(det.mcq.correctOptionIds[0], 'B');
 });
+
+test('bulk review: cursor pagination, scan job, bounded idempotent approval job, report', { skip: !uri }, async () => {
+  const jobs = require('../src/platform/services/contentReviewJobs.service');
+  const c = mongoose.connection.collection('masterquestions');
+  await c.deleteMany({});
+  await c.insertMany([...Array.from({ length: 7 }, (_, i) => mcq(`mq_b${i}`)), mcq('mq_bunk', { provenance: { source: 'imported', license: 'unknown', evidenceReference: 'x', reviewStatus: 'pending' } })]);
+  const seen = new Set(); let cursor = null, pages = 0, total = null;
+  do { const r = await svc.list({ kind: 'mcq', limit: 3, cursor }); if (r.total !== null) total = r.total; r.rows.forEach(x => { assert.ok(!seen.has(x.id)); seen.add(x.id); }); cursor = r.nextCursor; pages++; } while (cursor);
+  assert.equal(seen.size, 8); assert.equal(total, 8); assert.equal(pages, 3);
+  const wait = async id => { for (let i = 0; i < 100; i++) { const j = await jobs.getJob(id, admin); if (j.status !== 'running') return j; await new Promise(r => setTimeout(r, 100)); } throw new Error('job timeout'); };
+  const scan = await wait((await jobs.startScan({ kind: 'mcq' }, admin)).jobId);
+  assert.equal(scan.status, 'completed'); assert.equal(scan.result.approvable, 7); assert.equal(scan.result.blocked, 1);
+  assert.ok(!scan.result.items.some(i => i.id === 'mq_bunk'));
+  await assert.rejects(jobs.startApprove({ kind: 'mcq', items: scan.result.items, note: 'Reviewed the whole batch by hand', confirmedCount: 3 }, admin), /confirmedCount/);
+  await assert.rejects(jobs.getJob(scan.id, { _id: new mongoose.Types.ObjectId() }), /Not your job/);
+  const items = [...scan.result.items, { id: 'mq_bunk', version: 1 }];
+  const done = await wait((await jobs.startApprove({ kind: 'mcq', items, note: 'Reviewed the whole batch by hand', confirmedCount: items.length }, admin)).jobId);
+  assert.equal(done.result.approved, 7); assert.equal(done.result.refusedCount, 1);                    // unknown provenance refused server-side
+  assert.equal((await c.findOne({ masterQuestionId: 'mq_bunk' })).provenance.reviewStatus, 'pending');
+  const again = await wait((await jobs.startApprove({ kind: 'mcq', items: scan.result.items, note: 'Reviewed the whole batch by hand', confirmedCount: 7 }, admin)).jobId);
+  assert.equal(again.result.approved, 7); assert.equal(again.result.alreadyReviewed, 7);               // idempotent re-run
+  assert.equal(await c.countDocuments({ 'provenance.reviewStatus': 'reviewed' }), 7);
+  let csv = ''; await jobs.streamReport({ kind: 'mcq', reviewStatus: 'reviewed' }, { setHeader() {}, write: s => { csv += s; }, end() {} });
+  assert.equal(csv.trim().split('\n').length, 8);
+});

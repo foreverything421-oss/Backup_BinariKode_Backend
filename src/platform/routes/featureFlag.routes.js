@@ -21,6 +21,11 @@ router.post('/curricula/:blueprintId/publish', asyncHandler(async (req, res) =>
 const review = require('../services/contentReview.service');
 router.get('/review/items', asyncHandler(async (req, res) => res.json(new ApiResponse(200, await review.list(req.query)))));
 router.get('/review/items/:kind/:id', asyncHandler(async (req, res) => res.json(new ApiResponse(200, await review.detail(req.params.kind, req.params.id)))));
+const jobs = require('../services/contentReviewJobs.service');
+router.post('/review/scan', asyncHandler(async (req, res) => res.json(new ApiResponse(200, await jobs.startScan(req.body, actor(req))))));
+router.post('/review/approve-batch', asyncHandler(async (req, res) => res.json(new ApiResponse(200, await jobs.startApprove(req.body || {}, actor(req))))));
+router.get('/review/jobs/:id', asyncHandler(async (req, res) => res.json(new ApiResponse(200, await jobs.getJob(req.params.id, actor(req))))));
+router.get('/review/report', asyncHandler(async (req, res) => { await jobs.streamReport(req.query, res); }));
 router.post('/review/approve', asyncHandler(async (req, res) => res.json(new ApiResponse(200, await review.approve(req.body || {}, actor(req)), 'Review recorded.'))));
 
 module.exports = router;
