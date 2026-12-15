@@ -576,10 +576,6 @@ const CollegeStudentDashboardPage = () => {
                   </li>
                 ))}
               </ul>
-                    <span className="text-xs font-semibold text-amber-700 dark:text-amber-400 inline-flex items-center gap-1">Practice <ArrowRight size={11} /></span>
-                  </Link>
-                ))}
-              </div>
             </div>
           ) : (
           <div className="card p-5 space-y-4 border border-stone-300 dark:border-[#292524]">
