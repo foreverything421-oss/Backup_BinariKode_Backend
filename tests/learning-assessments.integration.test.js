@@ -124,7 +124,7 @@ test('learning assessment lifecycle enforces answer confidentiality, diagnostic 
     });
 
     // 1. Start Beginner Diagnostic: verify MCQ answers & non-sample test cases are hidden
-    const diag = await startLearningAssessment(student, { assessmentType: 'diagnostic', targetLevel: 'beginner' });
+    let diag = await startLearningAssessment(student, { assessmentType: 'diagnostic', targetLevel: 'beginner' });
     assert.equal(diag.mcqItems.length, 2);
     assert.equal(diag.mcqItems[0].correctOptionIds, undefined);
     assert.equal(diag.codingItems[0].publicSampleCases.length, 2);
@@ -147,6 +147,16 @@ test('learning assessment lifecycle enforces answer confidentiality, diagnostic 
     assert.equal(v1.warningCount, 1);
     assert.equal(v1.terminate, false);
     assert.equal((await getActiveAttempt(student)).warningCount, 1);
+
+    // Exceeding the strike limit voids the attempt: not graded, no state change, fresh start allowed (retake number not inflated)
+    await recordLearningViolation(student, diag._id, { type: 'fullscreen_exit' });
+    const v3 = await recordLearningViolation(student, diag._id, { type: 'tab_switch' });
+    assert.equal(v3.terminate, true);
+    const voided = await LearningAssessmentAttempt.findById(diag._id).lean();
+    assert.equal(voided.status, 'invalidated'); assert.equal(voided.evaluation?.totalScore || 0, 0);
+    assert.equal(await getActiveAttempt(student), null);
+    diag = await startLearningAssessment(student, { assessmentType: 'diagnostic', targetLevel: 'beginner' });
+    assert.equal(diag.retakeNumber, 1);
 
     // Submit wrong answers -> Beginner diagnostic fails -> activates Foundation (NO completion badges!)
     await autosaveLearningAssessment(student, diag._id, {
