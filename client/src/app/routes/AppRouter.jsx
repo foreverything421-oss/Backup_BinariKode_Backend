@@ -1,8 +1,23 @@
-import { lazy, Suspense } from 'react';
+import { Component, Suspense } from 'react';
+import { lazyWithReload as lazy } from '../lazyWithReload';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from '@/auth/context/AuthContext';
 import { ProtectedRoute, PublicRoute, SetPasswordRoute } from './ProtectedRoute';
+
+// Shows a recovery screen instead of a blank page if a route fails to render or its code cannot be loaded.
+class RouteErrorBoundary extends Component {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <div className="min-h-screen grid place-items-center p-6 text-center text-sm text-stone-600 dark:text-stone-300">
+        <div className="space-y-3"><p>Something went wrong while loading this page.</p>
+          <button type="button" className="btn-primary btn-sm" onClick={() => window.location.reload()}>Reload</button></div>
+      </div>);
+  }
+}
 
 // Auth pages
 const LoginPage = lazy(() => import('@/auth/pages/LoginPage'));
@@ -54,7 +69,7 @@ const AppRouter = () => {
           }}
         />
 
-        <Suspense fallback={<div className="min-h-screen bg-[rgb(var(--color-bg,0_0_0))]" />}>
+        <RouteErrorBoundary><Suspense fallback={<div className="min-h-screen bg-[rgb(var(--color-bg,0_0_0))]" />}>
         <Routes>
           {/* Public Routes */}
           <Route path="/" element={<HomePage />} />
@@ -132,7 +147,7 @@ const AppRouter = () => {
           {/* 404 Fallback */}
           <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
-        </Suspense>
+        </Suspense></RouteErrorBoundary>
       </AuthProvider>
     </BrowserRouter>
   );
