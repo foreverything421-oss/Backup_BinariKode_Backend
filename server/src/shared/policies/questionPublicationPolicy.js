@@ -11,6 +11,9 @@ const { auditQuestion } = require('../../scripts/question-manager/core/questionA
 const PASSING_LOCAL_STATUSES = new Set(['locally_execution_validated', 'judge0_execution_validated', 'approved_for_publication']);
 const PASSING_JUDGE0_STATUSES = new Set(['judge0_execution_validated', 'approved_for_publication']);
 
+// MasterQuestion has no isAssessmentOnly field; reserved masters are identified by accessClass (set from learning.pool).
+const assessmentOnly = q => Boolean(q?.isAssessmentOnly || q?.accessClass === 'reserved_assessment');
+
 function hasReviewedProvenance(question = {}) {
   const p = question.provenance;
   return Boolean(
@@ -52,7 +55,8 @@ function isMatchingValidationRecord(record, question, expectedContentHash, expec
  */
 function evaluatePublicationEligibility(question, validationRecords = [], options = {}) {
   const {
-    requireJudge0 = question?.learning?.pool === 'reserved_assessment',
+    // Judge0 is optional: provider-independent evidence (below) is the default for every pool.
+    requireJudge0 = false,
     minHiddenCases = 8,
     allowDraftCandidate = false,
   } = options;
@@ -86,10 +90,10 @@ function evaluatePublicationEligibility(question, validationRecords = [], option
   // 3. Visibility / pool consistency gate
   const pool = question.learning?.pool;
   if (pool === 'public_practice') {
-    if (question.isAssessmentOnly) blockers.push('assessment_only_flag_conflict');
+    if (assessmentOnly(question)) blockers.push('assessment_only_flag_conflict');
     if (question.visibility?.scope === 'private') blockers.push('private_visibility_conflict');
   } else if (pool === 'reserved_assessment') {
-    if (!question.isAssessmentOnly) blockers.push('reserved_assessment_must_be_assessment_only');
+    if (!assessmentOnly(question)) blockers.push('reserved_assessment_must_be_assessment_only');
   }
 
   // MCQ path checks options/answers cleanly
@@ -173,6 +177,14 @@ function evaluatePublicationEligibility(question, validationRecords = [], option
       blockers.push(`independent_verification_required:${lang}`);
     }
 
+    if (pool === 'reserved_assessment') {
+      // Provider-independent execution evidence: any approved executor, but it must be recorded, within limits, and bound to hashes.
+      if (!['judge0', 'local_sandbox'].includes(active.runtimeConfig?.executor || active.environment)) {
+        blockers.push(`execution_provider_evidence_required:${lang}`);
+      }
+      if (!active.performanceValidation?.passed) blockers.push(`performance_validation_required:${lang}`);
+    }
+
     languageSummary[lang] = {
       validated: true,
       environment: judge0Record ? 'judge0' : active.environment,
@@ -208,6 +220,7 @@ function evaluatePublicationEligibility(question, validationRecords = [], option
 }
 
 module.exports = {
+  assessmentOnly,
   evaluatePublicationEligibility,
   hasReviewedProvenance,
   isMatchingValidationRecord,

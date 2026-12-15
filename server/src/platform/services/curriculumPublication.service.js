@@ -10,7 +10,7 @@ const { assessCurriculumReadiness } = require('../../shared/policies/curriculumR
  * Publishes an immutable curriculum version ONLY when every subtopic satisfies
  * the centralized publication gate and execution validation requirements.
  */
-async function publishCurriculumVersion(blueprintId, actor, { requireJudge0 = true } = {}) {
+async function publishCurriculumVersion(blueprintId, actor, { requireJudge0 = false } = {}) {
   const draft = blueprints.find(b => b.id === blueprintId);
   if (!draft) throw new ApiError(404, `Curriculum blueprint "${blueprintId}" not found.`);
 

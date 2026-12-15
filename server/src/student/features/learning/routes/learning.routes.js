@@ -20,6 +20,8 @@ router.patch('/preferences/companies', controller.updateTargetCompanies);
 router.post('/roadmap/generate', controller.generateRoadmap);
 router.get('/daily-plan', controller.getDailyPlan);
 router.get('/revisions/due', controller.getDueRevisions);
+router.get('/lessons', controller.listLessons);
+router.get('/lessons/:lessonId', [param('lessonId').matches(/^lesson_[a-z0-9_-]{1,80}$/), validate], controller.getLesson);
 
 // Learning assessments (diagnostics, foundation completion, topic mastery, level promotion, remedial)
 router.get('/assessments/active', assessController.getActiveAssessment);

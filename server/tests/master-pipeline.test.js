@@ -119,17 +119,21 @@ test('publication gate rejects metadata-only review and invalidates stale valida
   assert.equal(staleCheck.eligible, false);
   assert.ok(staleCheck.blockers.some(b => b.startsWith('missing_execution_validation:')));
 
-  // Reserved assessment requires judge0 + independent verification
+  // Reserved assessment: provider-independent evidence (no Judge0 requirement) but never without independent verification,
+  // performance/resource validation and a recorded executor.
   const reserved = {
     ...candidate,
     isAssessmentOnly: true,
     learning: { ...reviewedMeta, pool: 'reserved_assessment', usage: ['foundation-assessment'] },
   };
-  const reservedLocal = evaluatePublicationEligibility(reserved, makeRecs());
-  assert.equal(reservedLocal.eligible, false);
-  assert.equal(reservedLocal.status, 'pending_judge0_validation');
-  const reservedJudge0 = evaluatePublicationEligibility(reserved, makeRecs({ environment: 'judge0', validationStatus: 'judge0_execution_validated' }));
-  assert.equal(reservedJudge0.eligible, true);
+  const perf = { performanceValidation: { passed: true, maxTimeMs: 40, maxMemoryKb: 9000 }, runtimeConfig: { executor: 'local_sandbox' } };
+  const reservedNoPerf = evaluatePublicationEligibility(reserved, makeRecs());
+  assert.equal(reservedNoPerf.eligible, false);
+  assert.ok(reservedNoPerf.blockers.some(b => b.startsWith('performance_validation_required:')));
+  assert.equal(evaluatePublicationEligibility(reserved, makeRecs(perf)).eligible, true);
+  const noIndep = evaluatePublicationEligibility(reserved, makeRecs({ ...perf, independentVerification: { method: 'none', passed: false, casesChecked: 0 } }));
+  assert.ok(noIndep.blockers.some(b => b.startsWith('independent_verification_required:')));
+  assert.equal(evaluatePublicationEligibility(reserved, makeRecs(perf), { requireJudge0: true }).eligible, false);
 });
 
 test('validationPipeline validates Foundation drafts across languages and protects hidden cases in summaries', async () => {

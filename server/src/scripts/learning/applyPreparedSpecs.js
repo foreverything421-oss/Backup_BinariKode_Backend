@@ -18,7 +18,7 @@ const loopback = u => /^mongodb:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/.test(
 (async () => {
   const target = arg('--target'), scope = arg('--scope') || 'updates', apply = has('--apply');
   if (!['local', 'production'].includes(target) || !['updates', 'creates'].includes(scope)) throw Error('bad arguments');
-  const { getAllAuthoredMasterItems } = require(R + 'scripts/question-manager/batches/masterBankBatchRunner');
+  const { getPreparedItems } = require('./preparedItems');
   const { runMasterImport } = require(R + 'scripts/question-manager/pipeline/masterImportPipeline');
   const outDir = path.join(__dirname, '../../../.local/curriculum-audit/runs');
   fs.mkdirSync(outDir, { recursive: true, mode: 0o700 });
@@ -37,9 +37,12 @@ const loopback = u => /^mongodb:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/.test(
     console.log('cloned', docs.length);
   }
   const existingIds = new Set((await MQ.find({}, { projection: { masterQuestionId: 1 } }).toArray()).map(d => d.masterQuestionId));
-  const big = it => (it.testCases || []).some(t => String(t.expectedOutput || '').length > 200000 || String(t.input || '').length > 1000000);
-  const all = getAllAuthoredMasterItems();
-  const items = all.filter(it => (scope === 'updates') === existingIds.has(it.masterQuestionId) && !big(it));
+  // The engine caps stdout at 256 KB; stdin is streamed, so only large OUTPUT is a hazard.
+  const big = it => (it.testCases || []).some(t => String(t.expectedOutput || '').length > 200000);
+  const all = getPreparedItems();
+  const internalOnly = it => !has('--internal-only') || (it.provenance?.source === 'original_binarikode' && it.provenance?.license === 'internal_original');
+  const only = arg('--ids-file') ? new Set(JSON.parse(fs.readFileSync(arg('--ids-file'), 'utf8'))) : null;
+  const items = all.filter(it => (scope === 'updates') === existingIds.has(it.masterQuestionId) && !big(it) && internalOnly(it) && (!only || only.has(it.masterQuestionId)));
   const skippedBig = all.filter(big).length;
   let backup = null;
   if (apply && scope === 'updates') {

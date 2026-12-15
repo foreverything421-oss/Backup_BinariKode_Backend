@@ -9,6 +9,22 @@ const {
   LEARNING_ROLLOUT_ENABLED,
 } = require('../services/learningPipeline.service');
 const RevisionSchedule = require('../models/RevisionSchedule');
+const LearningLesson = require('../../../../models/LearningLesson');
+const { runAsPlatform } = require('../../../../shared/context/tenantContext');
+const ApiError = require('../../../../shared/utils/ApiError');
+
+const LESSON_FIELDS = 'lessonId topicId level stage title summary sections examples commonMistakes objectiveIds version';
+const listLessons = asyncHandler(async (req, res) => {
+  const filter = { status: 'published' };
+  if (typeof req.query.topicId === 'string' && /^[a-z0-9-]{1,60}$/.test(req.query.topicId)) filter.topicId = req.query.topicId;
+  const lessons = await runAsPlatform(() => LearningLesson.find(filter).select(LESSON_FIELDS).sort({ level: 1, topicId: 1 }).limit(200).lean());
+  res.json(new ApiResponse(200, { lessons }));
+});
+const getLesson = asyncHandler(async (req, res) => {
+  const lesson = await runAsPlatform(() => LearningLesson.findOne({ lessonId: req.params.lessonId, status: 'published' }).select(LESSON_FIELDS).lean());
+  if (!lesson) throw new ApiError(404, 'Lesson not found.');
+  res.json(new ApiResponse(200, lesson));
+});
 
 const getLearningState = asyncHandler(async (req, res) => {
   // Dormant while the feature flag is off: no state document is created and no learning data is read.
@@ -50,6 +66,8 @@ const getDueRevisions = asyncHandler(async (req, res) => {
 });
 
 module.exports = {
+  listLessons,
+  getLesson,
   getLearningState,
   submitOnboarding,
   updateTargetCompanies,
