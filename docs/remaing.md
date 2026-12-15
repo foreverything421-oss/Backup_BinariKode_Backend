@@ -164,3 +164,8 @@ Production `college-coding-platform`: 2,021 MasterQuestions, all `kind: programm
 - **Authenticated live smoke test**: needs a dedicated test student account (not provided). **Railway env access** needed to read/enable `ENABLE_PERSONALIZED_LEARNING`; keep off until review, publication and smoke tests pass.
 - **Logos**: 18 companies without permitted official assets keep text fallbacks.
 - Known gaps: `mq_fd-var-boolean-gate` (4-input domain) kept as exception; generated MCQ snippets are Python-only.
+
+## Release blockers (2026-12-16, final)
+1. Owner review (`recordContentReview.js`, owner-run) — until recorded, no new question is `reviewed`/published, so curricula cannot publish and the readiness gate stays red.
+2. Then in Super Admin → Feature Management: publish the 4 curricula, run a pilot on a test college/student, finish the authenticated Foundation→Newbie→Intermediate→Pro smoke test, then switch to Global.
+3. Authenticated live testing needs a dedicated test student account (and super admin access) — not available to the assistant.
