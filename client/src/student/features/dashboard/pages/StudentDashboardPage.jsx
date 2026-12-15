@@ -28,7 +28,7 @@ import {
 import { studentService } from '@/student/services/studentService';
 import { useAuth } from '@/auth/context/AuthContext';
 import EditProfileModal from '@/student/components/EditProfileModal';
-import DashboardInsights, { CodingActivityCard } from '../components/DashboardInsights';
+import DashboardInsights, { CodingActivityCard, LearningMiddle } from '../components/DashboardInsights';
 import toast from 'react-hot-toast';
 
 const CollegeStudentDashboardPage = () => {
@@ -788,11 +788,13 @@ const CollegeStudentDashboardPage = () => {
             )}
           </div>
           )}
+          {/* Learning summary sits in this column so it fills the space beside the (taller) left column */}
+          {insights?.learning && <LearningMiddle learning={insights.learning} stacked />}
         </div>
       </div>
 
       {/* Middle & bottom sections: learning summary, activity, assessments, languages (real backend data) */}
-      <DashboardInsights onInsights={setInsights} recentSlot={recentAcceptedCard} />
+      <DashboardInsights onInsights={setInsights} recentSlot={recentAcceptedCard} learningInColumn />
 
       {/* Edit Profile Modal */}
       <EditProfileModal

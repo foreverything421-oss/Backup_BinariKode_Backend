@@ -40,7 +40,8 @@ const SHADE = ['#e7e5e4', '#fde68a', '#fbbf24', '#d97706', '#92400e'];
 const SHADE_DARK = ['#292524', '#78350f', '#b45309', '#d97706', '#fbbf24'];
 
 const Heatmap = ({ days }) => {
-  const { weeks, months, total } = useMemo(() => {
+  const [tip, setTip] = useState(null);
+  const { weeks, months, total, activeDays, maxStreak } = useMemo(() => {
     const byDate = new Map(days.map((d) => [d.date, d]));
     const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' });
     const today = new Date();
@@ -60,27 +61,35 @@ const Heatmap = ({ days }) => {
       const mo = Number(col[0].date.slice(5, 7)) - 1;
       if (mo !== last && (x === 0 || col[0].date.slice(8) <= '07')) { if (x > 1 || m.length === 0) m.push({ x, label: MONTHS[mo] }); last = mo; }
     });
-    return { weeks: w, months: m, total: cells.reduce((n, c) => n + c.attempted, 0) };
+    let run = 0, best = 0, active = 0;
+    for (const c of cells) { if (c.attempted > 0) { active += 1; run += 1; best = Math.max(best, run); } else run = 0; }
+    return { weeks: w, months: m, total: cells.reduce((n, c) => n + c.attempted, 0), activeDays: active, maxStreak: best };
   }, [days]);
   const level = (n) => (n === 0 ? 0 : n < 3 ? 1 : n < 6 ? 2 : n < 10 ? 3 : 4);
   const C = 12, G = 3, LEFT = 0, TOP = 14;
   const width = LEFT + weeks.length * (C + G);
   const height = TOP + 7 * (C + G);
   return (
-    <div className="space-y-2">
+    <div className="space-y-2 relative">
+      <div className="flex flex-wrap gap-x-4 text-[11px] text-stone-500 dark:text-stone-400 font-ibm-mono">
+        <span>Total active days: <b className="text-stone-800 dark:text-stone-200">{activeDays}</b></span>
+        <span>Max streak (past year): <b className="text-stone-800 dark:text-stone-200">{maxStreak}</b></span>
+      </div>
       <style>{`.hm-cell{fill:var(--c)}.dark .hm-cell{fill:var(--d)}`}</style>
+      <div className="relative">
+      {tip && <div className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full -mt-1 px-2.5 py-1 rounded-md bg-stone-900 dark:bg-stone-100 text-stone-100 dark:text-stone-900 text-[11px] whitespace-nowrap shadow-lg" style={{ left: `${Math.min(88, Math.max(12, tip.left))}%`, top: `${tip.top}%` }}>{tip.text}</div>}
       <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-auto block" role="img" aria-label={`Coding activity, ${total} submissions in the last 52 weeks`}>
         {months.map((m) => <text key={`${m.label}-${m.x}`} x={LEFT + m.x * (C + G)} y={9} fontSize="9" className="fill-stone-500 dark:fill-stone-400" fontFamily="monospace">{m.label}</text>)}
         {weeks.map((col, x) => col.map((c, y) => {
           const l = level(c.attempted);
           return (
-            <rect key={c.date} className="hm-cell" x={LEFT + x * (C + G)} y={TOP + y * (C + G)} width={C} height={C} rx="2.5"
+            <rect key={c.date} className="hm-cell" onMouseEnter={() => setTip({ left: ((LEFT + x * (C + G) + C / 2) / width) * 100, top: ((TOP + y * (C + G)) / height) * 100, text: `${c.attempted === 0 ? 'No' : c.attempted} submission${c.attempted === 1 ? '' : 's'} on ${new Date(`${c.date}T00:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' })}`, row: y })} onMouseLeave={() => setTip(null)} x={LEFT + x * (C + G)} y={TOP + y * (C + G)} width={C} height={C} rx="2.5"
               style={{ '--c': SHADE[l], '--d': SHADE_DARK[l] }}>
-              <title>{`${new Date(`${c.date}T00:00:00Z`).toLocaleDateString('en-IN', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}: ${c.attempted} submission${c.attempted === 1 ? '' : 's'}, ${c.accepted} accepted`}</title>
             </rect>
           );
         }))}
       </svg>
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-stone-500 dark:text-stone-400 font-ibm-mono">
         <span>{total} submissions · last 52 weeks</span>
         <span className="flex items-center gap-1">Less {SHADE.map((s, i) => <span key={i} className="w-2.5 h-2.5 rounded-[2px] hm-cell-legend" style={{ background: s }} />)} More</span>
@@ -102,7 +111,7 @@ const ScoreChart = ({ items }) => (
   </div>
 );
 
-const LearningMiddle = ({ learning }) => {
+export const LearningMiddle = ({ learning, stacked = false }) => {
   const [showAllMastery, setShowAllMastery] = useState(false);
   if (!learning?.enabled) {
     return (
@@ -116,7 +125,7 @@ const LearningMiddle = ({ learning }) => {
   const mastery = showAllMastery ? learning.mastery : learning.mastery.slice(0, 5);
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-      <Card title="Learning Path" className="lg:col-span-5" action={<Compass size={14} className="text-amber-700 dark:text-amber-400" />}>
+      <Card title="Learning Path" className={stacked ? 'lg:col-span-12' : 'lg:col-span-5'} action={<Compass size={14} className="text-amber-700 dark:text-amber-400" />}>
         {learning.onboarded ? (
           <>
             <div>
@@ -140,7 +149,7 @@ const LearningMiddle = ({ learning }) => {
         </Link>
       </Card>
 
-      <Card title="Today's practice plan" className="lg:col-span-3">
+      <Card title="Today's practice plan" className={stacked ? 'lg:col-span-6' : 'lg:col-span-3'}>
         {plan && plan.total > 0 ? (
           <>
             <div className="flex h-2.5 rounded-full overflow-hidden bg-stone-200 dark:bg-stone-800" role="img" aria-label="Time distribution">
@@ -162,7 +171,7 @@ const LearningMiddle = ({ learning }) => {
         {learning.dueRevisions > 0 && <p className="text-[11px] text-stone-500 dark:text-stone-400">{learning.dueRevisions} revision{learning.dueRevisions === 1 ? '' : 's'} due</p>}
       </Card>
 
-      <Card title="Topic mastery" className="lg:col-span-4"
+      <Card title="Topic mastery" className={stacked ? 'lg:col-span-6' : 'lg:col-span-4'}
         action={learning.mastery.length > 5 && (
           <button type="button" onClick={() => setShowAllMastery((v) => !v)} className="text-[11px] text-amber-700 dark:text-amber-400 inline-flex items-center gap-0.5 cursor-pointer">
             {showAllMastery ? <>Less <ChevronUp size={12} /></> : <>All {learning.mastery.length} <ChevronDown size={12} /></>}
@@ -186,7 +195,7 @@ const LearningMiddle = ({ learning }) => {
   );
 };
 
-const DashboardInsights = ({ onInsights, recentSlot }) => {
+const DashboardInsights = ({ onInsights, recentSlot, learningInColumn = false }) => {
   const [data, setData] = useState(null);
   const [state, setState] = useState('loading');
 
@@ -203,7 +212,7 @@ const DashboardInsights = ({ onInsights, recentSlot }) => {
   const a = data.assessments;
   return (
     <div className="space-y-4">
-      <LearningMiddle learning={data.learning} />
+      {!learningInColumn && <LearningMiddle learning={data.learning} />}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <div className="lg:col-span-7">{recentSlot}</div>
         <Card title="Language statistics" className="lg:col-span-5">
