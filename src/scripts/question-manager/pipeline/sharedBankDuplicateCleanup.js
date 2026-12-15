@@ -46,7 +46,12 @@ function validateApproval(approval, { dbName, manifest }) {
   if (!Array.isArray(approval.collegeCodes) || !approval.collegeCodes.length) fail('collegeCodes required');
   if (approval.collegeCodes.includes(REAL_INSTITUTION_CODE)) fail('the real institution (0105) can never be in scope');
   if (!Number.isInteger(approval.maxDeletions) || approval.maxDeletions < 1) fail('maxDeletions (positive integer) required');
-  if (!Number.isInteger(approval.soakDaysConfirmed) || approval.soakDaysConfirmed < 30) fail('soakDaysConfirmed >= 30 required');
+  // The 30-day soak is required unless the owner records an explicit, attributable override (never a false soakDaysConfirmed).
+  const o = approval.soakOverride;
+  const overridden = o && o.approved === true && o.approvedBy === approval.approvedBy && !Number.isNaN(Date.parse(o.approvedAt)) &&
+    typeof o.reason === 'string' && o.reason.length >= 10 && o.acknowledgesNoSoak === true;
+  if (!overridden && (!Number.isInteger(approval.soakDaysConfirmed) || approval.soakDaysConfirmed < 30)) fail('soakDaysConfirmed >= 30 required (or an explicit soakOverride)');
+  if (overridden && approval.soakDaysConfirmed >= 30) fail('soakOverride must not be combined with a soak confirmation');
   return approval;
 }
 

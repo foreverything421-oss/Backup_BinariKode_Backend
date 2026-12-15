@@ -80,6 +80,14 @@ test('duplicate cleanup: dry run, strict eligibility, approval gates, backup-fir
     [{ approvedBy: '' }, /approvedBy/], [{ collegeCodes: [] }, /collegeCodes/]]) {
     await assert.rejects(cleanup.applyCleanup({ ...base, approval: { ...approval, ...bad } }), msg);
   }
+  // Soak override: explicit, attributable, complete; never combined with a (false) confirmation.
+  const ov = { approved: true, approvedBy: 'owner', approvedAt: new Date().toISOString(), reason: 'owner accepted no-soak cleanup', acknowledgesNoSoak: true };
+  const noSoak = { ...approval, soakDaysConfirmed: 0 };
+  assert.doesNotThrow(() => cleanup.validateApproval({ ...noSoak, soakOverride: ov }, { dbName, manifest: { digest: 'digest-abc' } }));
+  for (const bad of [{ approved: false }, { approvedBy: 'someone-else' }, { reason: 'short' }, { acknowledgesNoSoak: false }, { approvedAt: 'x' }]) {
+    assert.throws(() => cleanup.validateApproval({ ...noSoak, soakOverride: { ...ov, ...bad } }, { dbName, manifest: { digest: 'digest-abc' } }), /soak/i);
+  }
+  assert.throws(() => cleanup.validateApproval({ ...approval, soakOverride: ov }, { dbName, manifest: { digest: 'digest-abc' } }), /must not be combined/);
   await assert.rejects(cleanup.applyCleanup({ ...base, approval: { ...approval, maxDeletions: 1 } }), /above approved maxDeletions/);
   await assert.rejects(cleanup.applyCleanup({ ...base, batchSize: 101 }), /batchSize/);
   assert.equal(await count(), total, 'refused runs delete nothing');
