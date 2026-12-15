@@ -135,7 +135,16 @@ const CompanyPreferenceEditor = ({ state, companies, onDone }) => {
     catch (err) { toast.error(err.response?.data?.message || 'Could not save company preferences.'); }
     finally { setSaving(false); }
   };
-  return <Section title="Target companies" right={<button type="button" disabled={saving} onClick={save} className="btn-secondary btn-sm">{saving ? 'Saving…' : 'Save preferences'}</button>}>
+  const names = companies.filter(c => selected.includes(c.slug)).map(c => c.name);
+  const [open, setOpen] = useState(false);
+  // Compact by default: a single quiet line; the full picker opens only on request.
+  if (!open) return (
+    <div className="flex items-center justify-between gap-3 text-xs text-stone-500 dark:text-stone-400 px-1">
+      <span className="truncate">Target companies (optional): <span className="text-stone-700 dark:text-stone-300">{names.length ? names.join(', ') : 'none selected'}</span></span>
+      <button type="button" onClick={() => setOpen(true)} className="underline underline-offset-2 hover:text-stone-900 dark:hover:text-stone-100 shrink-0">{names.length ? 'Edit' : 'Add'}</button>
+    </div>);
+  return <Section title="Target companies" right={<div className="flex gap-2"><button type="button" onClick={() => setOpen(false)} className="btn-secondary btn-sm">Close</button>
+    <button type="button" disabled={saving} onClick={async () => { await save(); setOpen(false); }} className="btn-primary btn-sm">{saving ? 'Saving…' : 'Save'}</button></div>}>
     <CompanyPreferencePicker companies={companies} selected={selected} onChange={setSelected} />
   </Section>;
 };
@@ -262,7 +271,6 @@ const LearningPathPanel = ({ onUnavailable }) => {
         </div>
       </Section>
 
-      <CompanyPreferenceEditor state={state} companies={companyOptions} onDone={load} />
 
       <Section title="Today's practice plan" right={
         <button type="button" onClick={rebuildPlan} disabled={busy === 'plan'} className="btn-secondary btn-sm inline-flex items-center gap-1.5"><RefreshCw size={13} className={busy === 'plan' ? 'animate-spin' : ''} /> Update plan</button>}>
@@ -378,6 +386,8 @@ const LearningPathPanel = ({ onUnavailable }) => {
           </div>
         </Section>
       )}
+
+      <CompanyPreferenceEditor state={state} companies={companyOptions} onDone={load} />
     </div>
   );
 };
