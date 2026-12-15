@@ -13,6 +13,14 @@ const LearningLesson = require('../../../../models/LearningLesson');
 const { runAsPlatform } = require('../../../../shared/context/tenantContext');
 const ApiError = require('../../../../shared/utils/ApiError');
 const MasterQuestion = require('../../../../models/MasterQuestion');
+const StudentLearningState = require('../models/StudentLearningState');
+const { resolveMcqView } = require('../../../../shared/services/mcqVariants');
+const LANGS = ['python', 'java', 'cpp', 'c', 'pseudocode'];
+const langOf = async (req) => {
+  if (LANGS.includes(req.query.language)) return req.query.language;
+  const st = await runAsPlatform(async () => await StudentLearningState.findOne({ studentId: req.user._id }).select('preferredLanguage').lean());
+  return st?.preferredLanguage || 'python';
+};
 
 const LESSON_FIELDS = 'lessonId topicId level stage title summary sections examples commonMistakes objectiveIds version';
 const listLessons = asyncHandler(async (req, res) => {
@@ -33,17 +41,19 @@ const PRACTICE_MCQ_FILTER = { kind: 'mcq', status: 'published', publicationState
 const listPracticeMcqs = asyncHandler(async (req, res) => {
   const filter = { ...PRACTICE_MCQ_FILTER };
   if (typeof req.query.topicId === 'string' && /^[a-z0-9-]{1,60}$/.test(req.query.topicId)) filter['learning.primaryTopicId'] = req.query.topicId;
-  const docs = await runAsPlatform(() => MasterQuestion.find(filter).select('masterQuestionId title difficulty mcq.prompt mcq.options mcq.multipleCorrect learning.primaryTopicId learning.level').sort({ masterQuestionId: 1 }).limit(100).lean());
-  const questions = docs.map(d => ({ id: d.masterQuestionId, title: d.title, difficulty: d.difficulty, topicId: d.learning?.primaryTopicId, level: d.learning?.level, prompt: d.mcq?.prompt, options: (d.mcq?.options || []).map(o => ({ id: o.id, text: o.text })), multipleCorrect: Boolean(d.mcq?.multipleCorrect) }));
+  const docs = await runAsPlatform(() => MasterQuestion.find(filter).select('masterQuestionId title difficulty mcq.prompt mcq.options mcq.variants mcq.multipleCorrect learning.primaryTopicId learning.level').sort({ masterQuestionId: 1 }).limit(100).lean());
+  const language = await langOf(req);
+  const questions = docs.map(d => { const v = resolveMcqView(d.mcq, language); return ({ id: d.masterQuestionId, title: d.title, difficulty: d.difficulty, topicId: d.learning?.primaryTopicId, level: d.learning?.level, prompt: v.prompt, language: v.language, options: v.options.map(o => ({ id: o.id, text: o.text })), multipleCorrect: Boolean(d.mcq?.multipleCorrect) }); });
   res.json(new ApiResponse(200, { questions }));
 });
 const answerPracticeMcq = asyncHandler(async (req, res) => {
   const doc = await runAsPlatform(() => MasterQuestion.findOne({ ...PRACTICE_MCQ_FILTER, masterQuestionId: req.params.masterQuestionId }).select('mcq').lean());
+  const language = doc ? await langOf(req) : null;
   if (!doc) throw new ApiError(404, 'Practice question not found.');
   const chosen = Array.isArray(req.body?.selectedOptionIds) ? req.body.selectedOptionIds.map(String).slice(0, 8) : [];
   const correct = (doc.mcq.correctOptionIds || []).map(String);
   const isCorrect = chosen.length === correct.length && correct.every(c => chosen.includes(c));
-  res.json(new ApiResponse(200, { correct: isCorrect, correctOptionIds: correct, explanation: doc.mcq.explanation || '' }));
+  res.json(new ApiResponse(200, { correct: isCorrect, correctOptionIds: correct, explanation: resolveMcqView(doc.mcq, language).explanation }));
 });
 
 const getLearningState = asyncHandler(async (req, res) => {
