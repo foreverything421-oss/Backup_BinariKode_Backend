@@ -34,7 +34,7 @@ export default function FAQSection() {
   const toggle = (idx) => setOpenIdx(openIdx === idx ? null : idx);
 
   return (
-    <section className="w-full py-20 border-t border-[#e0dbce] box-border" id="faq">
+    <section className="w-full py-20 border-t border-[#e0dbce] box-border bg-[#faf6ec]" id="faq">
       <div className="w-full px-5 box-border">
         <div className="grid grid-cols-1 md:grid-cols-[minmax(280px,1fr)_minmax(460px,1.5fr)] gap-10 items-start w-full">
           <ScrollReveal direction="up" delay={0} className="flex flex-col">
@@ -43,7 +43,7 @@ export default function FAQSection() {
             <p className="font-ibm-sans text-base text-[#5f5b55] max-w-[65ch] mb-5 leading-relaxed">
               Answers to questions teachers and students ask before using BinariKode in classes and lab examinations.
             </p>
-            <div className="border border-[#e0dbce] bg-white p-6 mt-2">
+            <div className="border border-[#e0dbce] bg-[#fffefa] p-6 mt-2">
               <div className="font-vt323 text-base tracking-wider text-[#b45309] block mb-1.5">HAVE OTHER QUESTIONS?</div>
               <p className="font-ibm-sans text-[0.88rem] text-[#5f5b55] m-0 mb-4 leading-normal max-w-[65ch]">
                 Reach out directly to the platform administrator or your department coordinator.
@@ -54,7 +54,7 @@ export default function FAQSection() {
             </div>
           </ScrollReveal>
 
-          <ScrollReveal direction="left" delay={150} className="border border-[#e0dbce] bg-white w-full">
+          <ScrollReveal direction="left" delay={150} className="border border-[#e0dbce] bg-[#fffefa] w-full">
             {FAQS.map((faq, idx) => (
               <div key={idx} className="border-b border-[#e0dbce] last:border-b-0">
                 <button

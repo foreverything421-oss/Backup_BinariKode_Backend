@@ -17,7 +17,7 @@ export default function AudienceSection() {
   ];
 
   return (
-    <section className="w-full py-20 border-t border-[#e0dbce] box-border" id="audience">
+    <section className="w-full py-20 border-t border-[#e0dbce] box-border bg-[#f1f9f4]" id="audience">
       <div className="w-full px-5 box-border">
         <ScrollReveal direction="up" delay={0}>
           <span className="font-vt323 text-lg tracking-[2px] text-[#b45309] uppercase mb-2.5 block">WHO IT IS FOR</span>
@@ -26,7 +26,7 @@ export default function AudienceSection() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-[1px] bg-[#e0dbce] border border-[#e0dbce] mt-9 w-full">
           {/* Teacher block */}
-          <ScrollReveal direction="up" delay={100} className="bg-white p-8 md:p-9 flex flex-col">
+          <ScrollReveal direction="up" delay={100} className="bg-[#fffefa] p-8 md:p-9 flex flex-col">
             <h3 className="font-ibm-mono text-xl font-semibold text-[#1c1917] mb-5">FOR TEACHERS</h3>
             <ul className="list-none m-0 mb-6 p-0 flex flex-col gap-2.5">
               {teacherItems.map((item) => (
@@ -73,7 +73,7 @@ export default function AudienceSection() {
           </ScrollReveal>
 
           {/* Student block */}
-          <ScrollReveal direction="up" delay={220} className="bg-white p-8 md:p-9 flex flex-col">
+          <ScrollReveal direction="up" delay={220} className="bg-[#fffefa] p-8 md:p-9 flex flex-col">
             <h3 className="font-ibm-mono text-xl font-semibold text-[#1c1917] mb-5">FOR STUDENTS</h3>
             <ul className="list-none m-0 mb-6 p-0 flex flex-col gap-2.5">
               {studentItems.map((item) => (

@@ -20,7 +20,7 @@ export default function HowItWorks() {
   ];
 
   return (
-    <section className="w-full py-20 border-t border-[#e0dbce] box-border" id="how-it-works">
+    <section className="w-full py-20 border-t border-[#e0dbce] box-border bg-[#eef6fb]" id="how-it-works">
       <div className="w-full px-5 box-border">
         <ScrollReveal direction="up" delay={0}>
           <span className="font-vt323 text-lg tracking-[2px] text-[#b45309] uppercase mb-2.5 block">WORKFLOW</span>
@@ -33,7 +33,7 @@ export default function HowItWorks() {
               key={step.num}
               direction="up"
               delay={idx * 140}
-              className="p-8 md:p-9 bg-white border-b md:border-b-0 md:border-r border-[#e0dbce] last:border-b-0 last:border-r-0 flex flex-col box-border"
+              className="p-8 md:p-9 bg-[#fffefa] border-b md:border-b-0 md:border-r border-[#e0dbce] last:border-b-0 last:border-r-0 flex flex-col box-border"
             >
               <span className="font-ibm-mono text-[2.2rem] font-bold text-[#b45309] mb-5 block leading-none">{step.num}</span>
               <h3 className="font-ibm-mono text-[1.1rem] font-semibold text-[#1c1917] mb-3 leading-snug">{step.title}</h3>

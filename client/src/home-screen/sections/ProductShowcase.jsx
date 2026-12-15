@@ -2,7 +2,7 @@ import ScrollReveal from '../components/ScrollReveal';
 
 export default function ProductShowcase() {
   return (
-    <section className="w-full py-20 border-t border-[#e0dbce] box-border">
+    <section className="w-full py-20 border-t border-[#e0dbce] box-border bg-[#faf6ec]">
       <div className="w-full px-5 box-border">
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(320px,1fr)_minmax(460px,1.45fr)] gap-12 items-center w-full">
           <div className="flex flex-col">
@@ -46,7 +46,7 @@ export default function ProductShowcase() {
           </div>
 
           <ScrollReveal direction="left" delay={150} duration={700} className="w-full min-w-0">
-            <div className="border border-[#cac4b5] bg-white overflow-hidden w-full">
+            <div className="border border-[#cac4b5] bg-[#fffefa] overflow-hidden w-full">
               {/* Title bar */}
               <div className="bg-[#edeae1] border-b border-[#cac4b5] px-4 py-2.5 flex items-center gap-3">
                 <div className="flex gap-1.5">
@@ -83,7 +83,7 @@ export default function ProductShowcase() {
                 {/* Right: Code editor */}
                 <div className="flex flex-col">
                   <div className="border-b border-[#e0dbce] flex">
-                    <span className="font-vt323 text-[0.95rem] tracking-wider px-4 py-1.5 text-[#b45309] bg-white border-r border-[#e0dbce] cursor-default">JAVA</span>
+                    <span className="font-vt323 text-[0.95rem] tracking-wider px-4 py-1.5 text-[#b45309] bg-[#fffefa] border-r border-[#e0dbce] cursor-default">JAVA</span>
                   </div>
                   <div className="flex-1 overflow-auto py-3.5">
                     <div className="flex font-ibm-mono text-[0.8rem] leading-[1.8]"><span className="min-w-[34px] pl-3.5 pr-2 text-right text-[#8c857b] select-none shrink-0">1</span><span className="pr-4.5 text-[#5f5b55]"><span className="text-[#a24a08] font-semibold">import </span><span className="text-[#166534]">java.util.Scanner</span><span>;</span></span></div>

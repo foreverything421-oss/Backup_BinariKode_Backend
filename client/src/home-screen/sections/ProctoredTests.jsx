@@ -28,7 +28,7 @@ export default function ProctoredTests() {
   ];
 
   return (
-    <section className="w-full py-20 border-t border-[#e0dbce] box-border" id="proctoring">
+    <section className="w-full py-20 border-t border-[#e0dbce] box-border bg-[#fcf3e8]" id="proctoring">
       <div className="w-full px-5 box-border">
         <ScrollReveal direction="up" delay={0}>
           <span className="font-vt323 text-lg tracking-[2px] text-[#b45309] uppercase mb-2.5 block">EXAM INTEGRITY</span>
@@ -40,7 +40,7 @@ export default function ProctoredTests() {
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-[1px] bg-[#e0dbce] border border-[#e0dbce] mt-9 w-full">
           {cards.map((card, idx) => (
-            <ScrollReveal key={card.title} direction="up" delay={idx * 130} className="bg-white p-7 md:p-8">
+            <ScrollReveal key={card.title} direction="up" delay={idx * 130} className="bg-[#fffefa] p-7 md:p-8">
               <span className="font-vt323 text-2xl text-[#b45309] block mb-3">{card.icon}</span>
               <h3 className="font-ibm-mono text-base font-semibold text-[#1c1917] mb-2">{card.title}</h3>
               <p className="font-ibm-sans text-[0.9rem] text-[#5f5b55] m-0 leading-relaxed max-w-[65ch]">{card.body}</p>
@@ -49,7 +49,7 @@ export default function ProctoredTests() {
         </div>
 
         {/* Violation log mockup */}
-        <ScrollReveal direction="up" delay={200} className="mt-7 border border-[#e0dbce] bg-white w-full">
+        <ScrollReveal direction="up" delay={200} className="mt-7 border border-[#e0dbce] bg-[#fffefa] w-full">
           <div className="bg-[#edeae1] border-b border-[#e0dbce] px-4.5 py-2.5 font-vt323 text-[0.95rem] tracking-wider text-[#8c857b]">
             SAMPLE VIOLATION LOG &mdash; Exam: Midterm Lab Test &mdash; 14 Nov 2024
           </div>

@@ -311,14 +311,14 @@ export default function HomeScreen({ onBootFinished }) {
           className="pointer-events-none absolute inset-0"
           style={{
             background:
-              'radial-gradient(60% 50% at 80% 20%, rgba(217,119,6,0.10), transparent 70%), radial-gradient(40% 40% at 10% 90%, rgba(180,83,9,0.06), transparent 70%)',
+              'radial-gradient(55% 55% at 85% 15%, rgba(251,191,36,0.28), transparent 70%), radial-gradient(45% 45% at 5% 95%, rgba(56,189,248,0.16), transparent 70%), radial-gradient(35% 35% at 50% 100%, rgba(52,211,153,0.14), transparent 70%)',
           }}
         />
         <div className="relative w-full px-5 lg:px-10 pt-14 pb-16 lg:pt-24 lg:pb-28 grid grid-cols-1 lg:grid-cols-2 gap-14 lg:gap-16 items-center">
           {/* Copy */}
           <div className="max-w-2xl">
             <div {...reveal(0)}>
-              <span className="inline-flex items-center gap-2 rounded-full border border-[#e0dbce] bg-white px-3 py-1 font-ibm-sans text-[0.78rem] font-medium text-[#57534e] shadow-sm">
+              <span className="inline-flex items-center gap-2 rounded-full border border-[#e0dbce] bg-[#fffefa] px-3 py-1 font-ibm-sans text-[0.78rem] font-medium text-[#57534e] shadow-sm">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#d97706]" />
                 Campus developer platform
               </span>
@@ -366,7 +366,7 @@ export default function HomeScreen({ onBootFinished }) {
 
           {/* Product preview */}
           <div {...reveal(200)} className={`relative ${reveal(200).className}`}>
-            <div className="relative rounded-xl border border-[#e0dbce] bg-white shadow-[0_24px_60px_-20px_rgba(28,25,23,0.35)] overflow-hidden">
+            <div className="relative rounded-xl border border-[#e0dbce] bg-[#fffdf6] shadow-[0_24px_60px_-20px_rgba(28,25,23,0.35)] overflow-hidden">
               {/* window bar */}
               <div className="flex items-center justify-between gap-3 border-b border-[#e0dbce] bg-[#faf8f3] px-4 py-2.5">
                 <div className="flex items-center gap-1.5" aria-hidden="true">
