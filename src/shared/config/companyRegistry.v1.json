@@ -6,7 +6,7 @@
       "name": "Accenture",
       "slug": "accenture",
       "officialWebsite": "https://www.accenture.com/en",
-      "logoPath": null,
+      "logoPath": "/company-logos/accenture.svg",
       "aliases": [],
       "sourceReference": "user-supplied-company-sheet:2026-12-15"
     },
@@ -46,7 +46,7 @@
       "name": "Atlassian",
       "slug": "atlassian",
       "officialWebsite": "https://www.atlassian.com/",
-      "logoPath": null,
+      "logoPath": "/company-logos/atlassian.svg",
       "aliases": [],
       "sourceReference": "user-supplied-company-sheet:2026-12-15"
     },
@@ -72,7 +72,7 @@
       "name": "Facebook",
       "slug": "facebook",
       "officialWebsite": null,
-      "logoPath": null,
+      "logoPath": "/company-logos/facebook.svg",
       "aliases": [],
       "sourceReference": "local:screenshot:c3b22ea632f253fe3a715e68814103c08a80d9e58080269c5c86dbe0f62ffe61"
     },
@@ -96,7 +96,7 @@
       "name": "Goldman Sachs",
       "slug": "goldman-sachs",
       "officialWebsite": null,
-      "logoPath": null,
+      "logoPath": "/company-logos/goldman-sachs.svg",
       "aliases": [],
       "sourceReference": "local:screenshot:c3b22ea632f253fe3a715e68814103c08a80d9e58080269c5c86dbe0f62ffe61"
     },
@@ -104,7 +104,7 @@
       "name": "Google",
       "slug": "google",
       "officialWebsite": "https://about.google/",
-      "logoPath": null,
+      "logoPath": "/company-logos/google.svg",
       "aliases": [],
       "sourceReference": "local:screenshot:c3b22ea632f253fe3a715e68814103c08a80d9e58080269c5c86dbe0f62ffe61"
     },
@@ -112,7 +112,7 @@
       "name": "HCLTech",
       "slug": "hcltech",
       "officialWebsite": "https://www.hcltech.com/",
-      "logoPath": null,
+      "logoPath": "/company-logos/hcltech.svg",
       "aliases": [
         "HCL Technologies"
       ],
@@ -130,7 +130,7 @@
       "name": "Infosys",
       "slug": "infosys",
       "officialWebsite": null,
-      "logoPath": null,
+      "logoPath": "/company-logos/infosys.svg",
       "aliases": [],
       "sourceReference": "local:screenshot:c3b22ea632f253fe3a715e68814103c08a80d9e58080269c5c86dbe0f62ffe61"
     },
@@ -138,7 +138,7 @@
       "name": "Intuit",
       "slug": "intuit",
       "officialWebsite": null,
-      "logoPath": null,
+      "logoPath": "/company-logos/intuit.svg",
       "aliases": [],
       "sourceReference": "local:screenshot:c3b22ea632f253fe3a715e68814103c08a80d9e58080269c5c86dbe0f62ffe61"
     },
@@ -186,7 +186,7 @@
       "name": "OYO Rooms",
       "slug": "oyo-rooms",
       "officialWebsite": null,
-      "logoPath": null,
+      "logoPath": "/company-logos/oyo-rooms.svg",
       "aliases": [],
       "sourceReference": "local:screenshot:c3b22ea632f253fe3a715e68814103c08a80d9e58080269c5c86dbe0f62ffe61"
     },
@@ -194,7 +194,7 @@
       "name": "Paytm",
       "slug": "paytm",
       "officialWebsite": null,
-      "logoPath": null,
+      "logoPath": "/company-logos/paytm.svg",
       "aliases": [],
       "sourceReference": "local:screenshot:c3b22ea632f253fe3a715e68814103c08a80d9e58080269c5c86dbe0f62ffe61"
     },
@@ -212,7 +212,7 @@
       "name": "Qualcomm",
       "slug": "qualcomm",
       "officialWebsite": null,
-      "logoPath": null,
+      "logoPath": "/company-logos/qualcomm.svg",
       "aliases": [],
       "sourceReference": "local:screenshot:c3b22ea632f253fe3a715e68814103c08a80d9e58080269c5c86dbe0f62ffe61"
     },
@@ -228,7 +228,7 @@
       "name": "Samsung",
       "slug": "samsung",
       "officialWebsite": null,
-      "logoPath": null,
+      "logoPath": "/company-logos/samsung.svg",
       "aliases": [],
       "sourceReference": "local:screenshot:c3b22ea632f253fe3a715e68814103c08a80d9e58080269c5c86dbe0f62ffe61"
     },
@@ -236,7 +236,7 @@
       "name": "SAP Labs",
       "slug": "sap-labs",
       "officialWebsite": null,
-      "logoPath": null,
+      "logoPath": "/company-logos/sap-labs.svg",
       "aliases": [],
       "sourceReference": "local:screenshot:c3b22ea632f253fe3a715e68814103c08a80d9e58080269c5c86dbe0f62ffe61"
     },
@@ -244,7 +244,7 @@
       "name": "Tata Consultancy Services",
       "slug": "tcs",
       "officialWebsite": "https://www.tcs.com/",
-      "logoPath": null,
+      "logoPath": "/company-logos/tcs.svg",
       "aliases": [
         "TCS",
         "TCS/NQT",
@@ -256,7 +256,7 @@
       "name": "Visa",
       "slug": "visa",
       "officialWebsite": null,
-      "logoPath": null,
+      "logoPath": "/company-logos/visa.svg",
       "aliases": [],
       "sourceReference": "local:screenshot:c3b22ea632f253fe3a715e68814103c08a80d9e58080269c5c86dbe0f62ffe61"
     },
@@ -264,7 +264,7 @@
       "name": "VMware",
       "slug": "vmware",
       "officialWebsite": null,
-      "logoPath": null,
+      "logoPath": "/company-logos/vmware.svg",
       "aliases": [
         "VMWare"
       ],
@@ -290,7 +290,7 @@
       "name": "Zoho",
       "slug": "zoho",
       "officialWebsite": null,
-      "logoPath": null,
+      "logoPath": "/company-logos/zoho.svg",
       "aliases": [],
       "sourceReference": "local:screenshot:c3b22ea632f253fe3a715e68814103c08a80d9e58080269c5c86dbe0f62ffe61"
     }
