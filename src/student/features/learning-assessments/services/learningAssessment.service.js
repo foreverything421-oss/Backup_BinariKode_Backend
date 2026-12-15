@@ -48,6 +48,21 @@ const ASSESSMENT_BLUEPRINTS = Object.freeze({
   },
 });
 
+const MAX_WARNINGS = 2;
+const VIOLATION_TYPES = new Set(['tab_switch', 'fullscreen_exit', 'window_blur', 'devtools', 'copy_paste']);
+
+async function recordLearningViolation(student, attemptId, { type } = {}) {
+  const kind = VIOLATION_TYPES.has(type) ? type : 'other';
+  const attempt = await LearningAssessmentAttempt.findOneAndUpdate(
+    { _id: attemptId, collegeId: student.collegeId, studentId: student._id, status: 'active' },
+    { $inc: { warningCount: 1 }, $push: { violations: { $each: [{ type: kind, at: new Date() }], $slice: -50 } } },
+    { returnDocument: 'after', projection: { warningCount: 1 } });
+  if (!attempt) throw new ApiError(409, 'This assessment attempt is no longer active.');
+  const terminate = attempt.warningCount > MAX_WARNINGS;
+  if (terminate) await finalizeLearningAssessment(student, attemptId, { reason: 'proctoring_limit_reached' });
+  return { warningCount: attempt.warningCount, maxWarnings: MAX_WARNINGS, terminate };
+}
+
 function sanitizeAttemptForStudent(attemptDoc) {
   const obj = typeof attemptDoc.toObject === 'function' ? attemptDoc.toObject() : { ...attemptDoc };
   const finished = ['submitted', 'completed', 'expired', 'awaiting_evaluation'].includes(obj.status);
@@ -64,6 +79,8 @@ function sanitizeAttemptForStudent(attemptDoc) {
     expiresAt: obj.expiresAt,
     submittedAt: obj.submittedAt,
     lastSavedAt: obj.lastSavedAt,
+    warningCount: obj.warningCount || 0,
+    maxWarnings: MAX_WARNINGS,
     mcqItems: (obj.mcqItems || []).map(item => ({
       itemId: item.itemId,
       prompt: item.prompt,
@@ -752,4 +769,5 @@ module.exports = {
   autosaveLearningAssessment,
   runAssessmentCodingItem,
   finalizeLearningAssessment,
+  recordLearningViolation,
 };

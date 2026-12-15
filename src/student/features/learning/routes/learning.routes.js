@@ -32,5 +32,6 @@ router.post('/assessments/start', assessController.startAssessment);
 router.patch('/assessments/:attemptId/autosave', [param('attemptId').isMongoId(), validate], assessController.autosaveAssessment);
 router.post('/assessments/:attemptId/items/:itemId/run', [param('attemptId').isMongoId(), validate], assessController.runCodingItem);
 router.post('/assessments/:attemptId/submit', [param('attemptId').isMongoId(), validate], assessController.submitAssessment);
+router.post('/assessments/:attemptId/violation', [param('attemptId').isMongoId(), validate], assessController.recordViolation);
 
 module.exports = router;
