@@ -32,7 +32,7 @@ const has = n => process.argv.includes(n);
       const reviewed = { ...d, learning: { ...d.learning, reviewStatus: 'reviewed' },
         provenance: { ...d.provenance, reviewStatus: 'reviewed', reviewedBy: reviewer, reviewedAt: now, evidenceReference: evidence } };
       const recs = await db.collection('questionvalidationrecords').find({ masterQuestionId: d.masterQuestionId }).toArray();
-      const el = evaluatePublicationEligibility(reviewed, recs, { allowDraftCandidate: true });
+      const el = evaluatePublicationEligibility(reviewed, recs, { allowDraftCandidate: true, coverageTargets: true });
       if (el.eligible) approved++; else for (const b of el.blockers) blocked[b.split(':')[0]] = (blocked[b.split(':')[0]] || 0) + 1;
       if (apply) {
         await db.collection('masterquestions').updateOne({ _id: d._id, version: d.version }, { $set: {

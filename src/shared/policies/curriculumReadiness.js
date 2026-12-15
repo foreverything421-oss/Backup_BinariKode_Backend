@@ -32,8 +32,8 @@ function assessCurriculumReadiness(blueprint, questions, validationLookup = null
         question.visibility?.scope !== 'private' && question.learning.usage.some(usage => ['core-learning', 'foundation-learning'].includes(usage)));
       const assessment = eligible.filter(question => question.learning.pool === 'reserved_assessment' && assessmentOnly(question) &&
         question.learning.usage.includes(blueprint.stage === 'foundation' ? 'foundation-assessment' : 'topic-assessment'));
-      const validatedPractice = practice.filter(q => evaluatePublicationEligibility(q, getRecords(q), { requireJudge0: Boolean(options.requireJudge0) }).eligible);
-      const validatedAssessment = assessment.filter(q => evaluatePublicationEligibility(q, getRecords(q), { requireJudge0: Boolean(options.requireJudge0) }).eligible);
+      const validatedPractice = practice.filter(q => evaluatePublicationEligibility(q, getRecords(q), { requireJudge0: Boolean(options.requireJudge0), coverageTargets: true }).eligible);
+      const validatedAssessment = assessment.filter(q => evaluatePublicationEligibility(q, getRecords(q), { requireJudge0: Boolean(options.requireJudge0), coverageTargets: true }).eligible);
       return {
         subtopicId: subtopic.subtopicId,
         objectiveId: subtopic.objectiveId,
