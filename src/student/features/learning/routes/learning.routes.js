@@ -16,6 +16,7 @@ router.use((req, res, next) => (LEARNING_ROLLOUT_ENABLED() ? next()
   : res.status(403).json({ success: false, message: 'Personalized learning is not enabled.' })));
 
 router.post('/onboarding', controller.submitOnboarding);
+router.patch('/preferences/companies', controller.updateTargetCompanies);
 router.post('/roadmap/generate', controller.generateRoadmap);
 router.get('/daily-plan', controller.getDailyPlan);
 router.get('/revisions/due', controller.getDueRevisions);

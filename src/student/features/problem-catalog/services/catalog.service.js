@@ -8,6 +8,7 @@ const ApiError = require('../../../../shared/utils/ApiError');
 const cacheService = require('../../../../shared/services/cacheService');
 const { QUESTION_STATUS, SUBMISSION_STATUS } = require('../../../../shared/utils/constants');
 const { escapeRegExp } = require('../../../../shared/utils/regex');
+const { parseCompanySlugs } = require('./companyCatalog.service');
 const {
   buildStudentQuestionFilter,
   canStudentSeeQuestion,
@@ -22,9 +23,11 @@ const listPublishedQuestions = async (user, queryParams) => {
   const skip = (page - 1) * limit;
 
   const { difficulty, tag, search, teacherId, source } = queryParams;
+  const companySlugs = parseCompanySlugs(queryParams.companies);
 
   // Build multi-tenant visibility filter based on student department & college settings
   const query = buildStudentQuestionFilter(user, queryParams.collegeSettings);
+  if (companySlugs.length) query._id = { $exists: false }; // Legacy/faculty questions carry no verified company associations.
 
   if (difficulty) query.difficulty = difficulty;
   if (tag) query.tags = tag.toLowerCase().trim();

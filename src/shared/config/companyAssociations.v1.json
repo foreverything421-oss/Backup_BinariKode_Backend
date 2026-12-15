@@ -1,0 +1,1621 @@
+{
+ "version": 2,
+ "status": "reported_historical_reviewed",
+ "source": "user-supplied company sheets 2026-12-15",
+ "associations": [
+  {
+   "masterQuestionId": "mq_basic-calculator",
+   "companyName": "Google",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Google:44|leetcode:224"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_best-time-to-buy-and-sell-stock",
+   "companyName": "Accenture",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Accenture:12|leetcode:121"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_best-time-to-buy-and-sell-stock",
+   "companyName": "Atlassian",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Atlassian:14|leetcode:121"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_best-time-to-buy-and-sell-stock",
+   "companyName": "HCLTech",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:HCLTech:9|leetcode:121"
+   ],
+   "popularity": [
+    "Very Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_best-time-to-buy-and-sell-stock",
+   "companyName": "Tata Consultancy Services",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:TCS/NQT:9|leetcode:121"
+   ],
+   "popularity": [
+    "Very Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_binary-search",
+   "companyName": "HCLTech",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:HCLTech:19|leetcode:704"
+   ],
+   "popularity": [
+    "Very Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_binary-search",
+   "companyName": "Infosys",
+   "sourceReferences": [
+    "screenshot:2026-12-15:16|gfg:701218"
+   ],
+   "popularity": []
+  },
+  {
+   "masterQuestionId": "mq_binary-search",
+   "companyName": "Oracle",
+   "sourceReferences": [
+    "screenshot:2026-12-15:16|gfg:701218"
+   ],
+   "popularity": []
+  },
+  {
+   "masterQuestionId": "mq_binary-search",
+   "companyName": "Tata Consultancy Services",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:TCS/NQT:19|leetcode:704"
+   ],
+   "popularity": [
+    "Very Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_bus-routes",
+   "companyName": "Google",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Google:23|leetcode:815"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_climbing-stairs",
+   "companyName": "Accenture",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Accenture:9|leetcode:70"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_climbing-stairs",
+   "companyName": "Atlassian",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Atlassian:22|leetcode:70"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_climbing-stairs",
+   "companyName": "HCLTech",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:HCLTech:3|leetcode:70"
+   ],
+   "popularity": [
+    "Very Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_climbing-stairs",
+   "companyName": "Tata Consultancy Services",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:TCS/NQT:2|leetcode:70"
+   ],
+   "popularity": [
+    "Very Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_clone-graph",
+   "companyName": "Google",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Google:13|leetcode:133"
+   ],
+   "popularity": [
+    "Warm"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_coin-change",
+   "companyName": "Accenture",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Accenture:36|leetcode:322"
+   ],
+   "popularity": [
+    "Warm"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_coin-change",
+   "companyName": "Atlassian",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Atlassian:24|leetcode:322"
+   ],
+   "popularity": [
+    "Warm"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_coin-change",
+   "companyName": "Google",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Google:50|leetcode:322"
+   ],
+   "popularity": [
+    "Very Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_coin-change",
+   "companyName": "HCLTech",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:HCLTech:31|leetcode:322"
+   ],
+   "popularity": [
+    "Very Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_coin-change",
+   "companyName": "Tata Consultancy Services",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:TCS/NQT:31|leetcode:322"
+   ],
+   "popularity": [
+    "Very Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_container-with-most-water",
+   "companyName": "Atlassian",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Atlassian:42|leetcode:11"
+   ],
+   "popularity": [
+    "Warm"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_container-with-most-water",
+   "companyName": "Google",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Google:3|leetcode:11"
+   ],
+   "popularity": [
+    "Very Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_container-with-most-water",
+   "companyName": "HCLTech",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:HCLTech:22|leetcode:11"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_container-with-most-water",
+   "companyName": "Tata Consultancy Services",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:TCS/NQT:22|leetcode:11"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_contains-duplicate",
+   "companyName": "Accenture",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Accenture:15|leetcode:217"
+   ],
+   "popularity": [
+    "Warm"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_contains-duplicate",
+   "companyName": "HCLTech",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:HCLTech:18|leetcode:217"
+   ],
+   "popularity": [
+    "Very Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_contains-duplicate",
+   "companyName": "Tata Consultancy Services",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:TCS/NQT:18|leetcode:217"
+   ],
+   "popularity": [
+    "Very Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_count-primes",
+   "companyName": "HCLTech",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:HCLTech:53|leetcode:204"
+   ],
+   "popularity": [
+    "Very Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_count-primes",
+   "companyName": "Tata Consultancy Services",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:TCS/NQT:53|leetcode:204"
+   ],
+   "popularity": [
+    "Very Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_course-schedule",
+   "companyName": "Google",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Google:15|leetcode:207"
+   ],
+   "popularity": [
+    "Very Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_decode-string",
+   "companyName": "Atlassian",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Atlassian:4|leetcode:394"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_decode-string",
+   "companyName": "Google",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Google:46|leetcode:394"
+   ],
+   "popularity": [
+    "Very Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_edit-distance",
+   "companyName": "Atlassian",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Atlassian:50|leetcode:72"
+   ],
+   "popularity": [
+    "Warm"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_edit-distance",
+   "companyName": "Google",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Google:51|leetcode:72"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_edit-distance",
+   "companyName": "HCLTech",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:HCLTech:68|leetcode:72"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_edit-distance",
+   "companyName": "Tata Consultancy Services",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:TCS/NQT:68|leetcode:72"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_excel-sheet-column-number",
+   "companyName": "Tata Consultancy Services",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:TCS/NQT:72|leetcode:171"
+   ],
+   "popularity": [
+    "Warm"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_fibonacci-number",
+   "companyName": "Accenture",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Accenture:34|leetcode:509"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_fibonacci-number",
+   "companyName": "Amazon",
+   "sourceReferences": [
+    "screenshot:2026-12-15:54|gfg:703841"
+   ],
+   "popularity": []
+  },
+  {
+   "masterQuestionId": "mq_fibonacci-number",
+   "companyName": "HCLTech",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:HCLTech:4|leetcode:509"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_fibonacci-number",
+   "companyName": "Microsoft",
+   "sourceReferences": [
+    "screenshot:2026-12-15:54|gfg:703841"
+   ],
+   "popularity": []
+  },
+  {
+   "masterQuestionId": "mq_fibonacci-number",
+   "companyName": "Tata Consultancy Services",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:TCS/NQT:5|leetcode:509"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_find-the-duplicate-number",
+   "companyName": "HCLTech",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:HCLTech:48|leetcode:287"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_find-the-duplicate-number",
+   "companyName": "Tata Consultancy Services",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:TCS/NQT:48|leetcode:287"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_find-the-index-of-the-first-occurrence-in-a-string",
+   "companyName": "HCLTech",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:HCLTech:20|leetcode:28"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_find-the-index-of-the-first-occurrence-in-a-string",
+   "companyName": "Tata Consultancy Services",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:TCS/NQT:20|leetcode:28"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_fizz-buzz",
+   "companyName": "Accenture",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Accenture:21|leetcode:412"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_fizz-buzz",
+   "companyName": "Tata Consultancy Services",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:TCS/NQT:1|leetcode:412"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_gas-station",
+   "companyName": "Atlassian",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Atlassian:43|leetcode:134"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_gas-station",
+   "companyName": "HCLTech",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:HCLTech:46|leetcode:134"
+   ],
+   "popularity": [
+    "Warm"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_gas-station",
+   "companyName": "Tata Consultancy Services",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:TCS/NQT:46|leetcode:134"
+   ],
+   "popularity": [
+    "Warm"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_house-robber",
+   "companyName": "Accenture",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Accenture:35|leetcode:198"
+   ],
+   "popularity": [
+    "Warm"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_house-robber",
+   "companyName": "Atlassian",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Atlassian:30|leetcode:198"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_house-robber",
+   "companyName": "HCLTech",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:HCLTech:32|leetcode:198"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_house-robber",
+   "companyName": "Tata Consultancy Services",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:TCS/NQT:32|leetcode:198"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_insert-interval",
+   "companyName": "Google",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Google:11|leetcode:57"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_is-subsequence",
+   "companyName": "HCLTech",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:HCLTech:50|leetcode:392"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_is-subsequence",
+   "companyName": "Tata Consultancy Services",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:TCS/NQT:50|leetcode:392"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_jump-game",
+   "companyName": "HCLTech",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:HCLTech:57|leetcode:55"
+   ],
+   "popularity": [
+    "Very Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_jump-game",
+   "companyName": "Tata Consultancy Services",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:TCS/NQT:57|leetcode:55"
+   ],
+   "popularity": [
+    "Very Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_kth-largest-element-in-an-array",
+   "companyName": "Atlassian",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Atlassian:21|leetcode:215"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_longest-common-subsequence",
+   "companyName": "Paytm",
+   "sourceReferences": [
+    "screenshot:2026-12-15:57|gfg:701429"
+   ],
+   "popularity": []
+  },
+  {
+   "masterQuestionId": "mq_longest-common-subsequence",
+   "companyName": "VMware",
+   "sourceReferences": [
+    "screenshot:2026-12-15:57|gfg:701429"
+   ],
+   "popularity": []
+  },
+  {
+   "masterQuestionId": "mq_longest-consecutive-sequence",
+   "companyName": "Atlassian",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Atlassian:23|leetcode:128"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_longest-consecutive-sequence",
+   "companyName": "HCLTech",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:HCLTech:33|leetcode:128"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_longest-consecutive-sequence",
+   "companyName": "Tata Consultancy Services",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:TCS/NQT:33|leetcode:128"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_longest-increasing-path-in-a-matrix",
+   "companyName": "Google",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Google:19|leetcode:329"
+   ],
+   "popularity": [
+    "Very Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_longest-increasing-subsequence",
+   "companyName": "Atlassian",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Atlassian:39|leetcode:300"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_longest-increasing-subsequence",
+   "companyName": "Google",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Google:37|leetcode:300"
+   ],
+   "popularity": [
+    "Very Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_longest-palindromic-subsequence",
+   "companyName": "HCLTech",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:HCLTech:67|leetcode:516"
+   ],
+   "popularity": [
+    "Warm"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_longest-palindromic-subsequence",
+   "companyName": "Tata Consultancy Services",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:TCS/NQT:67|leetcode:516"
+   ],
+   "popularity": [
+    "Warm"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_longest-palindromic-substring",
+   "companyName": "Accolite",
+   "sourceReferences": [
+    "screenshot:2026-12-15:45|gfg:703220"
+   ],
+   "popularity": []
+  },
+  {
+   "masterQuestionId": "mq_longest-palindromic-substring",
+   "companyName": "Zoho",
+   "sourceReferences": [
+    "screenshot:2026-12-15:45|gfg:703220"
+   ],
+   "popularity": []
+  },
+  {
+   "masterQuestionId": "mq_majority-element",
+   "companyName": "Accenture",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Accenture:14|leetcode:169"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_majority-element",
+   "companyName": "Accolite",
+   "sourceReferences": [
+    "screenshot:2026-12-15:7|gfg:701220"
+   ],
+   "popularity": []
+  },
+  {
+   "masterQuestionId": "mq_majority-element",
+   "companyName": "Flipkart",
+   "sourceReferences": [
+    "screenshot:2026-12-15:7|gfg:701220"
+   ],
+   "popularity": []
+  },
+  {
+   "masterQuestionId": "mq_majority-element",
+   "companyName": "HCLTech",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:HCLTech:8|leetcode:169"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_majority-element",
+   "companyName": "Tata Consultancy Services",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:TCS/NQT:8|leetcode:169"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_maximum-product-subarray",
+   "companyName": "Amazon",
+   "sourceReferences": [
+    "screenshot:2026-12-15:30|gfg:702919"
+   ],
+   "popularity": []
+  },
+  {
+   "masterQuestionId": "mq_maximum-product-subarray",
+   "companyName": "HCLTech",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:HCLTech:54|leetcode:152"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_maximum-product-subarray",
+   "companyName": "Morgan Stanley",
+   "sourceReferences": [
+    "screenshot:2026-12-15:30|gfg:702919"
+   ],
+   "popularity": []
+  },
+  {
+   "masterQuestionId": "mq_maximum-product-subarray",
+   "companyName": "Tata Consultancy Services",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:TCS/NQT:54|leetcode:152"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_maximum-subarray",
+   "companyName": "Accenture",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Accenture:7|leetcode:53"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_maximum-subarray",
+   "companyName": "Atlassian",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Atlassian:20|leetcode:53"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_maximum-subarray",
+   "companyName": "HCLTech",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:HCLTech:5|leetcode:53"
+   ],
+   "popularity": [
+    "Very Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_maximum-subarray",
+   "companyName": "Tata Consultancy Services",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:TCS/NQT:4|leetcode:53"
+   ],
+   "popularity": [
+    "Very Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_median-of-two-sorted-arrays",
+   "companyName": "Atlassian",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Atlassian:35|leetcode:4"
+   ],
+   "popularity": [
+    "Warm"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_median-of-two-sorted-arrays",
+   "companyName": "Google",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Google:40|leetcode:4"
+   ],
+   "popularity": [
+    "Very Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_merge-intervals",
+   "companyName": "Accenture",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Accenture:38|leetcode:56"
+   ],
+   "popularity": [
+    "Warm"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_merge-intervals",
+   "companyName": "Atlassian",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Atlassian:5|leetcode:56"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_merge-intervals",
+   "companyName": "Google",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Google:10|leetcode:56"
+   ],
+   "popularity": [
+    "Very Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_merge-intervals",
+   "companyName": "HCLTech",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:HCLTech:39|leetcode:56"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_merge-intervals",
+   "companyName": "Tata Consultancy Services",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:TCS/NQT:39|leetcode:56"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_merge-sorted-array",
+   "companyName": "Accenture",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Accenture:10|leetcode:88"
+   ],
+   "popularity": [
+    "Warm"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_minimum-path-sum",
+   "companyName": "HCLTech",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:HCLTech:71|leetcode:64"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_minimum-path-sum",
+   "companyName": "Tata Consultancy Services",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:TCS/NQT:71|leetcode:64"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_move-zeroes",
+   "companyName": "Accenture",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Accenture:16|leetcode:283"
+   ],
+   "popularity": [
+    "Warm"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_network-delay-time",
+   "companyName": "HCLTech",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:HCLTech:69|leetcode:743"
+   ],
+   "popularity": [
+    "Warm"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_network-delay-time",
+   "companyName": "Tata Consultancy Services",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:TCS/NQT:69|leetcode:743"
+   ],
+   "popularity": [
+    "Warm"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_next-permutation",
+   "companyName": "Atlassian",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Atlassian:31|leetcode:31"
+   ],
+   "popularity": [
+    "Warm"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_next-permutation",
+   "companyName": "Flipkart",
+   "sourceReferences": [
+    "screenshot:2026-12-15:217|gfg:705146"
+   ],
+   "popularity": []
+  },
+  {
+   "masterQuestionId": "mq_next-permutation",
+   "companyName": "Google",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Google:4|leetcode:31"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_next-permutation",
+   "companyName": "HCLTech",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:HCLTech:47|leetcode:31"
+   ],
+   "popularity": [
+    "Warm"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_next-permutation",
+   "companyName": "Infosys",
+   "sourceReferences": [
+    "screenshot:2026-12-15:217|gfg:705146"
+   ],
+   "popularity": []
+  },
+  {
+   "masterQuestionId": "mq_next-permutation",
+   "companyName": "Tata Consultancy Services",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:TCS/NQT:47|leetcode:31"
+   ],
+   "popularity": [
+    "Warm"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_pacific-atlantic-water-flow",
+   "companyName": "Google",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Google:21|leetcode:417"
+   ],
+   "popularity": [
+    "Warm"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_palindrome-number",
+   "companyName": "Accenture",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Accenture:2|leetcode:9"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_partition-equal-subset-sum",
+   "companyName": "Atlassian",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Atlassian:45|leetcode:416"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_plus-one",
+   "companyName": "Accenture",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Accenture:8|leetcode:66"
+   ],
+   "popularity": [
+    "Warm"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_power-of-two",
+   "companyName": "Accenture",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Accenture:22|leetcode:231"
+   ],
+   "popularity": [
+    "Warm"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_power-of-two",
+   "companyName": "Adobe",
+   "sourceReferences": [
+    "screenshot:2026-12-15:44|gfg:701170"
+   ],
+   "popularity": []
+  },
+  {
+   "masterQuestionId": "mq_product-of-array-except-self",
+   "companyName": "Atlassian",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Atlassian:10|leetcode:238"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_product-of-array-except-self",
+   "companyName": "Google",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Google:9|leetcode:238"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_product-of-array-except-self",
+   "companyName": "HCLTech",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:HCLTech:23|leetcode:238"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_product-of-array-except-self",
+   "companyName": "Tata Consultancy Services",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:TCS/NQT:23|leetcode:238"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_redundant-connection",
+   "companyName": "Google",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Google:22|leetcode:684"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_roman-to-integer",
+   "companyName": "Accenture",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Accenture:3|leetcode:13"
+   ],
+   "popularity": [
+    "Warm"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_roman-to-integer",
+   "companyName": "Amazon",
+   "sourceReferences": [
+    "screenshot:2026-12-15:224|gfg:702022"
+   ],
+   "popularity": []
+  },
+  {
+   "masterQuestionId": "mq_roman-to-integer",
+   "companyName": "Zoho",
+   "sourceReferences": [
+    "screenshot:2026-12-15:224|gfg:702022"
+   ],
+   "popularity": []
+  },
+  {
+   "masterQuestionId": "mq_rotate-array",
+   "companyName": "Accenture",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Accenture:39|leetcode:189"
+   ],
+   "popularity": [
+    "Warm"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_rotate-image",
+   "companyName": "HCLTech",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:HCLTech:62|leetcode:48"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_rotate-image",
+   "companyName": "Tata Consultancy Services",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:TCS/NQT:62|leetcode:48"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_rotting-oranges",
+   "companyName": "Accolite",
+   "sourceReferences": [
+    "screenshot:2026-12-15:219|gfg:701754"
+   ],
+   "popularity": []
+  },
+  {
+   "masterQuestionId": "mq_rotting-oranges",
+   "companyName": "Atlassian",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Atlassian:32|leetcode:994"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_rotting-oranges",
+   "companyName": "Flipkart",
+   "sourceReferences": [
+    "screenshot:2026-12-15:219|gfg:701754"
+   ],
+   "popularity": []
+  },
+  {
+   "masterQuestionId": "mq_rotting-oranges",
+   "companyName": "Google",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Google:25|leetcode:994"
+   ],
+   "popularity": [
+    "Very Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_rotting-oranges",
+   "companyName": "HCLTech",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:HCLTech:28|leetcode:994"
+   ],
+   "popularity": [
+    "Very Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_rotting-oranges",
+   "companyName": "Tata Consultancy Services",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:TCS/NQT:28|leetcode:994"
+   ],
+   "popularity": [
+    "Very Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_search-a-2d-matrix",
+   "companyName": "HCLTech",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:HCLTech:21|leetcode:74"
+   ],
+   "popularity": [
+    "Very Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_search-a-2d-matrix",
+   "companyName": "Tata Consultancy Services",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:TCS/NQT:21|leetcode:74"
+   ],
+   "popularity": [
+    "Very Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_search-in-rotated-sorted-array",
+   "companyName": "Atlassian",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Atlassian:11|leetcode:33"
+   ],
+   "popularity": [
+    "Very Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_search-in-rotated-sorted-array",
+   "companyName": "Flipkart",
+   "sourceReferences": [
+    "screenshot:2026-12-15:118|gfg:702828"
+   ],
+   "popularity": []
+  },
+  {
+   "masterQuestionId": "mq_search-in-rotated-sorted-array",
+   "companyName": "Google",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Google:42|leetcode:33"
+   ],
+   "popularity": [
+    "Very Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_search-in-rotated-sorted-array",
+   "companyName": "HCLTech",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:HCLTech:49|leetcode:33"
+   ],
+   "popularity": [
+    "Very Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_search-in-rotated-sorted-array",
+   "companyName": "Paytm",
+   "sourceReferences": [
+    "screenshot:2026-12-15:118|gfg:702828"
+   ],
+   "popularity": []
+  },
+  {
+   "masterQuestionId": "mq_search-in-rotated-sorted-array",
+   "companyName": "Tata Consultancy Services",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:TCS/NQT:49|leetcode:33"
+   ],
+   "popularity": [
+    "Very Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_search-insert-position",
+   "companyName": "Accenture",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Accenture:6|leetcode:35"
+   ],
+   "popularity": [
+    "Warm"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_search-insert-position",
+   "companyName": "HCLTech",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:HCLTech:17|leetcode:35"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_search-insert-position",
+   "companyName": "Tata Consultancy Services",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:TCS/NQT:17|leetcode:35"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_sliding-window-maximum",
+   "companyName": "Atlassian",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Atlassian:36|leetcode:239"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_sliding-window-maximum",
+   "companyName": "Google",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Google:7|leetcode:239"
+   ],
+   "popularity": [
+    "Very Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_sort-colors",
+   "companyName": "HCLTech",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:HCLTech:30|leetcode:75"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_sort-colors",
+   "companyName": "Tata Consultancy Services",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:TCS/NQT:30|leetcode:75"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_subarray-sum-equals-k",
+   "companyName": "Atlassian",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Atlassian:6|leetcode:560"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_subarray-sum-equals-k",
+   "companyName": "Google",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Google:8|leetcode:560"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_subarray-sum-equals-k",
+   "companyName": "HCLTech",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:HCLTech:24|leetcode:560"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_subarray-sum-equals-k",
+   "companyName": "Tata Consultancy Services",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:TCS/NQT:24|leetcode:560"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_target-sum",
+   "companyName": "Google",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Google:39|leetcode:494"
+   ],
+   "popularity": [
+    "Warm"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_trapping-rain-water",
+   "companyName": "Amazon",
+   "sourceReferences": [
+    "screenshot:2026-12-15:20|gfg:701211"
+   ],
+   "popularity": []
+  },
+  {
+   "masterQuestionId": "mq_trapping-rain-water",
+   "companyName": "Atlassian",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Atlassian:8|leetcode:42"
+   ],
+   "popularity": [
+    "Very Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_trapping-rain-water",
+   "companyName": "Flipkart",
+   "sourceReferences": [
+    "screenshot:2026-12-15:20|gfg:701211"
+   ],
+   "popularity": []
+  },
+  {
+   "masterQuestionId": "mq_trapping-rain-water",
+   "companyName": "Google",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Google:5|leetcode:42"
+   ],
+   "popularity": [
+    "Very Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_two-sum",
+   "companyName": "Accenture",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Accenture:1|leetcode:1"
+   ],
+   "popularity": [
+    "Very Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_two-sum",
+   "companyName": "Atlassian",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Atlassian:16|leetcode:1"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_two-sum",
+   "companyName": "Google",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Google:1|leetcode:1"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_two-sum",
+   "companyName": "HCLTech",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:HCLTech:6|leetcode:1"
+   ],
+   "popularity": [
+    "Very Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_two-sum",
+   "companyName": "Tata Consultancy Services",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:TCS/NQT:6|leetcode:1"
+   ],
+   "popularity": [
+    "Very Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_valid-anagram",
+   "companyName": "Accenture",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Accenture:17|leetcode:242"
+   ],
+   "popularity": [
+    "Warm"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_valid-anagram",
+   "companyName": "HCLTech",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:HCLTech:10|leetcode:242"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_valid-anagram",
+   "companyName": "Tata Consultancy Services",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:TCS/NQT:10|leetcode:242"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_valid-palindrome",
+   "companyName": "HCLTech",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:HCLTech:2|leetcode:125"
+   ],
+   "popularity": [
+    "Very Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_valid-palindrome",
+   "companyName": "Tata Consultancy Services",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:TCS/NQT:3|leetcode:125"
+   ],
+   "popularity": [
+    "Very Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_valid-parentheses",
+   "companyName": "Accenture",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Accenture:4|leetcode:20"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_valid-parentheses",
+   "companyName": "Atlassian",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:Atlassian:13|leetcode:20"
+   ],
+   "popularity": [
+    "Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_valid-parentheses",
+   "companyName": "HCLTech",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:HCLTech:7|leetcode:20"
+   ],
+   "popularity": [
+    "Very Hot"
+   ]
+  },
+  {
+   "masterQuestionId": "mq_valid-parentheses",
+   "companyName": "Tata Consultancy Services",
+   "sourceReferences": [
+    "user-sheet:2026-12-15:TCS/NQT:7|leetcode:20"
+   ],
+   "popularity": [
+    "Very Hot"
+   ]
+  }
+ ]
+}

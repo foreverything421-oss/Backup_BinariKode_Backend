@@ -10,6 +10,7 @@ const schema = new mongoose.Schema({
   programmingExperience: { type: String, enum: ['none', 'some', 'comfortable'], default: null },
   dailyStudyMinutes: { type: Number, min: 15, max: 480, default: null },
   timezone: { type: String, maxlength: 100, default: null },
+  targetCompanyIds: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Company' }], default: [] },
   currentLevel: { type: String, enum: ['beginner', 'intermediate', 'advanced'], default: null },
   learningStage: { type: String, enum: ['diagnostic', 'foundation', 'core_learning', 'topic_assessment',
     'promotion_assessment', 'remedial_learning', 'unrestricted_practice'], default: 'diagnostic' },

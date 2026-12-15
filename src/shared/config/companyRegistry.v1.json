@@ -1,0 +1,298 @@
+{
+  "version": 1,
+  "status": "metadata_pending_verification",
+  "companies": [
+    {
+      "name": "Accenture",
+      "slug": "accenture",
+      "officialWebsite": "https://www.accenture.com/en",
+      "logoPath": null,
+      "aliases": [],
+      "sourceReference": "user-supplied-company-sheet:2026-12-15"
+    },
+    {
+      "name": "Accolite",
+      "slug": "accolite",
+      "officialWebsite": null,
+      "logoPath": null,
+      "aliases": [],
+      "sourceReference": "local:screenshot:c3b22ea632f253fe3a715e68814103c08a80d9e58080269c5c86dbe0f62ffe61"
+    },
+    {
+      "name": "Adobe",
+      "slug": "adobe",
+      "officialWebsite": null,
+      "logoPath": null,
+      "aliases": [],
+      "sourceReference": "local:screenshot:c3b22ea632f253fe3a715e68814103c08a80d9e58080269c5c86dbe0f62ffe61"
+    },
+    {
+      "name": "Amazon",
+      "slug": "amazon",
+      "officialWebsite": null,
+      "logoPath": null,
+      "aliases": [],
+      "sourceReference": "local:screenshot:c3b22ea632f253fe3a715e68814103c08a80d9e58080269c5c86dbe0f62ffe61"
+    },
+    {
+      "name": "Arcesium",
+      "slug": "arcesium",
+      "officialWebsite": null,
+      "logoPath": null,
+      "aliases": [],
+      "sourceReference": "local:screenshot:c3b22ea632f253fe3a715e68814103c08a80d9e58080269c5c86dbe0f62ffe61"
+    },
+    {
+      "name": "Atlassian",
+      "slug": "atlassian",
+      "officialWebsite": "https://www.atlassian.com/",
+      "logoPath": null,
+      "aliases": [],
+      "sourceReference": "user-supplied-company-sheet:2026-12-15"
+    },
+    {
+      "name": "D. E. Shaw",
+      "slug": "d-e-shaw",
+      "officialWebsite": null,
+      "logoPath": null,
+      "aliases": [
+        "D-E-Shaw"
+      ],
+      "sourceReference": "local:screenshot:c3b22ea632f253fe3a715e68814103c08a80d9e58080269c5c86dbe0f62ffe61"
+    },
+    {
+      "name": "Directi",
+      "slug": "directi",
+      "officialWebsite": null,
+      "logoPath": null,
+      "aliases": [],
+      "sourceReference": "local:screenshot:c3b22ea632f253fe3a715e68814103c08a80d9e58080269c5c86dbe0f62ffe61"
+    },
+    {
+      "name": "Facebook",
+      "slug": "facebook",
+      "officialWebsite": null,
+      "logoPath": null,
+      "aliases": [],
+      "sourceReference": "local:screenshot:c3b22ea632f253fe3a715e68814103c08a80d9e58080269c5c86dbe0f62ffe61"
+    },
+    {
+      "name": "FactSet",
+      "slug": "factset",
+      "officialWebsite": null,
+      "logoPath": null,
+      "aliases": [],
+      "sourceReference": "local:screenshot:c3b22ea632f253fe3a715e68814103c08a80d9e58080269c5c86dbe0f62ffe61"
+    },
+    {
+      "name": "Flipkart",
+      "slug": "flipkart",
+      "officialWebsite": null,
+      "logoPath": null,
+      "aliases": [],
+      "sourceReference": "local:screenshot:c3b22ea632f253fe3a715e68814103c08a80d9e58080269c5c86dbe0f62ffe61"
+    },
+    {
+      "name": "Goldman Sachs",
+      "slug": "goldman-sachs",
+      "officialWebsite": null,
+      "logoPath": null,
+      "aliases": [],
+      "sourceReference": "local:screenshot:c3b22ea632f253fe3a715e68814103c08a80d9e58080269c5c86dbe0f62ffe61"
+    },
+    {
+      "name": "Google",
+      "slug": "google",
+      "officialWebsite": "https://about.google/",
+      "logoPath": null,
+      "aliases": [],
+      "sourceReference": "local:screenshot:c3b22ea632f253fe3a715e68814103c08a80d9e58080269c5c86dbe0f62ffe61"
+    },
+    {
+      "name": "HCLTech",
+      "slug": "hcltech",
+      "officialWebsite": "https://www.hcltech.com/",
+      "logoPath": null,
+      "aliases": [
+        "HCL Technologies"
+      ],
+      "sourceReference": "user-supplied-company-sheet:2026-12-15"
+    },
+    {
+      "name": "Hike",
+      "slug": "hike",
+      "officialWebsite": null,
+      "logoPath": null,
+      "aliases": [],
+      "sourceReference": "local:screenshot:c3b22ea632f253fe3a715e68814103c08a80d9e58080269c5c86dbe0f62ffe61"
+    },
+    {
+      "name": "Infosys",
+      "slug": "infosys",
+      "officialWebsite": null,
+      "logoPath": null,
+      "aliases": [],
+      "sourceReference": "local:screenshot:c3b22ea632f253fe3a715e68814103c08a80d9e58080269c5c86dbe0f62ffe61"
+    },
+    {
+      "name": "Intuit",
+      "slug": "intuit",
+      "officialWebsite": null,
+      "logoPath": null,
+      "aliases": [],
+      "sourceReference": "local:screenshot:c3b22ea632f253fe3a715e68814103c08a80d9e58080269c5c86dbe0f62ffe61"
+    },
+    {
+      "name": "MakeMyTrip",
+      "slug": "makemytrip",
+      "officialWebsite": null,
+      "logoPath": null,
+      "aliases": [],
+      "sourceReference": "local:screenshot:c3b22ea632f253fe3a715e68814103c08a80d9e58080269c5c86dbe0f62ffe61"
+    },
+    {
+      "name": "Microsoft",
+      "slug": "microsoft",
+      "officialWebsite": null,
+      "logoPath": null,
+      "aliases": [],
+      "sourceReference": "local:screenshot:c3b22ea632f253fe3a715e68814103c08a80d9e58080269c5c86dbe0f62ffe61"
+    },
+    {
+      "name": "Moonfrog Labs",
+      "slug": "moonfrog-labs",
+      "officialWebsite": null,
+      "logoPath": null,
+      "aliases": [],
+      "sourceReference": "local:screenshot:c3b22ea632f253fe3a715e68814103c08a80d9e58080269c5c86dbe0f62ffe61"
+    },
+    {
+      "name": "Morgan Stanley",
+      "slug": "morgan-stanley",
+      "officialWebsite": null,
+      "logoPath": null,
+      "aliases": [],
+      "sourceReference": "local:screenshot:c3b22ea632f253fe3a715e68814103c08a80d9e58080269c5c86dbe0f62ffe61"
+    },
+    {
+      "name": "Oracle",
+      "slug": "oracle",
+      "officialWebsite": null,
+      "logoPath": null,
+      "aliases": [],
+      "sourceReference": "local:screenshot:c3b22ea632f253fe3a715e68814103c08a80d9e58080269c5c86dbe0f62ffe61"
+    },
+    {
+      "name": "OYO Rooms",
+      "slug": "oyo-rooms",
+      "officialWebsite": null,
+      "logoPath": null,
+      "aliases": [],
+      "sourceReference": "local:screenshot:c3b22ea632f253fe3a715e68814103c08a80d9e58080269c5c86dbe0f62ffe61"
+    },
+    {
+      "name": "Paytm",
+      "slug": "paytm",
+      "officialWebsite": null,
+      "logoPath": null,
+      "aliases": [],
+      "sourceReference": "local:screenshot:c3b22ea632f253fe3a715e68814103c08a80d9e58080269c5c86dbe0f62ffe61"
+    },
+    {
+      "name": "PayU",
+      "slug": "payu",
+      "officialWebsite": null,
+      "logoPath": null,
+      "aliases": [
+        "Payu"
+      ],
+      "sourceReference": "local:screenshot:c3b22ea632f253fe3a715e68814103c08a80d9e58080269c5c86dbe0f62ffe61"
+    },
+    {
+      "name": "Qualcomm",
+      "slug": "qualcomm",
+      "officialWebsite": null,
+      "logoPath": null,
+      "aliases": [],
+      "sourceReference": "local:screenshot:c3b22ea632f253fe3a715e68814103c08a80d9e58080269c5c86dbe0f62ffe61"
+    },
+    {
+      "name": "Rockstand",
+      "slug": "rockstand",
+      "officialWebsite": null,
+      "logoPath": null,
+      "aliases": [],
+      "sourceReference": "local:screenshot:c3b22ea632f253fe3a715e68814103c08a80d9e58080269c5c86dbe0f62ffe61"
+    },
+    {
+      "name": "Samsung",
+      "slug": "samsung",
+      "officialWebsite": null,
+      "logoPath": null,
+      "aliases": [],
+      "sourceReference": "local:screenshot:c3b22ea632f253fe3a715e68814103c08a80d9e58080269c5c86dbe0f62ffe61"
+    },
+    {
+      "name": "SAP Labs",
+      "slug": "sap-labs",
+      "officialWebsite": null,
+      "logoPath": null,
+      "aliases": [],
+      "sourceReference": "local:screenshot:c3b22ea632f253fe3a715e68814103c08a80d9e58080269c5c86dbe0f62ffe61"
+    },
+    {
+      "name": "Tata Consultancy Services",
+      "slug": "tcs",
+      "officialWebsite": "https://www.tcs.com/",
+      "logoPath": null,
+      "aliases": [
+        "TCS",
+        "TCS/NQT",
+        "TCS NQT"
+      ],
+      "sourceReference": "user-supplied-company-sheet:2026-12-15"
+    },
+    {
+      "name": "Visa",
+      "slug": "visa",
+      "officialWebsite": null,
+      "logoPath": null,
+      "aliases": [],
+      "sourceReference": "local:screenshot:c3b22ea632f253fe3a715e68814103c08a80d9e58080269c5c86dbe0f62ffe61"
+    },
+    {
+      "name": "VMware",
+      "slug": "vmware",
+      "officialWebsite": null,
+      "logoPath": null,
+      "aliases": [
+        "VMWare"
+      ],
+      "sourceReference": "local:screenshot:c3b22ea632f253fe3a715e68814103c08a80d9e58080269c5c86dbe0f62ffe61"
+    },
+    {
+      "name": "Walmart",
+      "slug": "walmart",
+      "officialWebsite": null,
+      "logoPath": null,
+      "aliases": [],
+      "sourceReference": "local:screenshot:c3b22ea632f253fe3a715e68814103c08a80d9e58080269c5c86dbe0f62ffe61"
+    },
+    {
+      "name": "Yahoo",
+      "slug": "yahoo",
+      "officialWebsite": null,
+      "logoPath": null,
+      "aliases": [],
+      "sourceReference": "local:screenshot:c3b22ea632f253fe3a715e68814103c08a80d9e58080269c5c86dbe0f62ffe61"
+    },
+    {
+      "name": "Zoho",
+      "slug": "zoho",
+      "officialWebsite": null,
+      "logoPath": null,
+      "aliases": [],
+      "sourceReference": "local:screenshot:c3b22ea632f253fe3a715e68814103c08a80d9e58080269c5c86dbe0f62ffe61"
+    }
+  ]
+}
