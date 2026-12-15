@@ -576,18 +576,32 @@ const CollegeStudentDashboardPage = () => {
           {/* Personalized recommendations replace the general list only when real learning evidence exists */}
           {personalized.length > 0 ? (
             <div className="card p-5 space-y-3 border border-stone-300 dark:border-[#292524]">
-              <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100 flex items-center gap-1.5 tracking-tight">
-                <BookOpen size={16} className="text-amber-700 dark:text-amber-400" /> Recommended for you
-              </h3>
+              <div>
+                <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100 flex items-center gap-1.5 tracking-tight">
+                  <BookOpen size={16} className="text-amber-700 dark:text-amber-400" /> Recommended for you
+                </h3>
+                <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
+                  You are at {{ beginner: 'Newbie', intermediate: 'Intermediate', advanced: 'Pro' }[insights.learning.level] || 'your level'}
+                  {insights.learning.levelProgress ? ` · ${insights.learning.levelProgress.completed}/${insights.learning.levelProgress.total} tasks done` : ''}. Your weakest topics:
+                </p>
+              </div>
               <ul className="divide-y divide-stone-200 dark:divide-stone-800">
-                {personalized.map((r) => (
-                  <li key={r.topicId}>
-                    <Link to={`/student/practice?tab=all&tag=${encodeURIComponent(r.topicId.replace(/-/g, ' '))}`} className="flex items-center justify-between gap-3 py-2.5 group">
-                      <span className="min-w-0 text-xs text-stone-600 dark:text-stone-400"><strong className="block text-sm text-stone-900 dark:text-stone-100 truncate">{r.title}</strong><span className="block truncate">{r.reason}</span></span>
-                      <span className="shrink-0 text-xs font-semibold text-amber-700 dark:text-amber-400 inline-flex items-center gap-1">Practice <ArrowRight size={11} className="group-hover:translate-x-0.5 transition-transform" /></span>
-                    </Link>
-                  </li>
-                ))}
+                {personalized.map((r) => {
+                  const score = insights.learning.mastery?.find((m) => m.topicId === r.topicId)?.score ?? 0;
+                  return (
+                    <li key={r.topicId}>
+                      <Link to="/student/practice?tab=learning" className="flex items-center justify-between gap-3 py-2.5 group">
+                        <span className="min-w-0 flex-1">
+                          <strong className="flex items-center gap-2 text-sm text-stone-900 dark:text-stone-100"><span className="truncate">{r.title}</span>
+                            <span className={`shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded ${score < 40 ? 'bg-red-500/15 text-red-600 dark:text-red-400' : 'bg-amber-500/15 text-amber-700 dark:text-amber-400'}`}>{score < 40 ? 'Weak' : 'Improving'} · {score}%</span>
+                          </strong>
+                          <span className="mt-1.5 block h-1 rounded-full bg-stone-200 dark:bg-stone-800"><span className={`block h-full rounded-full ${score < 40 ? 'bg-red-500' : 'bg-amber-500'}`} style={{ width: `${score}%` }} /></span>
+                        </span>
+                        <span className="shrink-0 text-xs font-semibold text-amber-700 dark:text-amber-400 inline-flex items-center gap-1">Practice <ArrowRight size={11} className="group-hover:translate-x-0.5 transition-transform" /></span>
+                      </Link>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           ) : (
