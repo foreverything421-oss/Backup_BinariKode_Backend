@@ -13,6 +13,7 @@ const arg = (n, d) => { const i = process.argv.indexOf(n); return i > -1 ? proce
   const uri = process.env.LOCAL_MONGODB_URI;
   if (!/^mongodb:\/\/(127\.0\.0\.1|localhost)(:\d+)?/.test(uri || '')) throw Error('loopback LOCAL_MONGODB_URI required');
   const { getPreparedItems } = require('./preparedItems');
+  const { hasSpec } = require('./testgen/apply');
   const { buildMasterPayload } = require(R + 'scripts/question-manager/pipeline/masterImportPipeline');
   const { validateQuestionSuite } = require(R + 'scripts/question-manager/core/validationPipeline');
   const Rec = require(R + 'models/QuestionValidationRecord');
@@ -36,7 +37,9 @@ const arg = (n, d) => { const i = process.argv.indexOf(n); return i > -1 ? proce
         const ok = recs.length > 0 && recs.every(r => r.validationStatus === 'locally_execution_validated' && r.performanceValidation?.passed
           && r.incorrectSolutionRejection?.rejectedCount >= 1 && r.starterCodeValidation?.compiles);
         if (ok) {
-          const iv = { method: 'differential', passed: true, casesChecked: (it.testCases || []).length * recs.length };
+          // Questions with a testgen spec were checked against an independent brute-force oracle (plus mutants); others only by cross-language differential agreement.
+          const iv = hasSpec(it.masterQuestionId) ? { method: 'brute_force', passed: true, casesChecked: (it.testCases || []).length }
+            : { method: 'differential', passed: true, casesChecked: (it.testCases || []).length * recs.length };
           for (const r of recs) {
             await Rec.updateOne({ masterQuestionId: r.masterQuestionId, questionVersion: r.questionVersion, contentHash: r.contentHash,
               testSuiteHash: r.testSuiteHash, language: r.language, environment: r.environment }, { $set: { ...r, independentVerification: iv } }, { upsert: true });

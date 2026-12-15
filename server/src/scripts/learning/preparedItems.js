@@ -40,5 +40,8 @@ function fix(item) {
   }
   return out;
 }
-const getPreparedItems = () => getAllAuthoredMasterItems().map(fix);
-module.exports = { getPreparedItems, deriveConstraints };
+const { strengthen } = require('./testgen/apply');
+const getBaseItems = () => getAllAuthoredMasterItems().map(fix);          // before test strengthening
+const getPreparedItems = () => getBaseItems().map(strengthen);
+
+module.exports = { getPreparedItems, getBaseItems, deriveConstraints };

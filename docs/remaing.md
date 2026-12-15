@@ -153,3 +153,8 @@ Production `college-coding-platform`: 2,021 MasterQuestions, all `kind: programm
 - **Owner**: run `recordContentReview.js` (dry-run first) for the 285 coding + 40 MCQ + 37 lessons you have reviewed. Imported/unknown-license content (1,442 repaired masters, 22 coding specs) cannot be approved as originals.
 - **Pool gap** (blueprints × 3 unseen attempts): level scope needs ≥90 reserved MCQs (have 40) and ≥39 coding; topic scope (37 topics) needs ≈333 MCQs and ≈148 coding per single attempt; 6 topics have zero reserved MCQ. Plan: execution-verified output-prediction/debugging MCQ generator + hand-written conceptual MCQs.
 - Not done: curriculum publication, `ENABLE_PERSONALIZED_LEARNING`, protected-assessment screen audit for every formal type (note: the coding selector reads tenant `Question` copies and may fall back to public-pool items), lesson UI, 18 remaining logos, the 579 untouched legacy masters, authenticated live smoke test (no test account).
+
+## Coding coverage — remaining (2026-12-15)
+- 270 public-practice coding questions still need testgen specs (generator + independent oracle + mutants) to reach the targets, starting with the 79 whose constraints were derived from test data. Expect fixed-size C reference buffers to surface (140 occurrences in the bank). Specs go in `testgen/specs/`; run `strengthen.js`, then validate (`validateNewSpecs.js`), copy records, apply updates.
+- `mq_fd-var-boolean-gate`: input domain is only 4 combinations; redesign (e.g. three flags) or keep as draft.
+- Not started: MCQ generator, reserved pool expansion, provenance/replacement review of the 1,442 legacy questions, lesson UI + practice MCQ UI, protected-assessment audit, 18 logos, authenticated live checks.
