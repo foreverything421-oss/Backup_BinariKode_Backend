@@ -42,6 +42,15 @@ function fix(item) {
 }
 const { strengthen } = require('./testgen/apply');
 const getBaseItems = () => getAllAuthoredMasterItems().map(fix);          // before test strengthening
-const getPreparedItems = () => getBaseItems().map(strengthen);
+// Reserved-pool re-assignment (reservedCodingPlan.v1.json): pending internal originals, never publicly visible, move to the assessment pool.
+let RESERVE = new Set();
+try { RESERVE = new Set(require('../../shared/config/learning/reservedCodingPlan.v1.json').moveToReserved); } catch { /* plan not generated yet */ }
+const reserveMove = item => {
+  if (!RESERVE.has(item.masterQuestionId)) return item;
+  const foundation = item.learning.stage === 'foundation';
+  return { ...item, isAssessmentOnly: true, learning: { ...item.learning, pool: 'reserved_assessment',
+    usage: foundation ? ['diagnostic-assessment', 'foundation-assessment', 'topic-assessment'] : ['diagnostic-assessment', 'topic-assessment', 'promotion-assessment'] } };
+};
+const getPreparedItems = () => getBaseItems().map(strengthen).map(reserveMove);
 
 module.exports = { getPreparedItems, getBaseItems, deriveConstraints };
