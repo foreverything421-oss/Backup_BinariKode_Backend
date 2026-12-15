@@ -39,7 +39,7 @@ const loopback = u => /^mongodb:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/.test(
   const existingIds = new Set((await MQ.find({}, { projection: { masterQuestionId: 1 } }).toArray()).map(d => d.masterQuestionId));
   // The engine caps stdout at 256 KB; stdin is streamed, so only large OUTPUT is a hazard (engine cap 262,144 bytes; guard leaves a margin).
   const big = it => (it.testCases || []).some(t => String(t.expectedOutput || '').length > 250000);
-  const all = getPreparedItems();
+  const all = getPreparedItems().concat(arg('--extra-file') ? JSON.parse(fs.readFileSync(arg('--extra-file'), 'utf8')) : []);
   const internalOnly = it => !has('--internal-only') || (it.provenance?.source === 'original_binarikode' && it.provenance?.license === 'internal_original');
   const only = arg('--ids-file') ? new Set(JSON.parse(fs.readFileSync(arg('--ids-file'), 'utf8'))) : null;
   const items = all.filter(it => (scope === 'updates') === existingIds.has(it.masterQuestionId) && !big(it) && internalOnly(it) && (!only || only.has(it.masterQuestionId)));
