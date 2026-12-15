@@ -1,6 +1,7 @@
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '@/auth/hooks/useAuth';
 import StudentProfileCompletionModal from '@/student/components/StudentProfileCompletionModal';
+import LearningPathAnnouncement from '@/student/components/LearningPathAnnouncement';
 import CompanyQuestionsAnnouncement from '@/student/components/CompanyQuestionsAnnouncement';
 
 // Loading spinner component
@@ -78,7 +79,7 @@ export const ProtectedRoute = ({ children, allowedRoles }) => {
     }
   }
 
-  if (user.role === 'student') return <>{children}<CompanyQuestionsAnnouncement user={user} /></>;
+  if (user.role === 'student') return <>{children}<CompanyQuestionsAnnouncement user={user} /><LearningPathAnnouncement user={user} /></>;
 
   return children;
 };
