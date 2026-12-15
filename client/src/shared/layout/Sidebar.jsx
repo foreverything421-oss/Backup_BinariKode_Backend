@@ -63,7 +63,7 @@ const ROLE_BADGES = {
   student: 'bg-emerald-100/80 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800/60',
 };
 
-const Sidebar = ({ open = false, onClose = () => {}, collapsed = false, onCollapse = null }) => {
+const Sidebar = ({ open = false, onClose = () => {}, collapsed = false, onCollapse = null, peek = false, onHover = null }) => {
   const { user, logout } = useAuth();
   const { theme, setTheme, isDark } = useTheme();
   const location = useLocation();
@@ -140,7 +140,9 @@ const Sidebar = ({ open = false, onClose = () => {}, collapsed = false, onCollap
       />
       <aside
         aria-label="Primary navigation"
-        className={`fixed left-0 top-0 h-full w-[260px] max-w-[85vw] transition-[transform,background-color,border-color] duration-200 ease-out ${collapsed ? 'lg:-translate-x-full' : 'lg:translate-x-0'} ${open ? 'translate-x-0' : '-translate-x-full'} bg-white dark:bg-[#141210] border-r border-[#e0dbce] dark:border-[#292524] flex flex-col z-40 shadow-sm font-ibm-sans`}>
+        onMouseEnter={() => onHover?.(true)}
+        onMouseLeave={() => onHover?.(false)}
+        className={`fixed left-0 top-0 h-full w-[260px] max-w-[85vw] transition-[transform,background-color,border-color] duration-200 ease-out ${collapsed ? (peek ? 'lg:translate-x-0 lg:top-16 lg:h-[calc(100%-4rem)] lg:shadow-xl' : 'lg:-translate-x-full') : 'lg:translate-x-0'} ${open ? 'translate-x-0' : '-translate-x-full'} bg-white dark:bg-[#141210] border-r border-[#e0dbce] dark:border-[#292524] flex flex-col z-40 shadow-sm font-ibm-sans`}>
         {/* Brand Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-[#e0dbce] dark:border-[#292524] bg-[#f6f4ee]/60 dark:bg-[#1c1917]/50">
           <div className="flex items-center gap-3">

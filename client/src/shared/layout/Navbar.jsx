@@ -10,7 +10,7 @@ const getPageTitle = (pathname) => {
   return last.charAt(0).toUpperCase() + last.slice(1).replace(/-/g, ' ');
 };
 
-const Navbar = ({ onMenuClick, menuOpen = false, collapsed = false }) => {
+const Navbar = ({ onMenuClick, menuOpen = false, collapsed = false, onHover = null }) => {
   const { user } = useAuth();
   const location = useLocation();
   const title = getPageTitle(location.pathname);
@@ -21,6 +21,8 @@ const Navbar = ({ onMenuClick, menuOpen = false, collapsed = false }) => {
         <button
           type="button"
           onClick={onMenuClick}
+          onMouseEnter={() => onHover?.(true)}
+          onMouseLeave={() => onHover?.(false)}
           aria-label="Open navigation menu"
           aria-expanded={menuOpen}
           className={`${collapsed ? '' : 'lg:hidden'} -ml-1 p-2 rounded-lg text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer flex-shrink-0`}
