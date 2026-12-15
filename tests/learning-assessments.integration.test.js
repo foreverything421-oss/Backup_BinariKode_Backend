@@ -15,6 +15,7 @@ const {
   autosaveLearningAssessment,
   runAssessmentCodingItem,
   finalizeLearningAssessment,
+  recordLearningViolation,
 } = require('../src/student/features/learning-assessments/services/learningAssessment.service');
 const { drafts: foundationDrafts } = require('../src/scripts/question-manager/drafts/foundationBatch.v1');
 
@@ -140,6 +141,12 @@ test('learning assessment lifecycle enforces answer confidentiality, diagnostic 
     assert.equal(runRes.sampleResults.length, 2);
     assert.ok(runRes.passedTests < runRes.totalTests);
     assert.equal(JSON.stringify(runRes).includes('2147483647'), false);
+
+    // Protected screen: strikes are recorded server-side; exceeding the limit finalizes the attempt without the client
+    const v1 = await recordLearningViolation(student, diag._id, { type: 'tab_switch' });
+    assert.equal(v1.warningCount, 1);
+    assert.equal(v1.terminate, false);
+    assert.equal((await getActiveAttempt(student)).warningCount, 1);
 
     // Submit wrong answers -> Beginner diagnostic fails -> activates Foundation (NO completion badges!)
     await autosaveLearningAssessment(student, diag._id, {

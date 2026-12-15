@@ -98,6 +98,8 @@ const attemptSchema = new mongoose.Schema({
   expiresAt: { type: Date, required: true },
   submittedAt: { type: Date, default: null },
   lastSavedAt: { type: Date, default: null },
+  warningCount: { type: Number, default: 0, min: 0 },
+  violations: { type: [{ type: { type: String, maxlength: 40 }, at: { type: Date, default: Date.now }, _id: false }], default: [] },
   mcqItems: { type: [frozenMcqItemSchema], default: [] },
   codingItems: { type: [frozenCodingItemSchema], default: [] },
   mcqAnswers: { type: [mcqAnswerSchema], default: [] },
