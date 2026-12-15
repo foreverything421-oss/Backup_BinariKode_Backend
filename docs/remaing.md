@@ -133,3 +133,15 @@ Order matters: deploy → indexes → staged activation → cleanup → personal
 - Weekly activity is the heatmap (17 weeks); no separate 7-day chart. Language performance = acceptance rate per language.
 - Learning Path needs curriculum pools of validated, approved questions per level to populate sheets (unchanged: never auto-approved); its UI shows an explicit empty state until they exist.
 - Remedial assessment eligibility = latest non-diagnostic attempt in scope failed; topic-mastery needs ≥1 completed assignment in an unlocked topic. Revisit thresholds with faculty if desired.
+## Company practice and learning remaining work — 2026-12-15
+
+- Obtain the original untruncated 260-row export or source links. Resolve **144 uncertain matches** and review **92 no-close-spec rows** against full requirements, outputs and constraints. The screenshot hides **924** company names behind `+ more`; do not infer them. Prepare original, independently validated content for genuinely missing questions only after source/permission review.
+- Verify official websites and obtain locally hosted logo assets with permission. Draft registry contains **31** visible companies; **0** logo assets and **0** verified website URLs. Text fallbacks are implemented.
+- Run the idempotent association importer against an isolated local MongoDB, then test combined filters/pagination, tenant isolation, reserved assessment exclusion, existing student progress, recommendation behavior, and responsive UI. Only 13 production associations are prepared; none have been imported.
+- Before any production rollout, review unresolved matches and source provenance, validate new indexes and cache behavior, stage the app without enabling personalized learning globally, and obtain explicit approval for any production database change or deployment.
+
+## Company practice — remaining after rollout (2026-12-15)
+- NOT DONE: authoring/promotion of new questions. The LRU Cache draft is validated offline in 4 languages but not yet checked against the production execution engine; no new MasterQuestion was inserted. Remaining unresolved: 130 further production title candidates not semantically reviewed (only 63 masters / 61 titles associated), ~63 rows without a title candidate, 6 ambiguous, 3 excluded.
+- NOT DONE: authenticated live verification (login, run/submit, bookmarks, faculty isolation, filters UI) — no test credentials; only /health and DB checks were performed. Learning Path preference ranking is covered by unit/integration tests only.
+- Logos: verify official sites and add permitted local files under client/public/company-logos, then set `logoPath`.
+- Rollback: `node src/scripts/company/applyVerifiedAssociations.js --apply-production --confirm-db <DB_NAME> --rollback server/.local/company-audit/runs/rollback-2026-12-15T16-00-00-288Z.json` (backup sha256 f4b43ad7…d78 in the same folder).
