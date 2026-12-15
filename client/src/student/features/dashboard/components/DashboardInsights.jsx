@@ -211,7 +211,7 @@ const DashboardInsights = ({ onInsights, recentSlot, learningInColumn = false })
   if (state === 'error' || !data) return <Card title="Insights"><Empty>Learning and activity insights are temporarily unavailable.</Empty></Card>;
   const a = data.assessments;
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 dash-in">
       {!learningInColumn && <LearningMiddle learning={data.learning} />}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <div className="lg:col-span-7">{recentSlot}</div>

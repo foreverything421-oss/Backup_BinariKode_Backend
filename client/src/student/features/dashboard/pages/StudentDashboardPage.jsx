@@ -268,7 +268,7 @@ const CollegeStudentDashboardPage = () => {
         {/* ========================================================================= */}
         {/* LEFT COLUMN: Identity, Ranks, Languages & Skill Topic Breakdown */}
         {/* ========================================================================= */}
-        <div className="lg:col-span-4 space-y-6">
+        <div className="lg:col-span-4 space-y-6 dash-in">
           {/* Profile Identity Card */}
           <div className="card p-5 space-y-5 border border-stone-300 dark:border-[#292524]">
             <div className="flex items-start gap-4">
@@ -643,7 +643,7 @@ const CollegeStudentDashboardPage = () => {
         {/* ========================================================================= */}
         {/* RIGHT COLUMN: LeetCode Donut Progress, Streak & Recent AC List */}
         {/* ========================================================================= */}
-        <div className="lg:col-span-8 space-y-6">
+        <div className="lg:col-span-8 space-y-6 dash-in">
           {/* Top Row: Problems Solved Donut & Coding Streak */}
           <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
             {/* LeetCode Donut Breakdown Card (Span 7) */}
