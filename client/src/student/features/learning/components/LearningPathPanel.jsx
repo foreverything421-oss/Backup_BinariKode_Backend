@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   CheckCircle2, ChevronDown, ChevronRight, Circle, Clock, Lock, PlayCircle, RefreshCw, RotateCcw, AlertCircle,
@@ -172,6 +172,16 @@ const LearningPathPanel = ({ onUnavailable }) => {
     } catch { setStatus('error'); }
   }, [onUnavailable]);
   useEffect(() => { load(); }, [load]);
+  // Build today's plan automatically (once per page visit) when it is empty, so students never have to press "Update plan".
+  const autoPlanTried = useRef(false);
+  useEffect(() => {
+    if (status !== 'ready' || autoPlanTried.current || !data?.state || activeAttempt) return;
+    if ((data.dailyPlan?.tasks || []).length) return;
+    autoPlanTried.current = true;
+    (async () => {
+      try { await learningService.generateRoadmap(); await learningService.getDailyPlan(true); await load(); } catch { /* silent: the manual button remains */ }
+    })();
+  }, [status, data, activeAttempt, load]);
   useEffect(() => {
     if (status !== 'ready') return;
     let active = true;
