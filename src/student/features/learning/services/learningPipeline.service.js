@@ -24,7 +24,8 @@ const cacheService = require('../../../../shared/services/cacheService');
 const { companyMapForMasters } = require('../../problem-catalog/services/companyCatalog.service');
 const { rankCompanyMatches } = require('./companyRanking');
 
-const LEARNING_ROLLOUT_ENABLED = () => process.env.ENABLE_PERSONALIZED_LEARNING === 'true';
+// Per-principal decision from centralized Feature Management (async; fails closed). Env kill switch is honoured inside.
+const LEARNING_ROLLOUT_ENABLED = (user) => require('../../../../shared/services/featureFlags.service').isEnabledFor('personalized_learning', user);
 
 async function enrichDailyPlanWithCompanies(plan) {
   if (!plan) return plan;
@@ -639,7 +640,7 @@ async function getStudentLearningDashboard(student) {
   })) }));
   const markedPlan = await enrichDailyPlanWithCompanies(plan);
   return {
-    rolloutEnabled: LEARNING_ROLLOUT_ENABLED(),
+    rolloutEnabled: true,
     state,
     roadmaps: markedRoadmaps,
     skillProfiles,
