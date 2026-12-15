@@ -26,6 +26,10 @@ export const platformService = {
     return res.data;
   },
 
+  getFeatures: async () => (await api.get('/platform/features')).data,
+  updateFeature: async (key, body) => (await api.put(`/platform/features/${key}`, body)).data,
+  publishCurriculum: async (blueprintId) => (await api.post(`/platform/features/curricula/${blueprintId}/publish`)).data,
+
   getAuditLogs: async (params = {}) => {
     const res = await api.get('/platform/analytics/audit-logs', { params });
     return res.data;

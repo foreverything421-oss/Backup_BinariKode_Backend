@@ -15,6 +15,7 @@ router.use(authenticatePlatform);
 router.use('/micro-hubs', require('./microHub.routes'));
 router.use('/questions', require('./platformQuestion.routes'));
 router.use('/global-questions', require('./globalQuestion.routes'));
+router.use('/features', require('./featureFlag.routes'));
 
 // Super admin notifications (platform-level inbox, no college)
 router.use(

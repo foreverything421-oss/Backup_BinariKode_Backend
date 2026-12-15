@@ -10,6 +10,7 @@ import platformService from '@/admin/services/platformService';
 import CreateOrganizationModal from '../components/CreateOrganizationModal';
 import PlatformTelemetryView from '../components/PlatformTelemetryView';
 import PlatformAuditLogsView from '../components/PlatformAuditLogsView';
+import FeatureManagementView from '../components/FeatureManagementView';
 import { TableRowsSkeleton } from '@/shared/components/DashboardSkeletons';
 import toast from 'react-hot-toast';
 
@@ -371,6 +372,18 @@ export const SuperAdminDashboardHub = ({ onSwitchToCampusView }) => {
         </button>
 
         <button
+          onClick={() => setActiveTab('features')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+            activeTab === 'features'
+              ? 'bg-amber-500 text-stone-900 shadow-sm'
+              : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-900'
+          }`}
+        >
+          <FileText size={15} />
+          <span>Feature Management</span>
+        </button>
+
+        <button
           onClick={() => setActiveTab('audit_logs')}
           className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
             activeTab === 'audit_logs'
@@ -463,6 +476,8 @@ export const SuperAdminDashboardHub = ({ onSwitchToCampusView }) => {
       {activeTab === 'telemetry' && (
         <PlatformTelemetryView overview={overview} onRefreshOverview={refreshOverviewSilent} />
       )}
+
+      {activeTab === 'features' && <FeatureManagementView colleges={colleges} />}
 
       {/* View: Audit & Security Logs */}
       {activeTab === 'audit_logs' && (

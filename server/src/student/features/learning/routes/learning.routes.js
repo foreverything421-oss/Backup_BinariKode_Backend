@@ -12,8 +12,15 @@ router.get('/state', controller.getLearningState);
 
 // Every other learning endpoint is unreachable until the rollout flag is enabled.
 const { LEARNING_ROLLOUT_ENABLED } = require('../services/learningPipeline.service');
-router.use((req, res, next) => (LEARNING_ROLLOUT_ENABLED() ? next()
-  : res.status(403).json({ success: false, message: 'Personalized learning is not enabled.' })));
+// Endpoints that only finish or read an already-started assessment stay reachable after deactivation, so in-flight attempts are never stranded.
+// Starting anything new is blocked. Student progress, badges and roadmaps are never deleted by deactivation.
+const IN_FLIGHT = /^\/assessments\/(active|history|[a-f0-9]{24}\/(autosave|submit|violation|items\/[^/]+\/run))$/;
+router.use(async (req, res, next) => {
+  try {
+    if (await LEARNING_ROLLOUT_ENABLED(req.user) || IN_FLIGHT.test(req.path)) return next();
+    return res.status(403).json({ success: false, message: 'Personalized learning is not enabled.' });
+  } catch (e) { return next(e); }
+});
 
 router.post('/onboarding', controller.submitOnboarding);
 router.patch('/preferences/companies', controller.updateTargetCompanies);
