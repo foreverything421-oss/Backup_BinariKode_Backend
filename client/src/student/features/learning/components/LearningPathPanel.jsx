@@ -181,7 +181,7 @@ const LearningPathPanel = ({ onUnavailable }) => {
 
   const startAssessment = async (payload, key) => {
     setBusy(key);
-    try { await learningService.startAssessment(payload); navigate('/student/learning/assessment'); }
+    try { import('../pages/LearningExamRoom'); await learningService.startAssessment(payload); navigate('/student/learning/assessment'); }
     catch (err) { toast.error(err.response?.data?.message || 'This assessment is not available right now.'); await load(); }
     finally { setBusy(''); }
   };

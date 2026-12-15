@@ -207,6 +207,10 @@ const LearningAssessmentPage = () => {
     );
   }
 
+  // Active attempts are taken in the protected exam room (/take). While that chunk loads, show a plain splash instead of
+  // this legacy inline view, which would otherwise flash for a few seconds.
+  if (attempt && !finalResult) return <div className="min-h-[60vh] grid place-items-center text-sm text-stone-500">Opening the secure assessment room…</div>;
+
   const codingItems = attempt.codingItems || [];
   const currentCoding = codingItems[activeCodeIndex];
 
