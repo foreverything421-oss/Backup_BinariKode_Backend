@@ -265,10 +265,16 @@ const CollegeStudentDashboardPage = () => {
 
       {/* Main 2-Column LeetCode Profile Grid */}
       {loading && !metrics ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6" aria-busy="true">
-          <div className="lg:col-span-4 h-72 rounded-xl bg-stone-200 dark:bg-stone-800/60 animate-pulse" />
-          <div className="lg:col-span-4 h-72 rounded-xl bg-stone-200 dark:bg-stone-800/60 animate-pulse" />
-          <div className="lg:col-span-4 h-72 rounded-xl bg-stone-200 dark:bg-stone-800/60 animate-pulse" />
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start" aria-busy="true">
+          <div className="lg:col-span-4 space-y-6">
+            {['h-80', 'h-44', 'h-72'].map((h) => <div key={h} className={`${h} rounded-xl bg-stone-200 dark:bg-stone-800/60 animate-pulse`} />)}
+          </div>
+          <div className="lg:col-span-8 space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {[0, 1].map((i) => <div key={i} className="h-64 rounded-xl bg-stone-200 dark:bg-stone-800/60 animate-pulse" />)}
+            </div>
+            {['h-52', 'h-72'].map((h) => <div key={h} className={`${h} rounded-xl bg-stone-200 dark:bg-stone-800/60 animate-pulse`} />)}
+          </div>
         </div>
       ) : (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
