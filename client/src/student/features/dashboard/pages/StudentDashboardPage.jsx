@@ -264,6 +264,13 @@ const CollegeStudentDashboardPage = () => {
       </div>
 
       {/* Main 2-Column LeetCode Profile Grid */}
+      {loading && !metrics ? (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6" aria-busy="true">
+          <div className="lg:col-span-4 h-72 rounded-xl bg-stone-200 dark:bg-stone-800/60 animate-pulse" />
+          <div className="lg:col-span-4 h-72 rounded-xl bg-stone-200 dark:bg-stone-800/60 animate-pulse" />
+          <div className="lg:col-span-4 h-72 rounded-xl bg-stone-200 dark:bg-stone-800/60 animate-pulse" />
+        </div>
+      ) : (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* ========================================================================= */}
         {/* LEFT COLUMN: Identity, Ranks, Languages & Skill Topic Breakdown */}
@@ -794,6 +801,7 @@ const CollegeStudentDashboardPage = () => {
           {insights?.learning && <LearningMiddle learning={insights.learning} stacked />}
         </div>
       </div>
+      )}
 
       {/* Middle & bottom sections: learning summary, activity, assessments, languages (real backend data) */}
       <DashboardInsights onInsights={setInsights} recentSlot={recentAcceptedCard} learningInColumn />
