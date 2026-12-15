@@ -48,7 +48,7 @@ async function assessmentSummary(user) {
 
 /** Compact learning summary — only when personalized learning is enabled; detailed tasks stay in Practice → Learning Path. */
 async function learningSummary(user) {
-  if (!learningPipeline.LEARNING_ROLLOUT_ENABLED()) return { enabled: false };
+  if (!(await learningPipeline.LEARNING_ROLLOUT_ENABLED(user))) return { enabled: false };
   const d = await learningPipeline.getStudentLearningDashboard(user);
   const plan = d.dailyPlan;
   const tasks = plan?.tasks || [];

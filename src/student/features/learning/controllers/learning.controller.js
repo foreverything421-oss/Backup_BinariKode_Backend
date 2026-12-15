@@ -48,7 +48,7 @@ const answerPracticeMcq = asyncHandler(async (req, res) => {
 
 const getLearningState = asyncHandler(async (req, res) => {
   // Dormant while the feature flag is off: no state document is created and no learning data is read.
-  if (!LEARNING_ROLLOUT_ENABLED()) return res.json(new ApiResponse(200, { rolloutEnabled: false }));
+  if (!(await LEARNING_ROLLOUT_ENABLED(req.user))) return res.json(new ApiResponse(200, { rolloutEnabled: false }));
   const dashboard = await getStudentLearningDashboard(req.user);
   res.json(new ApiResponse(200, dashboard));
 });
