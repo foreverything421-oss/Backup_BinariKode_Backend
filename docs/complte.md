@@ -239,3 +239,7 @@ Executed a strictly data-only second production migration into `college-coding-p
 - Production DB `college-coding-platform`: 35 `companies` created (unique `slug`, `aliases` indexes), 166 company/master associations on 63 legacy_grandfathered public masters (0 pre-existing). MasterQuestion count 2,021 before and after; no content, ID or progress change. Re-run is a no-op (idempotent).
 - Counts: TCS 38, HCLTech 36, Google 24, Atlassian 24, Accenture 21, Flipkart 5, Amazon 4, Accolite 3, Paytm 2, Infosys 2, Zoho 2, Adobe/Microsoft/Morgan Stanley/VMware/Oracle 1 each. Logos: 0 of 35 (no permitted local assets; text fallbacks shown).
 - Local checks: company-practice 4/4, company-catalog integration pass (MongoDB 7 replica), importer rehearsal apply/re-apply/rollback, client build.
+
+## Company logos — 2026-12-15
+- 17 of 35 companies have local Simple Icons (v16.41.0, CC0 icon data; trademarks remain with owners) under `client/public/company-logos/`; `logoPath` set in production for those 17 (frontend `3df34c6`, commit `0b094bf`). The other 18 (e.g. Amazon, Adobe, Microsoft, Oracle, Flipkart, Walmart) are no longer in Simple Icons and use text fallbacks; official brand kits not fetched. Company IDs/associations unchanged (35 companies, 166 associations, 2,021 masters).
+- First-open company announcement shipped (frontend `2a7533e`); stored per user per browser in localStorage.
