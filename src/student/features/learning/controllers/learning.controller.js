@@ -1,10 +1,11 @@
 const ApiResponse = require('../../../../shared/utils/ApiResponse');
 const asyncHandler = require('../../../../shared/utils/asyncHandler');
-const { saveOnboardingChoice } = require('../services/learningState.service');
+const { saveOnboardingChoice, saveTargetCompanies } = require('../services/learningState.service');
 const {
   generatePersonalizedSheet,
   generateOrGetDailyPlan,
   getStudentLearningDashboard,
+  enrichDailyPlanWithCompanies,
   LEARNING_ROLLOUT_ENABLED,
 } = require('../services/learningPipeline.service');
 const RevisionSchedule = require('../models/RevisionSchedule');
@@ -21,6 +22,11 @@ const submitOnboarding = asyncHandler(async (req, res) => {
   res.json(new ApiResponse(200, updated, 'Onboarding preferences saved.'));
 });
 
+const updateTargetCompanies = asyncHandler(async (req, res) => {
+  const updated = await saveTargetCompanies(req.user, req.body);
+  res.json(new ApiResponse(200, updated, 'Target companies saved.'));
+});
+
 const generateRoadmap = asyncHandler(async (req, res) => {
   const { state } = await getStudentLearningDashboard(req.user);
   const roadmap = await generatePersonalizedSheet(req.user, state);
@@ -31,7 +37,7 @@ const getDailyPlan = asyncHandler(async (req, res) => {
   const plan = await generateOrGetDailyPlan(req.user, {
     forceRegenerate: req.query.regenerate === 'true',
   });
-  res.json(new ApiResponse(200, plan));
+  res.json(new ApiResponse(200, await enrichDailyPlanWithCompanies(plan)));
 });
 
 const getDueRevisions = asyncHandler(async (req, res) => {
@@ -46,6 +52,7 @@ const getDueRevisions = asyncHandler(async (req, res) => {
 module.exports = {
   getLearningState,
   submitOnboarding,
+  updateTargetCompanies,
   generateRoadmap,
   getDailyPlan,
   getDueRevisions,

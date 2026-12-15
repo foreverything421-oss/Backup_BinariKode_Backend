@@ -1,6 +1,12 @@
 const catalogService = require('../services/catalog.service');
 const ApiResponse = require('../../../../shared/utils/ApiResponse');
 const asyncHandler = require('../../../../shared/utils/asyncHandler');
+const companyCatalog = require('../services/companyCatalog.service');
+
+const getCompanies = asyncHandler(async (req, res) => {
+  const companies = await companyCatalog.listCompanies();
+  res.json(new ApiResponse(200, { companies }, 'Companies retrieved.'));
+});
 
 /**
  * GET /api/v1/questions or /api/v1/student/questions
@@ -31,6 +37,7 @@ const getPublicQuestionById = asyncHandler(async (req, res) => {
 });
 
 module.exports = {
+  getCompanies,
   getPublishedQuestions,
   getPublicQuestionById,
 };

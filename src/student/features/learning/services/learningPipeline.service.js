@@ -21,8 +21,19 @@ const { scoreVerifiedAttempt, masteryEstimate } = require('./evidenceRules');
 const { nextRevision } = require('./revisionRules');
 const { ensurePendingState } = require('./learningState.service');
 const cacheService = require('../../../../shared/services/cacheService');
+const { companyMapForMasters } = require('../../problem-catalog/services/companyCatalog.service');
+const { rankCompanyMatches } = require('./companyRanking');
 
 const LEARNING_ROLLOUT_ENABLED = () => process.env.ENABLE_PERSONALIZED_LEARNING === 'true';
+
+async function enrichDailyPlanWithCompanies(plan) {
+  if (!plan) return plan;
+  const data = plan.toObject ? plan.toObject() : plan;
+  const map = await companyMapForMasters((data.tasks || []).filter(t => t.kind !== 'assessment').map(t => t.masterQuestionId));
+  return { ...data, tasks: (data.tasks || []).map(t => ({ ...t,
+    companies: t.kind === 'assessment' ? [] : map.get(t.masterQuestionId) || [],
+  })) };
+}
 
 function formatLocalDate(date = new Date(), timezone = 'Asia/Kolkata') {
   try {
@@ -126,9 +137,9 @@ async function generatePersonalizedSheet(student, state, options = {}) {
         return true;
       });
 
-      const corePool = matching.filter(q =>
+      const corePool = rankCompanyMatches(matching.filter(q =>
         q.learning?.usage?.some(u => ['core-learning', 'foundation-learning'].includes(u))
-      );
+      ), state?.targetCompanyIds);
 
       if (!corePool.length) {
         coverageGaps.push(sub.subtopicId);
@@ -160,7 +171,7 @@ async function generatePersonalizedSheet(student, state, options = {}) {
 
       // Bounded adaptive assignment if subtopic mastery is weak/learning
       if (weakSubtopics.has(sub.subtopicId) && adaptiveCount < maxAdaptiveInsertions) {
-        const adaptiveCandidate = matching.find(q => {
+        const adaptiveCandidate = rankCompanyMatches(matching, state?.targetCompanyIds).find(q => {
           const k = q.masterQuestionId || q.master?.masterQuestionId || String(q._id);
           return !assignedMasterKeys.has(k) && !assignedQuestionIds.has(String(q._id)) &&
             q.learning?.usage?.some(u => ['adaptive-practice', 'remedial-practice', 'additional-practice'].includes(u));
@@ -432,6 +443,16 @@ async function generateOrGetDailyPlan(student, { forceRegenerate = false, now = 
   });
   const currentItems = pendingItems.filter(a => a.source !== 'remedial' && a.source !== 'adaptive' && (!focus || a.topicId === focus.topicId));
   const weakItems = pendingItems.filter(a => a.source === 'remedial' || a.source === 'adaptive');
+  let preferenceByMasterId = new Map();
+  if (state.targetCompanyIds?.length && sharedBankEnabled()) {
+    const ids = [...new Set(pendingItems.map(a => a.masterQuestionId).filter(Boolean))];
+    const masters = ids.length ? await runAsPlatform(() => MasterQuestion.find({ masterQuestionId: { $in: ids },
+      kind: 'programming', status: 'published', publicationState: 'approved', accessClass: 'public_practice' })
+      .select('masterQuestionId companyAssociations').lean()) : [];
+    preferenceByMasterId = new Map(masters.map(m => [m.masterQuestionId, m.companyAssociations || []]));
+  }
+  const prefer = items => rankCompanyMatches(items, state.targetCompanyIds,
+    item => preferenceByMasterId.get(item.masterQuestionId) || []);
 
   const dueRevisions = await RevisionSchedule.find({ collegeId: student.collegeId, studentId: student._id, dueAt: { $lte: now } })
     .sort({ dueAt: 1 }).limit(5).lean();
@@ -468,9 +489,9 @@ async function generateOrGetDailyPlan(student, { forceRegenerate = false, now = 
   // Time allocation 50/20/20/10 with redistribution of unavailable categories ------------------------------------
   const alreadyDone = category => preservedCompleted.filter(t => (t.category || 'current') === category).reduce((n, t) => n + (t.estimatedMinutes || 15), 0);
   const pools = {
-    current: currentItems.filter(a => !usedKeys.has(keyOf(a))),
+    current: prefer(currentItems.filter(a => !usedKeys.has(keyOf(a)))),
     revision: revisionTasks,
-    weak: weakItems.filter(a => !usedKeys.has(keyOf(a))),
+    weak: prefer(weakItems.filter(a => !usedKeys.has(keyOf(a)))),
     assessment: miniAssessment ? [miniAssessment] : [],
   };
   const allocation = learningPolicy.allocateMinutes(targetMinutes, {
@@ -508,7 +529,7 @@ async function generateOrGetDailyPlan(student, { forceRegenerate = false, now = 
     if (usedKeys.has(keyOf(item))) continue;
     usedKeys.add(keyOf(item)); tasks.push(toTask(item, item.source === 'remedial' || item.source === 'adaptive' ? 'weak' : 'current'));
   }
-  if (!tasks.length && pendingItems.length) { const first = pendingItems[0]; tasks.push(toTask(first, 'current')); }
+  if (!tasks.length && pendingItems.length) { const first = prefer(pendingItems)[0]; tasks.push(toTask(first, 'current')); }
 
   if (!existing) {
     try {
@@ -612,13 +633,18 @@ async function getStudentLearningDashboard(student) {
   const topicProgress = learningPolicy.computeTopicProgress(sheet);
   const attempts = await LearningAssessmentAttempt.find({ collegeId: student.collegeId, studentId: student._id, status: { $in: ['completed', 'submitted'] } })
     .select('assessmentType targetLevel topicId status submittedAt evaluation.passed').lean();
+  const companyMap = await companyMapForMasters(roadmaps.flatMap(r => r.assignments || []).map(a => a.masterQuestionId));
+  const markedRoadmaps = roadmaps.map(r => ({ ...r, assignments: (r.assignments || []).map(a => ({ ...a,
+    companies: companyMap.get(a.masterQuestionId) || [],
+  })) }));
+  const markedPlan = await enrichDailyPlanWithCompanies(plan);
   return {
     rolloutEnabled: LEARNING_ROLLOUT_ENABLED(),
     state,
-    roadmaps,
+    roadmaps: markedRoadmaps,
     skillProfiles,
     dueRevisionsCount,
-    dailyPlan: plan,
+    dailyPlan: markedPlan,
     topicByIdSize: topicById.size,
     topicProgress,
     activeTopic: learningPolicy.activeTopic(topicProgress),
@@ -636,4 +662,6 @@ module.exports = {
   generateOrGetDailyPlan,
   promoteStudentOnAssessmentPass,
   getStudentLearningDashboard,
+  enrichDailyPlanWithCompanies,
+  rankCompanyMatches,
 };

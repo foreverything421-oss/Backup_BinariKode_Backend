@@ -11,6 +11,7 @@ const { publicQuestion } = require('../../../../shared/policies/testCasePolicy')
 const { resolveQuestion, toSafeDTO } = require('../../../../shared/services/questionResolver');
 const { runAsPlatform } = require('../../../../shared/context/tenantContext');
 const { escapeRegExp } = require('../../../../shared/utils/regex');
+const { parseCompanySlugs, resolveCompanyIds, attachCompanies } = require('./companyCatalog.service');
 
 function searchFilter(params, global) {
   const match = {};
@@ -30,16 +31,19 @@ function searchFilter(params, global) {
 async function list(user, params = {}) {
   const page = Math.max(1, Number.parseInt(params.page, 10) || 1);
   const limit = Math.min(200, Math.max(1, Number.parseInt(params.limit, 10) || 100));
+  const companySlugs = parseCompanySlugs(params.companies);
+  const companyIds = await resolveCompanyIds(companySlugs);
   const collegeId = user.collegeId ? new mongoose.Types.ObjectId(String(user.collegeId)) : null;
   const excluded = collegeId ? await runAsPlatform(() => QuestionAvailabilityOverride.find({ collegeId, available: false }).select('masterQuestionId').lean()) : [];
   const globalMatch = { kind: 'programming', status: 'published', publicationState: practiceStateFilter(),
     accessClass: 'public_practice', masterQuestionId: { $nin: excluded.map(row => row.masterQuestionId) },
     ...searchFilter(params, true) };
+  if (companySlugs.length) globalMatch['companyAssociations.companyId'] = { $in: companyIds };
   if (params.source === 'faculty' || params.teacherId) globalMatch._id = { $exists: false };
 
   const pipeline = [
     { $match: globalMatch },
-    { $project: { title: 1, slug: 1, description: 1, difficulty: 1, tags: 1, inputFormat: 1,
+    { $project: { title: 1, slug: 1, description: 1, difficulty: 1, tags: 1, companyAssociations: 1, inputFormat: 1,
       outputFormat: 1, constraints: 1, examples: 1, starterCode: 1, status: 1, version: 1,
       timeLimitMs: 1, memoryLimitKb: 1, createdAt: 1, updatedAt: 1, masterQuestionId: 1,
       source: { $literal: 'global' } } },
@@ -51,6 +55,7 @@ async function list(user, params = {}) {
     // Hide a legacy copy only after its alias is explicitly verified. Unresolved records remain visible.
     if (params.source === 'faculty') tenantMatch.$and.push({ createdBy: { $ne: null } });
     if (params.source === 'practice') tenantMatch.$and.push({ createdBy: null });
+    if (companySlugs.length) tenantMatch.$and.push({ _id: { $exists: false } });
     pipeline.push({ $unionWith: { coll: Question.collection.name, pipeline: [
       { $match: tenantMatch },
       { $lookup: { from: LegacyQuestionAlias.collection.name, localField: '_id', foreignField: 'legacyQuestionId',
@@ -61,7 +66,7 @@ async function list(user, params = {}) {
           publicationState: practiceStateFilter(), accessClass: 'public_practice',
           masterQuestionId: { $nin: excluded.map(row => row.masterQuestionId) } } }], as: 'sharedMaster' } },
       { $match: { sharedMaster: { $size: 0 } } },
-      { $project: { title: 1, slug: 1, description: 1, difficulty: 1, tags: 1, inputFormat: 1,
+      { $project: { title: 1, slug: 1, description: 1, difficulty: 1, tags: 1, companyAssociations: 1, inputFormat: 1,
         outputFormat: 1, constraints: 1, examples: 1, starterCode: 1, status: 1, version: 1,
         timeLimitMs: 1, memoryLimitKb: 1, createdAt: 1, updatedAt: 1, collegeId: 1,
         createdBy: 1, source: { $literal: 'tenant' } } },
@@ -72,13 +77,13 @@ async function list(user, params = {}) {
   const [result] = await runAsPlatform(() => MasterQuestion.aggregate(pipeline));
   const rows = result?.rows || [];
   const total = result?.total?.[0]?.count || 0;
-  const questions = rows.map(row => ({ ...publicQuestion(row, { includeSamples: false }),
+  const questions = await attachCompanies(rows.map(row => ({ ...publicQuestion(row, { includeSamples: false }),
     _id: row.source === 'global' ? row.masterQuestionId : row._id,
     questionRef: row.source === 'global'
       ? { kind: 'global', masterQuestionId: row.masterQuestionId, version: row.version }
       : { kind: row.createdBy ? 'faculty' : 'legacy', facultyQuestionId: row.createdBy ? row._id : undefined,
         legacyQuestionId: row._id, version: row.version },
-    isFaculty: Boolean(row.createdBy), postedBy: { name: row.createdBy ? 'Faculty Member' : 'BinariKode' } }));
+    isFaculty: Boolean(row.createdBy), postedBy: { name: row.createdBy ? 'Faculty Member' : 'BinariKode' } })), rows);
   if (collegeId && questions.length) {
     const masterIds = questions.filter(q => q.questionRef.kind === 'global').map(q => q.questionRef.masterQuestionId);
     const legacyIds = questions.filter(q => q.questionRef.kind !== 'global').map(q => q._id);
@@ -110,7 +115,7 @@ async function list(user, params = {}) {
 
 async function detail(id, user, settings) {
   const resolved = await resolveQuestion(id, { user, collegeSettings: settings, allowHistoricalGlobal: true });
-  const question = toSafeDTO(resolved);
+  const question = (await attachCompanies([toSafeDTO(resolved)], [resolved.question]))[0];
   const filter = { studentId: user._id };
   if (resolved.questionRef.masterQuestionId && user.collegeId) {
     const aliases = await runAsPlatform(() => LegacyQuestionAlias.find({ collegeId: user.collegeId,
