@@ -239,6 +239,7 @@ const LearningPathPanel = ({ onUnavailable }) => {
 
   return (
     <div className="space-y-4">
+      <div className="flex flex-wrap gap-3 text-xs"><Link to="/student/learning/lessons" className="underline text-amber-700 dark:text-amber-400">Read lessons</Link><Link to="/student/learning/practice-mcq" className="underline text-amber-700 dark:text-amber-400">Practice MCQs</Link></div>
       <Section title={LEVEL_NAMES[state.currentLevel] || state.currentLevel}
         right={activeAttempt && <button type="button" onClick={() => navigate('/student/learning/assessment')} className="btn-primary btn-sm inline-flex items-center gap-1.5"><PlayCircle size={14} /> Resume assessment</button>}>
         <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">

@@ -7,6 +7,10 @@ export const learningService = {
   generateRoadmap: () => api.post('/student/learning/roadmap/generate'),
   getDailyPlan: (regenerate = false) => api.get('/student/learning/daily-plan', { params: regenerate ? { regenerate: 'true' } : undefined }),
   getDueRevisions: () => api.get('/student/learning/revisions/due'),
+  listLessons: (topicId) => api.get('/student/learning/lessons', { params: topicId ? { topicId } : undefined }),
+  getLesson: (lessonId) => api.get(`/student/learning/lessons/${encodeURIComponent(lessonId)}`),
+  listPracticeMcqs: (topicId) => api.get('/student/learning/practice-mcqs', { params: topicId ? { topicId } : undefined }),
+  answerPracticeMcq: (id, selectedOptionIds) => api.post(`/student/learning/practice-mcqs/${encodeURIComponent(id)}/answer`, { selectedOptionIds }),
 
   // Learning Assessments (Diagnostic, Foundation Completion, Topic Mastery, Promotion, Remedial)
   getActiveAssessment: () => api.get('/student/learning/assessments/active'),
