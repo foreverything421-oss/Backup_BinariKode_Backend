@@ -1,0 +1,1 @@
+Logos are from Simple Icons v16.41.0 (CC0 1.0 for the icon data). The marks themselves remain trademarks of their owners and are shown only to identify the company a problem was reported for. Companies without a file here fall back to text initials.

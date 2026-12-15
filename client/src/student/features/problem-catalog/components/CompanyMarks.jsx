@@ -4,7 +4,7 @@ const Logo = ({ company }) => {
   const [failed, setFailed] = useState(false);
   const localPath = /^\/company-logos\/[a-z0-9-]+\.(?:svg|webp|png)$/.test(company.logoPath || '') ? company.logoPath : null;
   return localPath && !failed ? (
-    <img src={localPath} alt="" onError={() => setFailed(true)} className="h-5 w-5 object-contain" loading="lazy" />
+    <img src={localPath} alt="" onError={() => setFailed(true)} className="h-5 w-5 rounded bg-white p-0.5 object-contain" loading="lazy" />
   ) : (
     <span aria-hidden="true" className="h-5 w-5 rounded bg-stone-200 dark:bg-stone-700 text-[9px] font-bold text-stone-700 dark:text-stone-200 grid place-items-center">
       {company.name?.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase()}

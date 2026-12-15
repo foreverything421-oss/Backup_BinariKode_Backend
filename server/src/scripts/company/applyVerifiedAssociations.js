@@ -105,6 +105,11 @@ async function main() {
       const c = registry.companies.find(x => x.slug === slug);
       await Company.collection.updateOne({ slug }, { $setOnInsert: { ...c, createdAt: now, updatedAt: now } }, { upsert: true });
     }
+    let logosSet = 0;
+    for (const c of registry.companies.filter(x => x.logoPath)) {
+      logosSet += (await Company.collection.updateOne({ slug: c.slug, logoPath: { $ne: c.logoPath } }, { $set: { logoPath: c.logoPath, updatedAt: now } })).modifiedCount;
+    }
+    out.logosSet = logosSet;
     const docs = await Company.collection.find({ slug: { $in: registry.companies.map(c => c.slug) } }).project({ slug: 1 }).toArray();
     const idBySlug = new Map(docs.map(c => [c.slug, c._id]));
     const createdIds = createdSlugs.map(s => String(idBySlug.get(s)));
