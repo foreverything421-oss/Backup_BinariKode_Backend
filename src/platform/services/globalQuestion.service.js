@@ -31,7 +31,7 @@ function sanitizePatch(input) {
 async function publicationAllowed(candidate) {
   if (candidate.status !== 'published') return;
   const records = await QuestionValidationRecord.find({ masterQuestionId: candidate.masterQuestionId }).lean();
-  const readiness = evaluatePublicationEligibility(candidate, records, { allowDraftCandidate: true, requireJudge0: true });
+  const readiness = evaluatePublicationEligibility(candidate, records, { allowDraftCandidate: true, requireJudge0: false });
   if (!readiness.eligible) throw new ApiError(409, `Publication blocked: ${readiness.blockers.join(', ')}`);
 }
 async function list(actor, { page = 1, limit = 25, search = '' } = {}) {

@@ -1,5 +1,5 @@
 const { taxonomy, validateClassification } = require('./learningTaxonomy');
-const { evaluatePublicationEligibility } = require('./questionPublicationPolicy');
+const { evaluatePublicationEligibility, assessmentOnly } = require('./questionPublicationPolicy');
 
 // Pure readiness check for draft blueprints. No missing pool is silently substituted.
 function assessCurriculumReadiness(blueprint, questions, validationLookup = null, options = {}) {
@@ -28,12 +28,12 @@ function assessCurriculumReadiness(blueprint, questions, validationLookup = null
     const subtopics = module.subtopics.map(subtopic => {
       const eligible = questions.filter(question => question.status === 'published' && question.learning?.reviewStatus === 'reviewed' &&
         !validateClassification(question.learning, question).length && question.learning.subtopicIds.includes(subtopic.subtopicId));
-      const practice = eligible.filter(question => question.learning.pool === 'public_practice' && !question.isAssessmentOnly &&
+      const practice = eligible.filter(question => question.learning.pool === 'public_practice' && !assessmentOnly(question) &&
         question.visibility?.scope !== 'private' && question.learning.usage.some(usage => ['core-learning', 'foundation-learning'].includes(usage)));
-      const assessment = eligible.filter(question => question.learning.pool === 'reserved_assessment' && question.isAssessmentOnly &&
+      const assessment = eligible.filter(question => question.learning.pool === 'reserved_assessment' && assessmentOnly(question) &&
         question.learning.usage.includes(blueprint.stage === 'foundation' ? 'foundation-assessment' : 'topic-assessment'));
       const validatedPractice = practice.filter(q => evaluatePublicationEligibility(q, getRecords(q), { requireJudge0: Boolean(options.requireJudge0) }).eligible);
-      const validatedAssessment = assessment.filter(q => evaluatePublicationEligibility(q, getRecords(q), { requireJudge0: true }).eligible);
+      const validatedAssessment = assessment.filter(q => evaluatePublicationEligibility(q, getRecords(q), { requireJudge0: Boolean(options.requireJudge0) }).eligible);
       return {
         subtopicId: subtopic.subtopicId,
         objectiveId: subtopic.objectiveId,
