@@ -88,6 +88,15 @@ function listEligibleAssessments({ state, roadmaps = [], attempts = [] }) {
   const level = state.currentLevel;
   const stage = state.learningStage;
   if (stage === 'unrestricted_practice') return out;
+  // One-time placement retake: a student who has taken exactly one placement diagnostic and has not completed any learning
+  // task yet may take one more (any level). Placement never demotes, so a weaker second result cannot lower the level.
+  const diagnostics = attempts.filter(a => a.assessmentType === 'diagnostic');
+  const hasProgress = roadmaps.some(r => (r.assignments || []).some(a => a.status === 'completed'));
+  if (diagnostics.length === 1 && !hasProgress) {
+    for (const lv of ['beginner', 'intermediate', 'advanced', 'unsure']) {
+      out.push({ assessmentType: 'diagnostic', targetLevel: lv, label: `${lv === 'unsure' ? 'Placement' : lv[0].toUpperCase() + lv.slice(1)} placement retake (one-time)`, oneTimeRetake: true });
+    }
+  }
   const levelRoadmaps = roadmaps.filter(r => r.level === level && r.stage === stage);
   const sheet = levelRoadmaps[0] || null;
   const progress = levelProgress(sheet);
