@@ -10,7 +10,7 @@ const arg = n => { const i = process.argv.indexOf(n); return i > -1 ? process.ar
   const { getPreparedItems } = require('./preparedItems');
   const { buildMasterPayload } = require('../question-manager/pipeline/masterImportPipeline');
   const ids = new Set(JSON.parse(fs.readFileSync(arg('--ids-file'), 'utf8')));
-  const want = new Map(getPreparedItems().filter(i => ids.has(i.masterQuestionId)).map(i => { const p = buildMasterPayload(i); return [i.masterQuestionId, p]; }));
+  const want = new Map(getPreparedItems().concat(arg('--extra-file') ? JSON.parse(fs.readFileSync(arg('--extra-file'), 'utf8')) : []).filter(i => ids.has(i.masterQuestionId)).map(i => { const p = buildMasterPayload(i); return [i.masterQuestionId, p]; }));
   const local = await mongoose.createConnection(process.env.LOCAL_MONGODB_URI, { dbName: 'learning_rehearsal', directConnection: true, autoIndex: false }).asPromise();
   const prod = await mongoose.createConnection(process.env.MONGODB_URI, { dbName: process.env.DB_NAME, autoIndex: false }).asPromise();
   const recs = (await local.collection('questionvalidationrecords').find({ masterQuestionId: { $in: [...ids] } }).toArray())
