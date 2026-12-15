@@ -1057,7 +1057,8 @@ const evaluateAndSubmitAssessment = async (studentId, assessmentId, user, { fina
         points: item.points,
       }));
 
-  for (const q of questionsToEvaluate) {
+  // Questions are judged concurrently (each judge run is independent), so submit time no longer grows with the question count
+  const evaluated = await Promise.all(questionsToEvaluate.map(async (q) => {
     const qId = q.questionId || q._id;
     let targetQuestion = q;
     if (!targetQuestion.testCases || targetQuestion.testCases.length === 0) {
@@ -1075,8 +1076,7 @@ const evaluateAndSubmitAssessment = async (studentId, assessmentId, user, { fina
 
     if (previousEntry && previousEntry.sourceCode === sourceCode && previousEntry.language === language) {
       // Same code was already judged during the exam: reuse that result instead of running it again
-      totalScore += previousEntry.score || 0;
-      submissionsList.push(previousEntry);
+      return { score: previousEntry.score || 0, entry: previousEntry };
     } else if (sourceCode.trim()) {
       try {
         const evalRes = await submitAndEvaluateCode(qId, user, {
@@ -1088,9 +1088,7 @@ const evaluateAndSubmitAssessment = async (studentId, assessmentId, user, { fina
         const passed = evalRes.passedTests ?? evalRes.evaluation?.passedTests ?? 0;
         const total = evalRes.totalTests ?? evalRes.evaluation?.totalTests ?? (targetQuestion.testCases ? targetQuestion.testCases.length : 0);
         const questionScore = total > 0 ? Math.round((passed / total) * maxQuestionPoints) : 0;
-        totalScore += questionScore;
-
-        submissionsList.push({
+        return { score: questionScore, entry: {
           questionId: qId,
           submissionId: evalRes.submissionId || evalRes._id || null,
           sourceCode,
@@ -1098,11 +1096,10 @@ const evaluateAndSubmitAssessment = async (studentId, assessmentId, user, { fina
           passedTests: passed,
           totalTests: total,
           score: questionScore,
-        });
+        } };
       } catch (err) {
         // Judge/quota failure: keep the score the student already earned for this question, if any
-        totalScore += previousEntry?.score || 0;
-        submissionsList.push(
+        return { score: previousEntry?.score || 0, entry:
           previousEntry || {
             questionId: qId,
             sourceCode,
@@ -1110,20 +1107,21 @@ const evaluateAndSubmitAssessment = async (studentId, assessmentId, user, { fina
             passedTests: 0,
             totalTests: targetQuestion.testCases?.length || 0,
             score: 0,
-          }
-        );
+          } };
       }
     } else {
-      submissionsList.push({
+      return { score: 0, entry: {
         questionId: qId,
         sourceCode: '',
         language: 'java',
         passedTests: 0,
         totalTests: targetQuestion.testCases?.length || 0,
         score: 0,
-      });
+      } };
     }
-  }
+  }));
+  evaluated.forEach((r) => { totalScore += r.score; submissionsList.push(r.entry); });
+
 
   session.submissions = submissionsList;
   session.mcqResults = gradeMcqSections(assessment.sections, session.mcqAnswers || []);
