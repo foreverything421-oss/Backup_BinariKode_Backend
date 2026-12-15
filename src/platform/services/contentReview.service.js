@@ -127,4 +127,28 @@ async function approve({ kind, items, note }, actor, { audit = true, maxItems = 
     meta: { kind, requested: items.length, approved: approved.length, approvedIds: approved.slice(0, 200), note: note.trim().slice(0, 500) } });
   return { requested: items.length, approved: approved.length, results };
 }
-module.exports = { list, iterate, countFilter, provenanceCounts, detail, approve, assess, recordsFor };
+// ---- language variants of MCQs (same question identity; approved separately from the base content, so base approvals are untouched)
+const PENDING = { kind: 'mcq', 'mcq.variants': { $elemMatch: { reviewStatus: 'pending' } } };
+async function variantSummary() {
+  const rows = await MQ().aggregate([{ $match: { kind: 'mcq', 'mcq.variants.0': { $exists: true } } }, { $unwind: '$mcq.variants' },
+    { $group: { _id: { l: '$mcq.variants.language', s: '$mcq.variants.reviewStatus', v: { $ifNull: ['$mcq.variants.verification.method', 'none'] } }, n: { $sum: 1 } } }]).toArray();
+  const out = { pending: {}, reviewed: {}, unverifiedPending: 0 };
+  for (const r of rows) { (out[r._id.s] ||= {})[r._id.l] = (out[r._id.s][r._id.l] || 0) + r.n; if (r._id.s === 'pending' && r._id.v === 'none') out.unverifiedPending += r.n; }
+  out.pendingTotal = Object.values(out.pending).reduce((a, b) => a + b, 0);
+  return out;
+}
+async function variantSamples(limit = 6) {
+  const docs = await MQ().find(PENDING, { projection: { masterQuestionId: 1, 'mcq.variants': 1, 'mcq.correctOptionIds': 1 } }).limit(Math.min(limit, 20)).toArray();
+  return docs.map(d => ({ id: d.masterQuestionId, correctOptionIds: d.mcq.correctOptionIds, variants: d.mcq.variants.filter(v => v.reviewStatus === 'pending').map(v => ({ language: v.language, prompt: v.prompt, verification: v.verification })) }));
+}
+async function approveVariants({ confirmedCount, note }, actor) {
+  const sum = await variantSummary();
+  if (!Number.isInteger(confirmedCount) || confirmedCount !== sum.pendingTotal) throw new ApiError(409, `Pending variant count changed (now ${sum.pendingTotal}); refresh and confirm again.`);
+  if (sum.unverifiedPending) throw new ApiError(409, 'Some pending variants have no verification record; they are never auto-approved.');
+  const now = new Date();
+  const r = await MQ().updateMany(PENDING, { $set: { 'mcq.variants.$[v].reviewStatus': 'reviewed', 'mcq.variants.$[v].reviewedBy': actor._id, 'mcq.variants.$[v].reviewedAt': now } }, { arrayFilters: [{ 'v.reviewStatus': 'pending', 'v.verification': { $ne: null } }] });
+  await AuditLog.create({ collegeId: null, actorId: actor._id, actorRole: 'super_admin', action: 'CONTENT_REVIEW_RECORDED', targetType: 'McqLanguageVariants', targetId: null, meta: { variants: sum.pendingTotal, questions: r.modifiedCount, byLanguage: sum.pending, note: String(note || '').slice(0, 500) } });
+  return { questionsUpdated: r.modifiedCount, variantsApproved: sum.pendingTotal };
+}
+
+module.exports = { variantSummary, variantSamples, approveVariants, list, iterate, countFilter, provenanceCounts, detail, approve, assess, recordsFor };

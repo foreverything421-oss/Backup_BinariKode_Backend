@@ -11,6 +11,7 @@ const frozenMcqItemSchema = new mongoose.Schema({
   correctOptionIds: { type: [String], default: [] },
   multipleCorrect: { type: Boolean, default: false },
   explanation: { type: String, default: '' },
+  variantLanguage: { type: String, default: null },
   marks: { type: Number, default: 2, min: 1 },
   topicId: { type: String, required: true },
   subtopicId: { type: String, required: true },

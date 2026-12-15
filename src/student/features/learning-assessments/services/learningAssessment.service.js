@@ -10,6 +10,7 @@ const DailyPracticePlan = require('../../learning/models/DailyPracticePlan');
 const { StudentSkillProfile } = require('../../learning/models/StudentSkillProfile');
 const ApiError = require('../../../../shared/utils/ApiError');
 const cacheService = require('../../../../shared/services/cacheService');
+const { resolveMcqView } = require('../../../../shared/services/mcqVariants');
 const judgeService = require('../../../../shared/services/judgeService');
 const { runAsPlatform } = require('../../../../shared/context/tenantContext');
 const { isPublicSample } = require('../../../../shared/policies/testCasePolicy');
@@ -147,7 +148,7 @@ function pickBalanced(list, count, previousMasterIds) {
   return out.length < count ? out.concat(take(seen, count - out.length)) : out;
 }
 
-async function selectFrozenItems(student, { assessmentType, targetLevel, topicId, subtopicIds, previousMasterIds }) {
+async function selectFrozenItems(student, { assessmentType, targetLevel, topicId, subtopicIds, previousMasterIds, language }) {
   const cfg = ASSESSMENT_BLUEPRINTS[assessmentType]?.[targetLevel] || ASSESSMENT_BLUEPRINTS[assessmentType]?.default;
   if (!cfg) throw new ApiError(400, 'Unsupported learning assessment configuration.');
 
@@ -195,20 +196,22 @@ async function selectFrozenItems(student, { assessmentType, targetLevel, topicId
   const sortedCoding = pickBalanced(allCoding, cfg.codingCount, previousMasterIds);
   const sortedMcqs = pickBalanced(allMcqs, cfg.mcqCount, previousMasterIds);
 
-  const chosenMcqs = sortedMcqs.map((m, idx) => ({
+  // The language variant is chosen once here and frozen into the attempt, so it cannot change mid-assessment.
+  const chosenMcqs = sortedMcqs.map((m, idx) => { const view = resolveMcqView(m.mcq, language); return ({
     itemId: `mcq_${idx + 1}`,
     masterQuestionId: m.masterQuestionId,
-    prompt: m.mcq?.prompt || m.description,
-    options: m.mcq?.options || [],
+    prompt: view.prompt || m.description,
+    options: view.options,
     correctOptionIds: m.mcq?.correctOptionIds || [],
     multipleCorrect: Boolean(m.mcq?.multipleCorrect),
-    explanation: m.mcq?.explanation || '',
+    explanation: view.explanation,
+    variantLanguage: view.language,
     marks: 2,
     topicId: m.learning.primaryTopicId,
     subtopicId: m.learning.subtopicIds?.[0] || `${m.learning.primaryTopicId}.core`,
     objectiveId: m.learning.objectiveIds?.[0] || `${m.learning.primaryTopicId}.apply`,
     stageTag: m.learning.stage === 'foundation' ? 'foundation' : m.learning.level,
-  }));
+  }); });
 
   const chosenCoding = sortedCoding.map((q, idx) => ({
     itemId: `code_${idx + 1}`,
@@ -302,6 +305,7 @@ async function startLearningAssessment(student, input = {}) {
     topicId,
     subtopicIds,
     previousMasterIds,
+    language: state.preferredLanguage || 'python',
   });
 
   const now = new Date();

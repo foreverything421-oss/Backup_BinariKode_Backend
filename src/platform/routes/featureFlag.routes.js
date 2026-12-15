@@ -26,6 +26,8 @@ router.post('/review/scan', asyncHandler(async (req, res) => res.json(new ApiRes
 router.post('/review/approve-batch', asyncHandler(async (req, res) => res.json(new ApiResponse(200, await jobs.startApprove(req.body || {}, actor(req))))));
 router.get('/review/jobs/:id', asyncHandler(async (req, res) => res.json(new ApiResponse(200, await jobs.getJob(req.params.id, actor(req))))));
 router.get('/review/report', asyncHandler(async (req, res) => { await jobs.streamReport(req.query, res); }));
+router.get('/review/variants', asyncHandler(async (req, res) => res.json(new ApiResponse(200, { summary: await review.variantSummary(), samples: await review.variantSamples(Number(req.query.limit) || 6) }))));
+router.post('/review/variants/approve', asyncHandler(async (req, res) => res.json(new ApiResponse(200, await review.approveVariants(req.body || {}, actor(req)), 'Variant review recorded.'))));
 router.post('/review/approve', asyncHandler(async (req, res) => res.json(new ApiResponse(200, await review.approve(req.body || {}, actor(req)), 'Review recorded.'))));
 
 module.exports = router;
