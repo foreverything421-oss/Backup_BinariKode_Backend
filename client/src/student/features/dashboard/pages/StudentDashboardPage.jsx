@@ -560,6 +560,86 @@ const CollegeStudentDashboardPage = () => {
               )}
             </div>
           </div>
+          {/* Personalized recommendations replace the general list only when real learning evidence exists */}
+          {personalized.length > 0 ? (
+            <div className="card p-5 space-y-3 border border-stone-300 dark:border-[#292524]">
+              <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100 flex items-center gap-1.5 tracking-tight">
+                <BookOpen size={16} className="text-amber-700 dark:text-amber-400" /> Recommended for you
+              </h3>
+              <div className="grid grid-cols-2 gap-2.5">
+                {personalized.map((r) => (
+                  <Link key={r.topicId} to={`/student/practice?tab=all&tag=${encodeURIComponent(r.topicId.replace(/-/g, ' '))}`}
+                    className="aspect-square p-3 rounded-xl border border-amber-300/60 dark:border-amber-900/50 bg-gradient-to-br from-amber-50 to-orange-50 dark:from-[#1c1917] dark:to-[#141210] hover:shadow-md transition-shadow flex flex-col justify-between">
+                    <div>
+                      <strong className="block text-sm text-stone-900 dark:text-stone-100 leading-snug line-clamp-2">{r.title}</strong>
+                      <span className="block mt-1 text-[11px] text-stone-600 dark:text-stone-400 leading-snug line-clamp-3">{r.reason}</span>
+                    </div>
+                    <span className="text-xs font-semibold text-amber-700 dark:text-amber-400 inline-flex items-center gap-1">Practice <ArrowRight size={11} /></span>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          ) : (
+          <div className="card p-5 space-y-4 border border-stone-300 dark:border-[#292524]">
+            <div className="flex items-center justify-between border-b border-stone-300 dark:border-[#292524] pb-3">
+              <div>
+                <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100 flex items-center gap-1.5 tracking-tight">
+                  <BookOpen size={16} className="text-amber-700 dark:text-amber-400" /> Recommended Challenges
+                </h3>
+                <p className="text-xs text-stone-600 dark:text-stone-400 font-medium mt-0.5">
+                  Pick a problem and sharpen your algorithms
+                </p>
+              </div>
+              <Link
+                to="/student/questions"
+                className="text-xs text-amber-700 dark:text-amber-400 hover:text-amber-800 dark:hover:text-amber-300 font-semibold font-ibm-mono inline-flex items-center gap-1 group"
+              >
+                Browse catalog <ArrowUpRight size={13} className="group-hover:translate-x-0.5 transition-transform" />
+              </Link>
+            </div>
+
+            {loading ? (
+              <CardGridSkeleton count={3} />
+            ) : recommendedQuestions.length === 0 ? (
+              <div className="py-6 text-center text-stone-500 dark:text-stone-400 text-xs font-ibm-mono">
+                No new challenges found.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-3.5">
+                {recommendedQuestions.slice(0, 3).map((q) => (
+                  <Link
+                    key={q._id}
+                    to={`/student/questions/${q._id}`}
+                    className="p-3.5 rounded-xl bg-stone-50/70 dark:bg-[#141210] hover:bg-amber-50/40 dark:hover:bg-[#1c1917] border border-stone-300 dark:border-stone-800 hover:border-amber-400/50 dark:hover:border-amber-600/50 transition-all flex flex-col justify-between group"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between mb-1.5">
+                        {getDifficultyBadge(q.difficulty)}
+                        <span className="text-[10px] font-ibm-mono text-stone-600 dark:text-stone-400 font-semibold uppercase">
+                          {q.tags?.[0] || 'core'}
+                        </span>
+                      </div>
+                      <h4 className="text-sm font-bold text-stone-900 dark:text-stone-100 group-hover:text-amber-700 dark:group-hover:text-amber-400 transition-colors line-clamp-1 font-ibm-sans">
+                        {q.title}
+                      </h4>
+                      <p className="text-xs text-stone-600 dark:text-stone-400 line-clamp-2 mt-1 leading-relaxed">
+                        {q.description}
+                      </p>
+                    </div>
+                    <div className="pt-2.5 border-t border-stone-300 dark:border-stone-800/80 mt-3 flex items-center justify-between text-xs font-ibm-mono">
+                      <span className="text-stone-600 dark:text-stone-400 font-medium text-[11px]">
+                        {q.timeLimitMs ? `${(q.timeLimitMs / 1000).toFixed(1)}s CPU` : 'Timed Judge'}
+                      </span>
+                      <span className="text-amber-700 dark:text-amber-400 group-hover:text-amber-800 dark:hover:text-amber-300 font-semibold inline-flex items-center gap-1 text-[11px]">
+                        Solve <ArrowRight size={11} className="group-hover:translate-x-0.5 transition-transform" />
+                      </span>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+          )}
         </div>
 
         {/* ========================================================================= */}
@@ -712,82 +792,6 @@ const CollegeStudentDashboardPage = () => {
 
           {insights?.heatmap && <CodingActivityCard days={insights.heatmap} />}
 
-          {/* Personalized recommendations replace the general list only when real learning evidence exists */}
-          {personalized.length > 0 ? (
-            <div className="card p-5 space-y-3 border border-stone-300 dark:border-[#292524]">
-              <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100 flex items-center gap-1.5 tracking-tight">
-                <BookOpen size={16} className="text-amber-700 dark:text-amber-400" /> Recommended for you
-              </h3>
-              <ul className="space-y-2">
-                {personalized.map((r) => (
-                  <li key={r.topicId} className="flex items-center justify-between gap-3 text-xs">
-                    <span className="text-stone-700 dark:text-stone-300"><strong className="text-stone-900 dark:text-stone-100">{r.title}</strong> — {r.reason}</span>
-                    <Link to={`/student/practice?tab=all&tag=${encodeURIComponent(r.topicId.replace(/-/g, ' '))}`} className="text-amber-700 dark:text-amber-400 font-semibold shrink-0">Practice</Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : (
-          <div className="card p-5 space-y-4 border border-stone-300 dark:border-[#292524]">
-            <div className="flex items-center justify-between border-b border-stone-300 dark:border-[#292524] pb-3">
-              <div>
-                <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100 flex items-center gap-1.5 tracking-tight">
-                  <BookOpen size={16} className="text-amber-700 dark:text-amber-400" /> Recommended Challenges
-                </h3>
-                <p className="text-xs text-stone-600 dark:text-stone-400 font-medium mt-0.5">
-                  Pick a problem and sharpen your algorithms
-                </p>
-              </div>
-              <Link
-                to="/student/questions"
-                className="text-xs text-amber-700 dark:text-amber-400 hover:text-amber-800 dark:hover:text-amber-300 font-semibold font-ibm-mono inline-flex items-center gap-1 group"
-              >
-                Browse catalog <ArrowUpRight size={13} className="group-hover:translate-x-0.5 transition-transform" />
-              </Link>
-            </div>
-
-            {loading ? (
-              <CardGridSkeleton count={3} />
-            ) : recommendedQuestions.length === 0 ? (
-              <div className="py-6 text-center text-stone-500 dark:text-stone-400 text-xs font-ibm-mono">
-                No new challenges found.
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-                {recommendedQuestions.slice(0, 3).map((q) => (
-                  <Link
-                    key={q._id}
-                    to={`/student/questions/${q._id}`}
-                    className="p-3.5 rounded-xl bg-stone-50/70 dark:bg-[#141210] hover:bg-amber-50/40 dark:hover:bg-[#1c1917] border border-stone-300 dark:border-stone-800 hover:border-amber-400/50 dark:hover:border-amber-600/50 transition-all flex flex-col justify-between group"
-                  >
-                    <div>
-                      <div className="flex items-center justify-between mb-1.5">
-                        {getDifficultyBadge(q.difficulty)}
-                        <span className="text-[10px] font-ibm-mono text-stone-600 dark:text-stone-400 font-semibold uppercase">
-                          {q.tags?.[0] || 'core'}
-                        </span>
-                      </div>
-                      <h4 className="text-sm font-bold text-stone-900 dark:text-stone-100 group-hover:text-amber-700 dark:group-hover:text-amber-400 transition-colors line-clamp-1 font-ibm-sans">
-                        {q.title}
-                      </h4>
-                      <p className="text-xs text-stone-600 dark:text-stone-400 line-clamp-2 mt-1 leading-relaxed">
-                        {q.description}
-                      </p>
-                    </div>
-                    <div className="pt-2.5 border-t border-stone-300 dark:border-stone-800/80 mt-3 flex items-center justify-between text-xs font-ibm-mono">
-                      <span className="text-stone-600 dark:text-stone-400 font-medium text-[11px]">
-                        {q.timeLimitMs ? `${(q.timeLimitMs / 1000).toFixed(1)}s CPU` : 'Timed Judge'}
-                      </span>
-                      <span className="text-amber-700 dark:text-amber-400 group-hover:text-amber-800 dark:hover:text-amber-300 font-semibold inline-flex items-center gap-1 text-[11px]">
-                        Solve <ArrowRight size={11} className="group-hover:translate-x-0.5 transition-transform" />
-                      </span>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            )}
-          </div>
-          )}
           {/* Learning summary sits in this column so it fills the space beside the (taller) left column */}
           {insights?.learning && <LearningMiddle learning={insights.learning} stacked />}
         </div>

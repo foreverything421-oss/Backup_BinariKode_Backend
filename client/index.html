@@ -24,6 +24,12 @@
         href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
       />
     </noscript>
+    <style>
+      /* Crawler-readable intro stays in the DOM but is hidden from view, so users never see it unstyled before the app mounts */
+      #root > main { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+      html.dark body { background: #09090b; }
+      body { background: #f6f4ee; margin: 0; }
+    </style>
     <script>
       (function() {
         try {

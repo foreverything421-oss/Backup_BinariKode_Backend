@@ -1,4 +1,5 @@
 import ProductShowcase from './sections/ProductShowcase';
+import DashboardGlimpse from './sections/DashboardGlimpse';
 import HowItWorks from './sections/HowItWorks';
 import AudienceSection from './sections/AudienceSection';
 import ProctoredTests from './sections/ProctoredTests';
@@ -13,6 +14,7 @@ export default function LandingPage() {
     <div className="w-full">
       <main>
         <ProductShowcase />
+        <DashboardGlimpse />
         <HowItWorks />
         <AudienceSection />
         <ProctoredTests />
