@@ -78,6 +78,8 @@ export const ProtectedRoute = ({ children, allowedRoles }) => {
     }
   }
 
+  if (user.role === 'student') return <>{children}<CompanyQuestionsAnnouncement user={user} /></>;
+
   return children;
 };
 
@@ -114,8 +116,6 @@ export const PublicRoute = ({ children }) => {
     }
     return <Navigate to={getRoleHome(user.role)} replace />;
   }
-
-  if (user.role === 'student') return <>{children}<CompanyQuestionsAnnouncement user={user} /></>;
 
   return children;
 };
