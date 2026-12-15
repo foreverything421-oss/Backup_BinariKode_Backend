@@ -234,7 +234,7 @@ def({ slug: 'rg-min-days-bouquets', topic: 'mixed-patterns', sub: 'mixed-pattern
   wrong: PY('    n, m, k = int(data[0]), int(data[1]), int(data[2])\n    a = list(map(int, data[3:3 + n]))\n    if m * k > n:\n        print(-1)\n        return\n    s = sorted(a)\n    print(s[m * k - 1])') });
 
 // practice-pool addition (sliding-window had only one approvable internal practice coding question)
-def({ slug: 'rg-longest-sum-at-most-k', pool: 'practice', topic: 'sliding-window', sub: 'sliding-window.variable-window', patterns: ['variable-window', 'two-pointers'], diff: 'Medium', score: 5, minutes: 18, title: 'Longest Subarray With Sum At Most K',
+def({ slug: 'rg-longest-sum-at-most-k', pool: 'practice', topic: 'sliding-window', sub: 'sliding-window.variable-window', patterns: ['variable-window', 'same-direction-pointers'], diff: 'Medium', score: 5, minutes: 18, title: 'Longest Subarray With Sum At Most K',
   description: 'Given an array of positive integers and a limit k, find the length of the longest contiguous subarray whose sum is at most k. If even a single element exceeds k, the answer is 0.',
   inputFormat: 'Line 1: n k. Line 2: n positive integers.', outputFormat: 'A single integer: the length of the longest valid subarray.',
   constraints: ['1 <= n <= 100000', '1 <= a[i] <= 10^9', '1 <= k <= 10^14'], explanations: ['The subarray [1, 2, 3] has sum 6 and length 3.', 'Every element is larger than k, so no subarray qualifies.'],
