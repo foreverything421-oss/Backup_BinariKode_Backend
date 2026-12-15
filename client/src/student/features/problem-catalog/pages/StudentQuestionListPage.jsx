@@ -368,16 +368,19 @@ const StudentQuestionListPage = () => {
   const uid = user?._id || user?.id || '';
   const requested = searchParams.get('tab');
   // Learning Path is only offered when the server reports it enabled for this student.
-  const [learningEnabled, setLearningEnabled] = useState(false);
-  const [stateLoaded, setStateLoaded] = useState(false);
+  // The last known answer is cached per student, so the right tabs/page render immediately (no All Problems -> Learning Path flip).
+  const cacheKey = `learningRollout:v1:${uid}`;
+  const cached = (() => { try { return localStorage.getItem(cacheKey); } catch { return null; } })();
+  const [learningEnabled, setLearningEnabled] = useState(cached === '1');
+  const [stateLoaded, setStateLoaded] = useState(cached !== null);
   useEffect(() => {
     let alive = true;
     learningService.getState()
-      .then((res) => { if (alive) setLearningEnabled(Boolean(res.data?.data?.rolloutEnabled)); })
+      .then((res) => { const on = Boolean(res.data?.data?.rolloutEnabled); if (alive) setLearningEnabled(on); try { localStorage.setItem(cacheKey, on ? '1' : '0'); } catch { /* storage unavailable */ } })
       .catch(() => { if (alive) setLearningEnabled(false); })
       .finally(() => { if (alive) setStateLoaded(true); });
     return () => { alive = false; };
-  }, []);
+  }, [cacheKey]);
   const visibleTabs = learningEnabled ? TABS : TABS.filter((t) => t.id !== 'learning');
   const isValid = (id) => visibleTabs.some((t) => t.id === id);
 
@@ -391,7 +394,7 @@ const StudentQuestionListPage = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stateLoaded, requested, learningEnabled, uid]);
 
-  const tab = isValid(requested) ? requested : 'all';
+  const tab = !stateLoaded && requested === 'learning' ? 'learning' : isValid(requested) ? requested : 'all';
   // Remember the current view (tab and its filters) for next time.
   useEffect(() => {
     if (!stateLoaded || !requested || !uid) return;
@@ -428,7 +431,7 @@ const StudentQuestionListPage = () => {
         ))}
       </div>
 
-      {!stateLoaded && !requested ? <div className="p-6 text-sm text-stone-500">Loading…</div> : tab === 'learning' ? <LearningPathPanel /> : <ProblemList key={tab} tab={tab} />}
+      {!stateLoaded && (!requested || requested === 'learning') ? <div className="p-6 text-sm text-stone-500">Loading…</div> : tab === 'learning' ? <LearningPathPanel /> : <ProblemList key={tab} tab={tab} />}
     </div>
   );
 };
