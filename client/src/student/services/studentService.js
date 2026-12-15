@@ -8,6 +8,7 @@ export const studentService = {
   getDashboardMetrics: () => api.get('/student/dashboard/metrics'),
   getDashboardInsights: () => api.get('/student/dashboard/insights'),
   getQuestions: (params) => api.get('/questions', { params }),
+  getCompanies: () => api.get('/questions/companies'),
   getQuestion: (id) => api.get(`/questions/${id}`),
   runCode: (id, data) => api.post(`/questions/${id}/run`, data),
   submitCode: (id, data) => api.post(`/questions/${id}/submissions`, data),

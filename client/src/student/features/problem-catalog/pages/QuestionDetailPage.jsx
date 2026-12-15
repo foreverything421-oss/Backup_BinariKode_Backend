@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { studentService } from '@/student/services/studentService';
 import toast from 'react-hot-toast';
+import CompanyMarks from '../components/CompanyMarks';
 
 const QuestionDetailPage = () => {
   const { id } = useParams();
@@ -126,6 +127,10 @@ const QuestionDetailPage = () => {
               ))}
             </div>
           )}
+          {!question.isFaculty && question.companies?.length > 0 && <div className="mt-3 space-y-1">
+            <p className="text-xs text-stone-500 dark:text-stone-400">Reported company associations</p>
+            <CompanyMarks companies={question.companies} maxVisible={question.companies.length} />
+          </div>}
         </div>
 
         <div className="divider" />

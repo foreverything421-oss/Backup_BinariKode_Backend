@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { studentService } from '@/student/services/studentService';
 import VirtualizedQuestionList, { QuestionRowSkeleton } from '../components/VirtualizedQuestionList';
+import CompanyMarks from '../components/CompanyMarks';
 import { learningService } from '@/student/services/learningService';
 import LearningPathPanel from '@/student/features/learning/components/LearningPathPanel';
 import toast from 'react-hot-toast';
@@ -43,7 +44,21 @@ const ProblemList = ({ tab }) => {
   const [search, setSearch] = useState('');
   const [difficulty, setDifficulty] = useState('');
   const [selectedTag, setSelectedTag] = useState(initialTag);
+  const [companies, setCompanies] = useState([]);
+  const [companySearch, setCompanySearch] = useState('');
+  const [selectedCompanies, setSelectedCompanies] = useState(tab === 'all' ? (searchParams.get('companies') || '').split(',').filter(Boolean) : []);
   const source = tab === 'faculty' ? 'faculty' : '';   // Faculty Questions: institution-scoped; All Problems: everything accessible
+
+  useEffect(() => {
+    if (tab === 'all') setSelectedCompanies((searchParams.get('companies') || '').split(',').filter(Boolean));
+  }, [tab, searchParams]);
+
+  useEffect(() => {
+    if (tab !== 'all') return;
+    let active = true;
+    studentService.getCompanies().then(res => { if (active) setCompanies(res.data?.data?.companies || []); }).catch(() => {});
+    return () => { active = false; };
+  }, [tab]);
 
   const loadMoreRef = useRef(null);
   const isFetchingRef = useRef(false);
@@ -68,6 +83,16 @@ const ProblemList = ({ tab }) => {
       return next;
     });
   };
+  const toggleCompany = (slug) => {
+    const next = selectedCompanies.includes(slug) ? selectedCompanies.filter(s => s !== slug) : [...selectedCompanies, slug];
+    if (next.length > 8) return;
+    setSelectedCompanies(next);
+    setSearchParams(prev => {
+      const params = new URLSearchParams(prev);
+      if (next.length) params.set('companies', next.join(',')); else params.delete('companies');
+      return params;
+    });
+  };
 
   const fetchQuestions = useCallback(async (page = 1, append = false) => {
     if (append && isFetchingRef.current) return;
@@ -85,6 +110,7 @@ const ProblemList = ({ tab }) => {
         search: search || undefined,
         difficulty: difficulty || undefined,
         tag: selectedTag || undefined,
+        companies: tab === 'all' && selectedCompanies.length ? selectedCompanies.join(',') : undefined,
         source: source || undefined,
       };
       const res = await studentService.getQuestions(params);
@@ -105,7 +131,7 @@ const ProblemList = ({ tab }) => {
       setLoading(false);
       setLoadingMore(false);
     }
-  }, [difficulty, search, selectedTag, source]);
+  }, [difficulty, search, selectedTag, selectedCompanies, source, tab]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -150,6 +176,21 @@ const ProblemList = ({ tab }) => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {tab === 'all' && <details className="relative group">
+            <summary className="list-none cursor-pointer rounded-md border border-[#e0dbce] dark:border-[#292524] px-3 py-1.5 text-xs text-stone-700 dark:text-stone-200">
+              Companies {selectedCompanies.length ? `(${selectedCompanies.length})` : ''}
+            </summary>
+            <div className="absolute z-30 mt-1 w-64 max-h-72 overflow-auto rounded-lg border border-[#e0dbce] dark:border-[#292524] bg-white dark:bg-[#1c1917] p-2 shadow-lg">
+              <input aria-label="Search companies" value={companySearch} onChange={e => setCompanySearch(e.target.value)}
+                placeholder="Search companies" className="input w-full mb-2 text-xs" />
+              {companies.filter(c => c.name.toLowerCase().includes(companySearch.toLowerCase())).map(c =>
+                <label key={c.slug} className="flex items-center gap-2 px-1 py-1 cursor-pointer text-xs">
+                  <input type="checkbox" checked={selectedCompanies.includes(c.slug)} onChange={() => toggleCompany(c.slug)} />
+                  <CompanyMarks companies={[c]} maxVisible={1} />
+                </label>)}
+              {!companies.length && <span className="text-xs text-stone-500">No verified company tags yet.</span>}
+            </div>
+          </details>}
           {/* Topic Dropdown Filter */}
           <div className="relative flex items-center">
             <Tag size={13} className="absolute left-2.5 text-stone-400 dark:text-stone-500 pointer-events-none" />
@@ -199,7 +240,7 @@ const ProblemList = ({ tab }) => {
       </div>
 
       {/* Active Filter Chips (if any filter is selected) */}
-      {(selectedTag || difficulty || search) && (
+      {(selectedTag || difficulty || search || selectedCompanies.length > 0) && (
         <div className="flex items-center gap-2 flex-wrap text-xs font-ibm-mono">
           <span className="text-stone-500 dark:text-stone-400 text-[11px]">Active Filters:</span>
           {selectedTag && (
@@ -228,6 +269,10 @@ const ProblemList = ({ tab }) => {
               </button>
             </span>
           )}
+          {selectedCompanies.map(slug => <button key={slug} type="button" onClick={() => toggleCompany(slug)}
+            className="px-2 py-0.5 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-200 text-xs">
+            {companies.find(c => c.slug === slug)?.name || slug} ×
+          </button>)}
           {search && (
             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 border border-stone-300 dark:border-stone-700 text-xs">
               Query: &quot;{search}&quot;
@@ -247,6 +292,8 @@ const ProblemList = ({ tab }) => {
               handleTagChange('');
               setDifficulty('');
               setSearch('');
+              setSelectedCompanies([]);
+              setSearchParams(prev => { const next = new URLSearchParams(prev); next.delete('companies'); return next; });
             }}
             className="text-[11px] text-stone-500 hover:text-stone-800 dark:hover:text-stone-200 underline ml-1 cursor-pointer"
           >

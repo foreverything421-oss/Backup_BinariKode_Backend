@@ -3,6 +3,7 @@ import api from '@/shared/services/api';
 export const learningService = {
   getState: () => api.get('/student/learning/state'),
   submitOnboarding: (data) => api.post('/student/learning/onboarding', data),
+  updateTargetCompanies: (data) => api.patch('/student/learning/preferences/companies', data),
   generateRoadmap: () => api.post('/student/learning/roadmap/generate'),
   getDailyPlan: (regenerate = false) => api.get('/student/learning/daily-plan', { params: regenerate ? { regenerate: 'true' } : undefined }),
   getDueRevisions: () => api.get('/student/learning/revisions/due'),

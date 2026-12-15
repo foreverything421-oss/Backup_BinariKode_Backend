@@ -6,6 +6,9 @@ import {
 import toast from 'react-hot-toast';
 import { learningService } from '@/student/services/learningService';
 import LevelBadge from '@/shared/components/LevelBadge';
+import { studentService } from '@/student/services/studentService';
+import CompanyMarks from '@/student/features/problem-catalog/components/CompanyMarks';
+import CompanyPreferencePicker from './CompanyPreferencePicker';
 
 const LEVEL_NAMES = { beginner: 'Beginner (Newbie)', intermediate: 'Intermediate', advanced: 'Advanced (Pro)' };
 const TIME_OPTIONS = [30, 45, 60, 90, 120];
@@ -50,14 +53,19 @@ const Select = ({ label, value, onChange, children }) => (
   </label>
 );
 
-const OnboardingForm = ({ state, onDone }) => {
+const OnboardingForm = ({ state, onDone, companies }) => {
   const navigate = useNavigate();
   const [saving, setSaving] = useState(false);
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata';
   const [form, setForm] = useState({
     selectedLevel: state.selectedLevel || 'beginner', preferredLanguage: state.preferredLanguage || 'python',
     programmingExperience: state.programmingExperience || 'some', dailyStudyMinutes: state.dailyStudyMinutes || 45, timezone: state.timezone || tz,
+    targetCompanies: [],
   });
+  useEffect(() => {
+    const current = companies.filter(c => (state.targetCompanyIds || []).some(id => String(id) === String(c._id))).map(c => c.slug);
+    if (current.length) setForm(f => f.targetCompanies.length ? f : { ...f, targetCompanies: current });
+  }, [companies, state.targetCompanyIds]);
   const minutes = TIME_OPTIONS.includes(Number(form.dailyStudyMinutes)) ? TIME_OPTIONS : [...TIME_OPTIONS, Number(form.dailyStudyMinutes)].sort((a, b) => a - b);
 
   const submit = async (e) => {
@@ -104,12 +112,32 @@ const OnboardingForm = ({ state, onDone }) => {
           {minutes.map((m) => <option key={m} value={m}>{m} minutes</option>)}
         </Select>
       </div>
+      <CompanyPreferencePicker companies={companies} selected={form.targetCompanies}
+        onChange={targetCompanies => setForm(f => ({ ...f, targetCompanies }))} />
       <div className="flex items-center justify-between">
         <span className="text-[11px] text-stone-500 font-ibm-mono">Timezone: {form.timezone}</span>
         <button type="submit" disabled={saving} className="btn-primary btn-sm">{saving ? 'Saving…' : 'Save and start diagnostic'}</button>
       </div>
     </form>
   );
+};
+
+const CompanyPreferenceEditor = ({ state, companies, onDone }) => {
+  const [selected, setSelected] = useState(() => companies.filter(c => (state.targetCompanyIds || []).some(id => String(id) === String(c._id))).map(c => c.slug));
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    setSelected(companies.filter(c => (state.targetCompanyIds || []).some(id => String(id) === String(c._id))).map(c => c.slug));
+  }, [companies, state.targetCompanyIds]);
+  const save = async () => {
+    setSaving(true);
+    try { await learningService.updateTargetCompanies({ targetCompanies: selected, expectedVersion: state.stateVersion });
+      toast.success('Company preferences saved. Update your plan to apply them.'); await onDone(); }
+    catch (err) { toast.error(err.response?.data?.message || 'Could not save company preferences.'); }
+    finally { setSaving(false); }
+  };
+  return <Section title="Target companies" right={<button type="button" disabled={saving} onClick={save} className="btn-secondary btn-sm">{saving ? 'Saving…' : 'Save preferences'}</button>}>
+    <CompanyPreferencePicker companies={companies} selected={selected} onChange={setSelected} />
+  </Section>;
 };
 
 const LearningPathPanel = ({ onUnavailable }) => {
@@ -121,6 +149,7 @@ const LearningPathPanel = ({ onUnavailable }) => {
   const [revisions, setRevisions] = useState(0);
   const [open, setOpen] = useState({});
   const [busy, setBusy] = useState('');
+  const [companyOptions, setCompanyOptions] = useState([]);
 
   const load = useCallback(async () => {
     try {
@@ -134,6 +163,12 @@ const LearningPathPanel = ({ onUnavailable }) => {
     } catch { setStatus('error'); }
   }, [onUnavailable]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (status !== 'ready') return;
+    let active = true;
+    studentService.getCompanies().then(res => { if (active) setCompanyOptions(res.data?.data?.companies || []); }).catch(() => {});
+    return () => { active = false; };
+  }, [status]);
 
   const startAssessment = async (payload, key) => {
     setBusy(key);
@@ -185,7 +220,7 @@ const LearningPathPanel = ({ onUnavailable }) => {
             <button type="button" onClick={() => navigate('/student/learning/assessment')} className="btn-primary btn-sm inline-flex items-center gap-1.5"><PlayCircle size={14} /> Resume</button>
           </div>
         )}
-        {!activeAttempt && <OnboardingForm state={state} onDone={load} />}
+        {!activeAttempt && <OnboardingForm state={state} onDone={load} companies={companyOptions} />}
       </div>
     );
   }
@@ -226,6 +261,8 @@ const LearningPathPanel = ({ onUnavailable }) => {
         </div>
       </Section>
 
+      <CompanyPreferenceEditor state={state} companies={companyOptions} onDone={load} />
+
       <Section title="Today's practice plan" right={
         <button type="button" onClick={rebuildPlan} disabled={busy === 'plan'} className="btn-secondary btn-sm inline-flex items-center gap-1.5"><RefreshCw size={13} className={busy === 'plan' ? 'animate-spin' : ''} /> Update plan</button>}>
         {tasks.length ? (
@@ -244,6 +281,7 @@ const LearningPathPanel = ({ onUnavailable }) => {
                   <div className="min-w-0 flex-1">
                     <div className={`text-sm font-medium truncate ${t.status === 'completed' ? 'line-through text-stone-500' : 'text-stone-900 dark:text-stone-100'}`}>{t.title}</div>
                     <div className="text-[11px] text-stone-500 dark:text-stone-400">{t.reason} · <Clock size={10} className="inline -mt-0.5" /> ~{t.estimatedMinutes} min</div>
+                    {t.kind !== 'assessment' && <CompanyMarks companies={t.companies} maxVisible={2} />}
                   </div>
                   {t.status !== 'completed' && (t.assessmentRef
                     ? <button type="button" disabled={busy === t.taskId} onClick={() => startAssessment(t.assessmentRef, t.taskId)} className="btn-primary btn-sm">Start</button>
@@ -280,6 +318,7 @@ const LearningPathPanel = ({ onUnavailable }) => {
                         <div key={a._id || a.questionId} className="flex items-center gap-2 text-xs">
                           {a.status === 'completed' ? <CheckCircle2 size={14} className="text-emerald-600" /> : <Circle size={14} className="text-stone-400" />}
                           <span className="flex-1 truncate text-stone-800 dark:text-stone-200">{a.title}</span>
+                          <CompanyMarks companies={a.companies} maxVisible={2} />
                           <span className="text-stone-500 capitalize">{a.difficulty}</span>
                           <Link to={`/student/questions/${a.questionId}`} className="text-amber-700 dark:text-amber-400 font-semibold">Open</Link>
                         </div>

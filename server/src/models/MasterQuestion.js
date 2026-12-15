@@ -72,6 +72,14 @@ const mcqSchema = new mongoose.Schema({
   explanation: { type: String, default: '' },
 }, { _id: false });
 
+const companyAssociationSchema = new mongoose.Schema({
+  companyId: { type: mongoose.Schema.Types.ObjectId, ref: 'Company', required: true },
+  source: { type: String, enum: ['reported_historical'], required: true },
+  sourceReference: { type: String, required: true, maxlength: 500 },
+  sourceReferences: { type: [String], default: [] },
+  observedAt: { type: Date, required: true },
+}, { _id: false, strict: 'throw' });
+
 const masterQuestionSchema = new mongoose.Schema({
   masterQuestionId: {
     type: String,
@@ -119,6 +127,10 @@ const masterQuestionSchema = new mongoose.Schema({
     type: [String],
     default: [],
   },
+  companyAssociations: { type: [companyAssociationSchema], default: [], validate: {
+    validator: rows => new Set((rows || []).map(row => String(row.companyId))).size === (rows || []).length,
+    message: 'Duplicate company association',
+  } },
   learning: { type: learningSchema, default: undefined },
   provenance: { type: provenanceSchema, default: undefined },
   inputFormat: { type: String, default: '' },
@@ -178,6 +190,8 @@ const masterQuestionSchema = new mongoose.Schema({
   },
   aliasIds: { type: [String], default: [] },
 }, { timestamps: true });
+
+masterQuestionSchema.index({ 'companyAssociations.companyId': 1, status: 1, accessClass: 1 });
 
 masterQuestionSchema.pre('validate', function () {
   if (this.learning?.pool === 'reserved_assessment') this.accessClass = 'reserved_assessment';

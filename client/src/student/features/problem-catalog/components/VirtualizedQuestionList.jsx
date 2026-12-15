@@ -3,8 +3,9 @@ import { Link } from 'react-router-dom';
 import { Bookmark, CheckCircle2, AlertCircle, ArrowRight } from 'lucide-react';
 
 import { useSolveLater } from '../../solve-later/hooks/useSolveLater';
+import CompanyMarks from './CompanyMarks';
 
-const ROW_HEIGHT = 76;
+const ROW_HEIGHT = 92;
 const OVERSCAN = 6;
 
 export const QuestionRowSkeleton = ({ count = 8 }) => (
@@ -12,7 +13,7 @@ export const QuestionRowSkeleton = ({ count = 8 }) => (
     {Array.from({ length: count }).map((_, idx) => (
       <div
         key={idx}
-        className="h-[76px] px-4 sm:px-5 flex items-center justify-between gap-4 animate-pulse"
+        className="h-[92px] px-4 sm:px-5 flex items-center justify-between gap-4 animate-pulse"
       >
         <div className="w-10 flex justify-center shrink-0">
           <div className="w-4 h-4 rounded-full bg-stone-200 dark:bg-stone-800" />
@@ -151,7 +152,7 @@ const VirtualizedQuestionList = ({
             return (
               <div
                 key={q._id}
-                className="h-[76px] px-4 sm:px-5 flex items-center justify-between gap-4 hover:bg-amber-50/40 dark:hover:bg-[#1c1917]/60 transition-colors group"
+                className="h-[92px] px-4 sm:px-5 flex items-center justify-between gap-4 hover:bg-amber-50/40 dark:hover:bg-[#1c1917]/60 transition-colors group"
               >
                 <div className="w-10 text-center shrink-0">
                   {getUserStatusIcon(q.userStatus)}
@@ -190,6 +191,7 @@ const VirtualizedQuestionList = ({
                       })}
                     </div>
                   )}
+                  {!q.isFaculty && <div className="mt-1"><CompanyMarks companies={q.companies} maxVisible={2} /></div>}
                 </div>
 
                 <div className="w-20 shrink-0 hidden sm:block">
