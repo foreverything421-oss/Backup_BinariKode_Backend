@@ -16,4 +16,11 @@ router.put('/:key', asyncHandler(async (req, res) => res.json(new ApiResponse(20
 router.post('/curricula/:blueprintId/publish', asyncHandler(async (req, res) =>
   res.json(new ApiResponse(200, await publishCurriculumVersion(req.params.blueprintId, actor(req)), 'Curriculum published.'))));
 
+
+// Content review (same super-admin guard as above)
+const review = require('../services/contentReview.service');
+router.get('/review/items', asyncHandler(async (req, res) => res.json(new ApiResponse(200, await review.list(req.query)))));
+router.get('/review/items/:kind/:id', asyncHandler(async (req, res) => res.json(new ApiResponse(200, await review.detail(req.params.kind, req.params.id)))));
+router.post('/review/approve', asyncHandler(async (req, res) => res.json(new ApiResponse(200, await review.approve(req.body || {}, actor(req)), 'Review recorded.'))));
+
 module.exports = router;

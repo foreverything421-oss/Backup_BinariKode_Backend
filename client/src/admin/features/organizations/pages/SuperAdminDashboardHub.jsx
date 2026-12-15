@@ -11,6 +11,7 @@ import CreateOrganizationModal from '../components/CreateOrganizationModal';
 import PlatformTelemetryView from '../components/PlatformTelemetryView';
 import PlatformAuditLogsView from '../components/PlatformAuditLogsView';
 import FeatureManagementView from '../components/FeatureManagementView';
+import ContentReviewView from '../components/ContentReviewView';
 import { TableRowsSkeleton } from '@/shared/components/DashboardSkeletons';
 import toast from 'react-hot-toast';
 
@@ -372,6 +373,18 @@ export const SuperAdminDashboardHub = ({ onSwitchToCampusView }) => {
         </button>
 
         <button
+          onClick={() => setActiveTab('content_review')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+            activeTab === 'content_review'
+              ? 'bg-amber-500 text-stone-900 shadow-sm'
+              : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-900'
+          }`}
+        >
+          <FileText size={15} />
+          <span>Content Review</span>
+        </button>
+
+        <button
           onClick={() => setActiveTab('features')}
           className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
             activeTab === 'features'
@@ -477,6 +490,7 @@ export const SuperAdminDashboardHub = ({ onSwitchToCampusView }) => {
         <PlatformTelemetryView overview={overview} onRefreshOverview={refreshOverviewSilent} />
       )}
 
+      {activeTab === 'content_review' && <ContentReviewView />}
       {activeTab === 'features' && <FeatureManagementView colleges={colleges} />}
 
       {/* View: Audit & Security Logs */}

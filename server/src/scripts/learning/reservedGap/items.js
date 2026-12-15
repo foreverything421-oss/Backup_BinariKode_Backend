@@ -12,22 +12,22 @@ const starter = title => ({
 function build() {
   const out = [];
   for (const d of defs) {
-    const f = path.join(dir, 'reserved-gap', d.slug + '.json'); const b = JSON.parse(fs.readFileSync(f, 'utf8'));
+    const f = path.join(dir, 'reserved-gap', d.slug + '.json'); const b = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null; if (!b) continue;
     if (!b.ok) throw Error(`${d.slug}: build not ok`);
     const topic = taxonomy.topics.find(t => t.id === d.topic), sub = topic.subtopics.find(s => s.id === d.sub);
     if (!sub) throw Error(`${d.slug}: unknown subtopic ${d.sub}`);
-    const foundation = topic.stage === 'foundation';
+    const foundation = topic.stage === 'foundation', practice = d.pool === 'practice';
     const cases = b.cases.map((c, i) => ({ input: c.input, expectedOutput: c.expectedOutput, disclosure: i < 2 ? 'public_sample' : i < 5 ? 'debugging' : 'protected', isHidden: i >= 2 }));
     out.push({
       masterQuestionId: `mq_${d.slug}`, kind: 'programming', title: d.title, slug: d.slug, description: d.description,
-      inputFormat: d.inputFormat, outputFormat: d.outputFormat, constraints: d.constraints, difficulty: d.diff, status: 'draft', isAssessmentOnly: true,
+      inputFormat: d.inputFormat, outputFormat: d.outputFormat, constraints: d.constraints, difficulty: d.diff, status: 'draft', isAssessmentOnly: !practice,
       visibility: { scope: 'college', departmentIds: [] }, sourceType: 'master_generated', originReference: `reservedGap/defs.js:${d.slug}`,
       supportedLanguages: ['java', 'cpp', 'c', 'python'],
       provenance: { source: 'original_binarikode', license: 'internal_original', evidenceReference: `repository:reservedGap/defs.js#${d.slug}`, reviewStatus: 'pending' },
       learning: { taxonomyVersion: 1, level: topic.level, stage: topic.stage, primaryTopicId: d.topic, secondaryTopicIds: [], subtopicIds: [d.sub], objectiveIds: [sub.objectiveId],
         patternIds: d.patterns, prerequisiteIds: [], difficultyScore: d.score, estimatedTimeMinutes: d.minutes,
-        usage: foundation ? ['diagnostic-assessment', 'foundation-assessment', 'topic-assessment'] : ['diagnostic-assessment', 'topic-assessment', 'promotion-assessment'],
-        pool: 'reserved_assessment', reviewStatus: 'draft' },
+        usage: practice ? [foundation ? 'foundation-learning' : 'core-learning', 'additional-practice', 'revision'] : foundation ? ['diagnostic-assessment', 'foundation-assessment', 'topic-assessment'] : ['diagnostic-assessment', 'topic-assessment', 'promotion-assessment'],
+        pool: practice ? 'public_practice' : 'reserved_assessment', reviewStatus: 'draft' },
       starterCode: starter(d.title),
       referenceSolutions: { python: d.py, java: d.java, cpp: d.cpp, c: d.c, version: '1' },
       extraWrongSolutions: { python: [{ name: 'plausible-but-wrong', code: d.wrong }] },

@@ -63,8 +63,8 @@ const FeatureCard = ({ feature, colleges, onChanged }) => {
         )}
         {readiness.topics && (
           <details className="mt-3 text-xs"><summary className="cursor-pointer font-semibold">Assessment pool coverage by topic ({readiness.topics.filter(t => t.reservedMcq >= readiness.minimums.reservedMcq && t.reservedCoding >= readiness.minimums.reservedCoding && t.practiceCoding >= readiness.minimums.practiceCoding).length}/{readiness.topics.length} ready)</summary>
-            <table className="w-full mt-2"><thead><tr className="text-left text-stone-500"><th>Topic</th><th>Reserved MCQ</th><th>Reserved coding</th><th>Practice coding</th></tr></thead>
-              <tbody>{readiness.topics.map(t => <tr key={t.topicId} className="border-t border-stone-200 dark:border-stone-800"><td className="py-1">{t.topicId}</td><td>{t.reservedMcq}</td><td>{t.reservedCoding}</td><td>{t.practiceCoding}</td></tr>)}</tbody></table>
+            <table className="w-full mt-2"><thead><tr className="text-left text-stone-500"><th>Topic</th><th>Reserved MCQ</th><th>Reserved coding</th><th>Practice coding</th><th>Short by (MCQ / reserved coding / practice)</th><th>Pending review</th></tr></thead>
+              <tbody>{readiness.topics.map(t => <tr key={t.topicId} className="border-t border-stone-200 dark:border-stone-800"><td className="py-1">{t.topicId}</td><td>{t.reservedMcq}</td><td>{t.reservedCoding}</td><td>{t.practiceCoding}</td><td className={t.shortage.reservedMcq || t.shortage.reservedCoding || t.shortage.practiceCoding ? 'text-red-600' : 'text-emerald-600'}>{t.shortage.reservedMcq} / {t.shortage.reservedCoding} / {t.shortage.practiceCoding}</td><td>{t.pendingReview.reservedMcq} / {t.pendingReview.reservedCoding} / {t.pendingReview.practiceCoding}</td></tr>)}</tbody></table>
           </details>
         )}
       </div>

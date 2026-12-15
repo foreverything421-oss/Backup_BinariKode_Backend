@@ -30,6 +30,10 @@ export const platformService = {
   updateFeature: async (key, body) => (await api.put(`/platform/features/${key}`, body)).data,
   publishCurriculum: async (blueprintId) => (await api.post(`/platform/features/curricula/${blueprintId}/publish`)).data,
 
+  listReviewItems: async (params) => (await api.get('/platform/features/review/items', { params })).data,
+  getReviewItem: async (kind, id) => (await api.get(`/platform/features/review/items/${kind}/${encodeURIComponent(id)}`)).data,
+  approveReview: async (body) => (await api.post('/platform/features/review/approve', body)).data,
+
   getAuditLogs: async (params = {}) => {
     const res = await api.get('/platform/analytics/audit-logs', { params });
     return res.data;
