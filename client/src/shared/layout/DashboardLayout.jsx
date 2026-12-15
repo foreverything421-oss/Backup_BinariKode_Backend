@@ -16,6 +16,10 @@ const DashboardLayout = ({ children }) => {
   const navOpen = openOn === location.pathname;
   const setNavOpen = useCallback((v) => setOpenOn(v ? location.pathname : null), [location.pathname]);
   const closeNav = useCallback(() => setOpenOn(null), []);
+  // Desktop: the sidebar can be hidden to give the page full width; the choice is remembered.
+  const [collapsed, setCollapsed] = useState(() => { try { return localStorage.getItem('sidebarCollapsed:v1') === '1'; } catch { return false; } });
+  const setCollapsedPersist = useCallback((v) => { setCollapsed(v); try { localStorage.setItem('sidebarCollapsed:v1', v ? '1' : '0'); } catch { /* storage unavailable */ } }, []);
+  const onMenuClick = () => { if (collapsed && window.matchMedia('(min-width: 1024px)').matches) setCollapsedPersist(false); else setNavOpen(true); };
 
   // While the drawer is open: lock body scroll and allow Escape to close
   useEffect(() => {
@@ -40,11 +44,11 @@ const DashboardLayout = ({ children }) => {
 
   return (
     <div className="min-h-screen bg-[#f6f4ee] dark:bg-[#09090b] text-stone-900 dark:text-stone-100 font-ibm-sans transition-colors duration-150">
-      <Sidebar open={navOpen} onClose={closeNav} />
-      <Navbar onMenuClick={() => setNavOpen(true)} menuOpen={navOpen} />
+      <Sidebar open={navOpen} onClose={closeNav} collapsed={collapsed} onCollapse={() => { if (window.matchMedia('(min-width: 1024px)').matches) setCollapsedPersist(true); }} />
+      <Navbar onMenuClick={onMenuClick} menuOpen={navOpen} collapsed={collapsed} />
       <NotificationPermissionPrompt />
       {/* Main content — offset by sidebar width on desktop only */}
-      <main className="lg:ml-[260px] pt-16 min-h-screen min-w-0">
+      <main className={`${collapsed ? 'lg:ml-0' : 'lg:ml-[260px]'} pt-16 min-h-screen min-w-0 transition-[margin] duration-200`}>
         <div className="p-3 sm:p-4 lg:p-6 max-w-7xl mx-auto min-w-0">
           {children}
         </div>

@@ -10,20 +10,20 @@ const getPageTitle = (pathname) => {
   return last.charAt(0).toUpperCase() + last.slice(1).replace(/-/g, ' ');
 };
 
-const Navbar = ({ onMenuClick, menuOpen = false }) => {
+const Navbar = ({ onMenuClick, menuOpen = false, collapsed = false }) => {
   const { user } = useAuth();
   const location = useLocation();
   const title = getPageTitle(location.pathname);
 
   return (
-    <header className="fixed top-0 left-0 lg:left-[260px] right-0 h-16 bg-white/95 dark:bg-[#141210]/95 border-b border-[#e0dbce] dark:border-[#292524] z-30 backdrop-blur-md flex items-center justify-between gap-2 px-3 sm:px-6 font-ibm-sans shadow-2xs transition-colors duration-150">
+    <header className={`fixed top-0 left-0 ${collapsed ? 'lg:left-0' : 'lg:left-[260px]'} right-0 h-16 bg-white/95 dark:bg-[#141210]/95 border-b border-[#e0dbce] dark:border-[#292524] z-30 backdrop-blur-md flex items-center justify-between gap-2 px-3 sm:px-6 font-ibm-sans shadow-2xs transition-colors duration-150`}>
       <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
         <button
           type="button"
           onClick={onMenuClick}
           aria-label="Open navigation menu"
           aria-expanded={menuOpen}
-          className="lg:hidden -ml-1 p-2 rounded-lg text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer flex-shrink-0"
+          className={`${collapsed ? '' : 'lg:hidden'} -ml-1 p-2 rounded-lg text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer flex-shrink-0`}
         >
           <Menu size={20} />
         </button>
