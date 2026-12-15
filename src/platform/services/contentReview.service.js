@@ -19,7 +19,7 @@ async function recordsFor(ids) {
 }
 function assess(d, recs, actorId = new mongoose.Types.ObjectId()) { // placeholder reviewer: evaluates "would this be eligible once reviewed"
   const blockers = [];
-  if (!internal(d)) blockers.push('provenance_not_internal_original (cannot be approved here)');
+  if (!internal(d)) return { blockers: ['provenance_not_internal_original (cannot be approved here)'], eligible: false, alreadyReviewed: d.provenance?.reviewStatus === 'reviewed' };
   if (d.provenance?.reviewStatus === 'reviewed') return { blockers, eligible: blockers.length === 0, alreadyReviewed: true };
   const el = evaluatePublicationEligibility(asReviewed(d, actorId, new Date()), recs || [], { allowDraftCandidate: true, coverageTargets: true });
   blockers.push(...el.blockers);
@@ -28,26 +28,59 @@ function assess(d, recs, actorId = new mongoose.Types.ObjectId()) { // placehold
 const counts = d => { const t = d.testCases || []; return { publicSample: t.filter(x => x.disclosure === 'public_sample').length, hidden: t.filter(x => x.disclosure !== 'public_sample').length }; };
 const validation = recs => ({ languages: recs.length, passed: recs.filter(r => r.validationStatus === 'locally_execution_validated').length, methods: [...new Set(recs.map(r => r.independentVerification?.method).filter(Boolean))] });
 
-async function list({ kind = 'programming', level, topic, reviewStatus = 'pending', page = 1, limit = 25 } = {}) {
-  limit = Math.min(Math.max(Number(limit) || 25, 1), 50); page = Math.max(Number(page) || 1, 1);
+const enc = v => Buffer.from(JSON.stringify(v)).toString('base64url');
+const dec = c => { try { const v = JSON.parse(Buffer.from(String(c), 'base64url').toString()); return Array.isArray(v) && v.length === 2 ? v : null; } catch { return null; } };
+const lessonRow = l => ({ id: l.lessonId, kind: 'lesson', title: l.title, topic: l.topicId, level: l.level, status: l.status, version: l.version, reviewStatus: l.provenance?.reviewStatus,
+  provenance: { source: l.provenance?.source, license: l.provenance?.license }, blockers: l.provenance?.license === 'internal_original' ? [] : ['provenance_not_internal_original (cannot be approved here)'],
+  approvable: l.provenance?.license === 'internal_original' && l.provenance?.reviewStatus === 'pending' });
+const mqRow = (d, recs) => { const a = assess(d, recs); return { id: d.masterQuestionId, kind: d.kind, title: d.title, difficulty: d.difficulty, topic: d.learning.primaryTopicId, level: d.learning.level,
+  pool: d.learning.pool, status: d.status, publicationState: d.publicationState, reviewStatus: d.provenance?.reviewStatus, version: d.version,
+  provenance: { source: d.provenance?.source, license: d.provenance?.license }, tests: d.kind === 'programming' ? counts(d) : undefined, validation: d.kind === 'programming' ? validation(recs || []) : undefined,
+  blockers: a.blockers, approvable: a.eligible && !a.alreadyReviewed }; };
+
+/** Keyset (cursor) query over one content type. Sort key: topic, then id. */
+function pageQuery({ kind = 'programming', level, topic, reviewStatus = 'pending', cursor, internalOnly = false }) {
+  const c = cursor ? dec(cursor) : null;
   if (kind === 'lesson') {
-    const q = { ...(level && { level }), ...(topic && { topicId: topic }), 'provenance.reviewStatus': reviewStatus };
-    const [rows, total] = await Promise.all([LES().find(q, { projection: { lessonId: 1, title: 1, topicId: 1, level: 1, status: 1, version: 1, provenance: 1 } }).sort({ topicId: 1, lessonId: 1 }).skip((page - 1) * limit).limit(limit).toArray(), LES().countDocuments(q)]);
-    return { total, page, limit, rows: rows.map(l => ({ id: l.lessonId, kind: 'lesson', title: l.title, topic: l.topicId, level: l.level, status: l.status, version: l.version, reviewStatus: l.provenance?.reviewStatus,
-      provenance: { source: l.provenance?.source, license: l.provenance?.license }, blockers: l.provenance?.license === 'internal_original' ? [] : ['provenance_not_internal_original (cannot be approved here)'], approvable: l.provenance?.license === 'internal_original' && l.provenance?.reviewStatus === 'pending' })) };
+    const q = { ...(level && { level }), ...(topic && { topicId: topic }), 'provenance.reviewStatus': reviewStatus, ...(internalOnly && { 'provenance.license': 'internal_original' }) };
+    const page = c ? { $or: [{ topicId: { $gt: c[0] } }, { topicId: c[0], lessonId: { $gt: c[1] } }] } : null;
+    return { coll: LES(), base: q, q: page ? { $and: [q, page] } : q, sort: { topicId: 1, lessonId: 1 }, proj: { lessonId: 1, title: 1, topicId: 1, level: 1, status: 1, version: 1, provenance: 1 }, key: l => [l.topicId, l.lessonId], map: l => lessonRow(l), lesson: true };
   }
-  const q = { 'learning.primaryTopicId': { $exists: true }, kind: kind === 'mcq' ? 'mcq' : 'programming', 'provenance.reviewStatus': reviewStatus,
+  const q = { 'learning.primaryTopicId': { $exists: true }, kind: kind === 'mcq' ? 'mcq' : 'programming', 'provenance.reviewStatus': reviewStatus, ...(internalOnly && { 'provenance.source': 'original_binarikode', 'provenance.license': 'internal_original' }),
     ...(level && { 'learning.level': level }), ...(topic && { 'learning.primaryTopicId': topic }) };
-  const [docs, total] = await Promise.all([MQ().find(q, { projection: { 'referenceSolutions': 0 } }).sort({ 'learning.primaryTopicId': 1, masterQuestionId: 1 }).skip((page - 1) * limit).limit(limit).toArray(), MQ().countDocuments(q)]);
-  const recs = await recordsFor(docs.map(d => d.masterQuestionId));
-  return { total, page, limit, rows: docs.map(d => { const a = assess(d, recs.get(d.masterQuestionId)); return { id: d.masterQuestionId, kind: d.kind, title: d.title, difficulty: d.difficulty, topic: d.learning.primaryTopicId, level: d.learning.level,
-    pool: d.learning.pool, status: d.status, publicationState: d.publicationState, reviewStatus: d.provenance?.reviewStatus, version: d.version,
-    provenance: { source: d.provenance?.source, license: d.provenance?.license }, tests: d.kind === 'programming' ? counts(d) : undefined, validation: d.kind === 'programming' ? validation(recs.get(d.masterQuestionId) || []) : undefined,
-    blockers: a.blockers, approvable: a.eligible && !a.alreadyReviewed } }) };
+  const page = c ? { $or: [{ 'learning.primaryTopicId': { $gt: c[0] } }, { 'learning.primaryTopicId': c[0], masterQuestionId: { $gt: c[1] } }] } : null;
+  return { coll: MQ(), base: q, q: page ? { $and: [q, page] } : q, sort: { 'learning.primaryTopicId': 1, masterQuestionId: 1 }, proj: { referenceSolutions: 0 }, key: d => [d.learning.primaryTopicId, d.masterQuestionId] };
 }
+async function fetchRows(pq, limit) {
+  const docs = await pq.coll.find(pq.q, { projection: pq.proj }).sort(pq.sort).limit(limit).toArray();
+  const recs = pq.lesson ? null : await recordsFor(docs.map(d => d.masterQuestionId));
+  const rows = docs.map(d => pq.lesson ? pq.map(d) : mqRow(d, recs.get(d.masterQuestionId)));
+  return { rows, last: docs.length ? pq.key(docs[docs.length - 1]) : null, full: docs.length === limit };
+}
+async function list(f = {}) {
+  const limit = Math.min(Math.max(Number(f.limit) || 40, 1), 100), pq = pageQuery(f);
+  const [{ rows, last, full }, total] = await Promise.all([fetchRows(pq, limit), f.cursor ? null : pq.coll.countDocuments(pq.base)]);
+  return { total, rows, nextCursor: full && last ? enc(last) : null };
+}
+/** Visits every item of the filtered dataset in bounded chunks (default 100). */
+async function iterate(f, fn, chunk = 100) {
+  let cursor = null;
+  for (;;) {
+    const pq = pageQuery({ ...f, cursor }); const { rows, last, full } = await fetchRows(pq, chunk);
+    if (rows.length) await fn(rows);
+    if (!full || !last) return; cursor = enc(last);
+  }
+}
+/** Counts by provenance for a filter without loading documents. */
+async function provenanceCounts(f) {
+  const pq = pageQuery(f); const field = pq.lesson ? 'provenance' : 'provenance';
+  const g = await pq.coll.aggregate([{ $match: pq.base }, { $group: { _id: { s: `$${field}.source`, l: `$${field}.license` }, n: { $sum: 1 } } }]).toArray();
+  return g.map(x => ({ key: `${x._id.s}/${x._id.l}`, n: x.n, internal: x._id.l === 'internal_original' && (pq.lesson || x._id.s === 'original_binarikode') }));
+}
+const countFilter = f => { const pq = pageQuery(f); return pq.coll.countDocuments(pq.base); };
 
 async function detail(kind, id) {
-  if (kind === 'lesson') { const l = await LES().findOne({ lessonId: id }); if (!l) throw new ApiError(404, 'Lesson not found.'); return { kind, lesson: l }; }
+  if (kind === 'lesson') { const l = await LES().findOne({ lessonId: id }); if (!l) throw new ApiError(404, 'Lesson not found.'); const row = lessonRow(l); return { kind, id, version: l.version, lesson: l, blockers: row.blockers, approvable: row.approvable }; }
   const d = await MQ().findOne({ masterQuestionId: id }); if (!d) throw new ApiError(404, 'Question not found.');
   const recs = (await recordsFor([id])).get(id) || [];
   const a = assess(d, recs);
@@ -59,9 +92,9 @@ async function detail(kind, id) {
 }
 
 /** items: [{ id, version }] — explicit, reviewed by the admin. Blocked items are left untouched and reported. */
-async function approve({ kind, items, note }, actor) {
+async function approve({ kind, items, note }, actor, { audit = true, maxItems = 200 } = {}) {
   if (!actor?._id || actor.role !== 'super_admin') throw new ApiError(403, 'Only super admins can record approvals.');
-  if (!Array.isArray(items) || !items.length || items.length > 200) throw new ApiError(400, 'Provide 1-200 explicitly selected items.');
+  if (!Array.isArray(items) || !items.length || items.length > maxItems) throw new ApiError(400, `Provide 1-${maxItems} explicitly selected items.`);
   if (typeof note !== 'string' || note.trim().length < 10) throw new ApiError(400, 'A review note (min 10 characters) describing what you reviewed is required.');
   const now = new Date(), results = [];
   const actorId = new mongoose.Types.ObjectId(String(actor._id));
@@ -77,6 +110,7 @@ async function approve({ kind, items, note }, actor) {
       }
       const d = await MQ().findOne({ masterQuestionId: it.id });
       if (!d) throw new Error('not_found'); if (d.version !== it.version) throw new Error('content_changed_since_viewed');
+      if (d.provenance?.reviewStatus === 'reviewed' && d.provenance?.reviewedVersion === d.version) { results.push({ id: it.id, approved: true, already: true }); continue; }
       if (d.provenance?.reviewStatus !== 'pending') throw new Error('not_pending');
       const a = assess(d, (await recordsFor([it.id])).get(it.id), actorId);
       if (!a.eligible) { results.push({ id: it.id, approved: false, blockers: a.blockers }); continue; }
@@ -89,8 +123,8 @@ async function approve({ kind, items, note }, actor) {
     } catch (e) { results.push({ id: it.id, approved: false, blockers: [e.message] }); }
   }
   const approved = results.filter(r => r.approved).map(r => r.id);
-  await AuditLog.create({ collegeId: null, actorId: actor._id, actorRole: 'super_admin', action: 'CONTENT_REVIEW_RECORDED', targetType: 'Content', targetId: null,
+  if (audit) await AuditLog.create({ collegeId: null, actorId: actor._id, actorRole: 'super_admin', action: 'CONTENT_REVIEW_RECORDED', targetType: 'Content', targetId: null,
     meta: { kind, requested: items.length, approved: approved.length, approvedIds: approved.slice(0, 200), note: note.trim().slice(0, 500) } });
   return { requested: items.length, approved: approved.length, results };
 }
-module.exports = { list, detail, approve, assess, recordsFor };
+module.exports = { list, iterate, countFilter, provenanceCounts, detail, approve, assess, recordsFor };
