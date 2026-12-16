@@ -120,10 +120,15 @@ function deriveMasterQuestionId(questionOrSlug) {
   return `mq_${slug}`;
 }
 
+// Whitespace-insensitive at line level (like LeetCode): CRLF/LF, spaces at line starts/ends, repeated spaces and blank lines at either end do not matter.
+function normalizeOutputText(raw) {
+  return String(raw ?? '').replace(/\r\n?/g, '\n').split('\n').map(line => line.trim().replace(/[ \t]+/g, ' ')).join('\n').trim();
+}
+
 function compareOutputs(actualRaw, expectedRaw, comparatorConfig = {}) {
   const cfg = normalizeComparatorConfig(comparatorConfig);
-  let actual = String(actualRaw ?? '').replace(/\r\n/g, '\n').trim();
-  let expected = String(expectedRaw ?? '').replace(/\r\n/g, '\n').trim();
+  let actual = normalizeOutputText(actualRaw);
+  let expected = normalizeOutputText(expectedRaw);
   if (!cfg.caseSensitive) {
     actual = actual.toLowerCase();
     expected = expected.toLowerCase();
@@ -225,5 +230,6 @@ module.exports = {
   computeSpecificationHash,
   deriveMasterQuestionId,
   compareOutputs,
+  normalizeOutputText,
   evaluateInstitutionCopyState,
 };
