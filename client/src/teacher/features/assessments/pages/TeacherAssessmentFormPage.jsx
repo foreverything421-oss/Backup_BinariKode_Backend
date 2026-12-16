@@ -3,7 +3,7 @@ import { useNavigate, useParams, Link } from 'react-router-dom';
 import {
   FileCheck, ArrowLeft, Shield, Clock,
   BookOpen, Plus, Check, Save,
-  RefreshCw, Search, RotateCcw, User, Globe, Building2, Users, X, Tag
+  RefreshCw, Search, RotateCcw, User, Globe, Building2, Users, X, Tag, GripVertical
 } from 'lucide-react';
 import { useAuth } from '@/auth/hooks/useAuth';
 import teacherService from '@/teacher/services/teacherService';
@@ -403,6 +403,14 @@ const AssessmentForm = ({ targetCollege }) => {
       const fixedPoints = getFixedDifficultyPoints(targetQ?.difficulty);
       return [...prev, { questionId: qId, points: fixedPoints }];
     });
+  };
+
+  // Drag a pinned question up or down to change the order students see
+  const [dragIndex, setDragIndex] = useState(null);
+  const [overIndex, setOverIndex] = useState(null);
+  const moveSelectedQuestion = (from, to) => {
+    if (from === null || to === null || from === to) return;
+    setSelectedQuestions((prev) => { const next = [...prev]; const [moved] = next.splice(from, 1); next.splice(to, 0, moved); return next; });
   };
 
   const totalSelectedPoints = selectedQuestions.reduce((sum, item) => sum + (item.points || 0), 0);
@@ -954,9 +962,15 @@ const AssessmentForm = ({ targetCollege }) => {
                   return (
                     <div
                       key={`pinned-${item.questionId}`}
-                      className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-white dark:bg-[#141210] border border-[#e0dbce] dark:border-[#292524]"
+                      draggable
+                      onDragStart={() => setDragIndex(idx)}
+                      onDragOver={(e) => { e.preventDefault(); setOverIndex(idx); }}
+                      onDrop={(e) => { e.preventDefault(); moveSelectedQuestion(dragIndex, idx); setDragIndex(null); setOverIndex(null); }}
+                      onDragEnd={() => { setDragIndex(null); setOverIndex(null); }}
+                      className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-white dark:bg-[#141210] border cursor-grab active:cursor-grabbing ${overIndex === idx && dragIndex !== null && dragIndex !== idx ? 'border-amber-500 ring-1 ring-amber-500' : 'border-[#e0dbce] dark:border-[#292524]'} ${dragIndex === idx ? 'opacity-50' : ''}`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
+                        <GripVertical size={14} className="text-stone-400 flex-shrink-0" aria-hidden="true" />
                         <span className="w-5 h-5 rounded bg-amber-500/15 text-amber-800 dark:text-amber-300 font-ibm-mono text-[11px] font-bold flex items-center justify-center flex-shrink-0">
                           {idx + 1}
                         </span>
