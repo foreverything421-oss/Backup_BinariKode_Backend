@@ -420,6 +420,18 @@ const CodingWorkspacePage = () => {
                     ))}
                   </div>
                 )}
+                {question.tags?.length > 0 && (
+                  <details open className="group border-t border-[#e0dbce] dark:border-[#292524] pt-3">
+                    <summary className="cursor-pointer list-none flex items-center justify-between text-sm font-semibold text-stone-800 dark:text-stone-200">
+                      Topics <ChevronDown size={16} className="text-stone-400 transition-transform group-open:rotate-180" />
+                    </summary>
+                    <div className="flex flex-wrap gap-2 mt-3">
+                      {question.tags.map((tag) => (
+                        <span key={tag} className="px-2.5 py-1 rounded-full text-xs capitalize bg-stone-200 dark:bg-stone-800 text-stone-700 dark:text-stone-300">{tag}</span>
+                      ))}
+                    </div>
+                  </details>
+                )}
               </>
             ) : (
               /* Past Submissions Tab */
