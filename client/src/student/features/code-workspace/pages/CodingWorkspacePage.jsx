@@ -13,10 +13,14 @@ import { studentService } from '@/student/services/studentService';
 import { useTheme } from '@/shared/context/ThemeContext';
 import { LogoBadge } from '@/shared/components/Logo';
 import toast from 'react-hot-toast';
+import { useAuth } from '@/auth/hooks/useAuth';
 
 const CodingWorkspacePage = () => {
   const { id } = useParams();
   const { isDark, toggleTheme } = useTheme();
+  const { user } = useAuth();
+  // Code is kept per student + question in this browser, so reopening a problem restores what they wrote (like LeetCode)
+  const draftKey = `codeDraft:v1:${user?._id || user?.id || ''}:${id}`;
   const [question, setQuestion] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -61,10 +65,14 @@ const CodingWorkspacePage = () => {
         setQuestion(q);
         setSubmissionsHistory(res.data.data.submissions || []);
 
-        const initialCode = getStarterForLanguage(q, 'java');
-        setLanguage('java');
+        let draft = null;
+        try { draft = JSON.parse(localStorage.getItem(draftKey) || 'null'); } catch { /* ignore corrupt storage */ }
+        const startLang = ['java', 'cpp', 'python'].includes(draft?.language) ? draft.language : 'java';
+        const savedMap = draft?.codeByLang && typeof draft.codeByLang === 'object' ? draft.codeByLang : {};
+        const initialCode = typeof savedMap[startLang] === 'string' ? savedMap[startLang] : getStarterForLanguage(q, startLang);
+        setLanguage(startLang);
         setCode(initialCode);
-        setCodeByLang({ java: initialCode });
+        setCodeByLang({ ...savedMap, [startLang]: initialCode });
 
         let saved = null;
         try {
@@ -80,6 +88,15 @@ const CodingWorkspacePage = () => {
     };
     fetchQuestion();
   }, [id]);
+
+  // Autosave the editor (debounced) once the question has loaded
+  useEffect(() => {
+    if (loading || !question) return undefined;
+    const t = setTimeout(() => {
+      try { localStorage.setItem(draftKey, JSON.stringify({ language, codeByLang: { ...codeByLang, [language]: code } })); } catch { /* storage full or disabled */ }
+    }, 400);
+    return () => clearTimeout(t);
+  }, [loading, question, draftKey, language, code, codeByLang]);
 
   // Handle language switch seamlessly without re-fetching or losing code
   const handleLanguageChange = (newLang) => {
