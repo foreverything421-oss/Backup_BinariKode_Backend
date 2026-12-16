@@ -10,6 +10,7 @@ const ApiError = require('../../../../shared/utils/ApiError');
 const cacheService = require('../../../../shared/services/cacheService');
 const { QUESTION_STATUS, SUBMISSION_STATUS } = require('../../../../shared/utils/constants');
 const { runBatch } = require('../../../../shared/services/judgeService');
+const { normalizeOutputText } = require('../../../../shared/policies/masterQuestionIdentity');
 const { checkAndIncrementJudgeRuns } = require('../../../../shared/services/usageMeter');
 const { canStudentSeeQuestion } = require('../../../../shared/policies/questionPolicy');
 const { sharedBankEnabled, resolveQuestion } = require('../../../../shared/services/questionResolver');
@@ -177,7 +178,7 @@ const submitAndEvaluateCodeInScope = async (
       }
       const revealable = canRevealCase(tc, mode);
       const matched = result.status === SUBMISSION_STATUS.ACCEPTED &&
-        (result.stdout || '').replace(/\r\n/g, '\n').trim() === (tc.expectedOutput || '').replace(/\r\n/g, '\n').trim();
+        normalizeOutputText(result.stdout) === normalizeOutputText(tc.expectedOutput);
       const status = result.status === SUBMISSION_STATUS.ACCEPTED && !matched ? SUBMISSION_STATUS.WRONG_ANSWER : result.status;
       if (matched) passedTests++;
       else if (overallStatus === SUBMISSION_STATUS.ACCEPTED || status !== SUBMISSION_STATUS.WRONG_ANSWER) overallStatus = status;

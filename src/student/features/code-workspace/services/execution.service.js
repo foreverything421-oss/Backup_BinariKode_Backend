@@ -3,6 +3,7 @@ const Question = require('../../../../models/Question');
 const ApiError = require('../../../../shared/utils/ApiError');
 const { runCode, runBatch } = require('../../../../shared/services/judgeService');
 const { SUBMISSION_STATUS } = require('../../../../shared/utils/constants');
+const { normalizeOutputText } = require('../../../../shared/policies/masterQuestionIdentity');
 const { canStudentSeeQuestion } = require('../../../../shared/policies/questionPolicy');
 
 /**
@@ -20,7 +21,7 @@ const sanitizeTestResult = (entry) => {
 
 const MAX_STUDENT_TEST_CASES = 10;
 const MAX_TEST_CASE_BYTES = 65536;
-const normalizeOutput = (s) => (s || '').replace(/\r\n/g, '\n').trim();
+const normalizeOutput = normalizeOutputText;
 
 const validateStudentTestCases = (testCases) => {
   if (!Array.isArray(testCases) || testCases.length === 0 || testCases.length > MAX_STUDENT_TEST_CASES) {
