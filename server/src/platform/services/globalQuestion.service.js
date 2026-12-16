@@ -39,7 +39,7 @@ async function list(actor, { page = 1, limit = 25, search = '' } = {}) {
   const n = Math.min(100, Math.max(1, Number(limit) || 25));
   const p = Math.max(1, Number(page) || 1);
   const escaped = String(search).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const filter = escaped ? { $or: [{ title: new RegExp(escaped, 'i') }, { slug: new RegExp(escaped, 'i') }] } : {};
+  const filter = escaped ? { $or: [{ title: new RegExp(escaped, 'i') }, { slug: new RegExp(escaped, 'i') }, { masterQuestionId: new RegExp(escaped, 'i') }] } : {};
   const [questions, total] = await Promise.all([
     MasterQuestion.find(filter).select('-testCases -referenceSolutions -mcq.correctOptionIds').sort({ createdAt: -1, _id: -1 }).skip((p - 1) * n).limit(n).lean(),
     MasterQuestion.countDocuments(filter),

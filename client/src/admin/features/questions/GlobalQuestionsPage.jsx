@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '@/auth/hooks/useAuth';
 import api from '@/shared/services/api';
@@ -7,23 +7,42 @@ import toast from 'react-hot-toast';
 export default function GlobalQuestionsPage() {
   const { user } = useAuth();
   const [page, setPage] = useState(1);
-  const [data, setData] = useState(null);
+  const [search, setSearch] = useState('');
+  const [items, setItems] = useState([]);
+  const [pagination, setPagination] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const sentinel = useRef(null);
+  // Pages are appended as the admin scrolls; a new search starts again from page 1
   useEffect(() => {
-    if (user?.role !== 'super_admin') return;
-    api.get('/platform/global-questions', { params: { page, limit: 25 } })
-      .then(response => setData(response.data.data)).catch(() => toast.error('Could not load global questions.'));
-  }, [page, user?.role]);
+    if (user?.role !== 'super_admin') return undefined;
+    let cancelled = false;
+    setLoading(true);
+    const timer = setTimeout(() => api.get('/platform/global-questions', { params: { page, limit: 50, search: search.trim() || undefined } })
+      .then(({ data }) => { if (cancelled) return; setItems(previous => (page === 1 ? data.data.questions : [...previous, ...data.data.questions])); setPagination(data.data.pagination); })
+      .catch(() => { if (!cancelled) toast.error('Could not load global questions.'); })
+      .finally(() => { if (!cancelled) setLoading(false); }), page === 1 ? 250 : 0);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [page, search, user?.role]);
+  useEffect(() => {
+    const node = sentinel.current;
+    if (!node || loading || !pagination || page >= pagination.totalPages) return undefined;
+    const observer = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) setPage(current => current + 1); }, { rootMargin: '400px' });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [loading, pagination, page, items.length]);
   if (user?.role !== 'super_admin') return <p>Super admin access required.</p>;
   return <div className="space-y-4">
     <div className="flex items-center justify-between"><h2 className="text-2xl font-bold">Global Question Bank</h2>
       <div className="flex gap-2"><Link className="btn-secondary" to="/admin/questions">Institution Questions</Link>
         <Link className="btn-primary" to="/admin/global-questions/new">Create global question</Link></div></div>
-    {data?.questions.map(question => <div className="card p-4 flex justify-between items-center" key={question.masterQuestionId}>
-      <div><p className="font-semibold">{question.title}</p><p className="text-xs">{question.masterQuestionId} · v{question.version} · {question.status} · {question.publicationState} · {question.accessClass} · {question.provenance?.reviewStatus || 'provenance pending'}</p></div>
+    <input className="input w-full max-w-md" placeholder="Search by title, slug or question ID" value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} />
+    {items.map(question => <div className="card p-4 flex justify-between items-center" key={question.masterQuestionId}>
+      <div><p className="font-semibold">{question.title}</p><p className="text-xs">{question.masterQuestionId} · v{question.version} · {question.status} · {question.publicationState} · {question.accessClass} · {question.provenance?.reviewStatus || 'provenance pending'}</p>
+        <p className="text-xs text-stone-500">{[question.kind, question.difficulty, question.learning?.level, question.learning?.primaryTopicId, question.learning?.pool, question.sourceType].filter(Boolean).join(' · ')}</p></div>
       <Link className="btn-secondary btn-sm" to={`/admin/global-questions/${question.masterQuestionId}/edit`}>Manage</Link>
     </div>)}
-    {data && <div className="flex justify-between"><button className="btn-secondary" disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</button>
-      <span>Page {page} · {data.pagination.total} questions</span><button className="btn-secondary" disabled={page >= data.pagination.totalPages} onClick={() => setPage(page + 1)}>Next</button></div>}
+    {!loading && items.length === 0 && <p>No questions found.</p>}
+    <div ref={sentinel} className="py-3 text-center text-sm">{loading ? 'Loading…' : pagination && `Showing ${items.length} of ${pagination.total} questions`}</div>
   </div>;
 }
 
