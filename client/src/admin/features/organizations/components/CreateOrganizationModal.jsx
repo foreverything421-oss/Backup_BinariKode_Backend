@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import {
-  X, Building2, User, Mail, Key, Shield,
-  Check, Copy, Send, Eye, EyeOff, AlertCircle
+  X, Building2, User,
+  Check, Copy, Send, Eye, EyeOff
 } from 'lucide-react';
 import platformService from '@/admin/services/platformService';
 import toast from 'react-hot-toast';

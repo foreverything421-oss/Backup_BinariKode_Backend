@@ -1,8 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
-import { Mail, CheckCircle, AlertCircle, RefreshCw, ArrowLeft, Loader2, KeyRound } from 'lucide-react';
-import { LogoBadge } from '@/shared/components/Logo';
+import { CheckCircle, AlertCircle, RefreshCw, ArrowLeft, Loader2, KeyRound } from 'lucide-react';
 import { authService } from '@/auth/services/authService';
-import { useAuth } from '@/auth/hooks/useAuth';
 import StudentProfileCompletionModal from '@/student/components/StudentProfileCompletionModal';
 import toast from 'react-hot-toast';
 

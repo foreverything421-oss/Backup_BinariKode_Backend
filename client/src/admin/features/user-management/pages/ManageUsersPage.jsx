@@ -9,7 +9,8 @@ import { useAuth } from '@/auth/hooks/useAuth';
 import RoleBadge from '@/shared/components/RoleBadge';
 import { TableRowsSkeleton } from '@/shared/components/DashboardSkeletons';
 import { useInfiniteScroll } from '@/shared/hooks/useInfiniteScroll';
-import UserAnalyticsModal, { formatDurationCompact } from '../components/UserAnalyticsModal';
+import UserAnalyticsModal from '../components/UserAnalyticsModal';
+import { formatDurationCompact } from '../utils/formatters';
 import toast from 'react-hot-toast';
 
 const PAGE_SIZE = 25;

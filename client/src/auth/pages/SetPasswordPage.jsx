@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import {
   ShieldCheck,
   Eye,
@@ -17,7 +17,6 @@ import toast from 'react-hot-toast';
 
 const SetPasswordPage = () => {
   const { user, updateFirstTimePassword, logout } = useAuth();
-  const navigate = useNavigate();
 
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');

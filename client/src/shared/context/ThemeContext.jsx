@@ -1,11 +1,5 @@
-import { createContext, useContext, useState, useLayoutEffect } from 'react';
-
-const ThemeContext = createContext({
-  theme: 'light',
-  isDark: false,
-  toggleTheme: () => {},
-  setTheme: () => {},
-});
+import { useState, useLayoutEffect } from 'react';
+import { ThemeContext } from './themeContext';
 
 const applyThemeToDOM = (themeName) => {
   if (typeof document === 'undefined') return;
@@ -21,7 +15,7 @@ const applyThemeToDOM = (themeName) => {
   root.setAttribute('data-theme', themeName);
   try {
     localStorage.setItem('binarikode-theme', themeName);
-  } catch (e) {
+  } catch {
     // ignore storage access errors
   }
 };
@@ -74,5 +68,3 @@ export const ThemeProvider = ({ children }) => {
     </ThemeContext.Provider>
   );
 };
-
-export const useTheme = () => useContext(ThemeContext);

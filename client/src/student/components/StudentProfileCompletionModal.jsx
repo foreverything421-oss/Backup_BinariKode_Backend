@@ -3,21 +3,20 @@ import {
   GraduationCap, Shield, AlertCircle, CheckCircle2,
   Building2, BookOpen, Mail, ArrowRight, Loader2
 } from 'lucide-react';
-import { LogoBadge } from '@/shared/components/Logo';
 import { authService } from '@/auth/services/authService';
 import toast from 'react-hot-toast';
 
 export default function StudentProfileCompletionModal({ user, onComplete }) {
-  const [form, setForm] = useState({
+  const [currentYear] = useState(() => new Date().getFullYear());
+  const [form, setForm] = useState(() => ({
     rollNumber: user?.rollNumber || '',
     passingYear: user?.passingYear || new Date().getFullYear() + 2,
     section: user?.section || 'A',
-  });
+  }));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
   // Available graduation / passing years: current - 2 up to current + 6
-  const currentYear = new Date().getFullYear();
   const yearOptions = Array.from({ length: 8 }, (_, i) => currentYear - 2 + i);
 
   const handleSubmit = async (e) => {

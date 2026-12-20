@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import {
   Mail,
   KeyRound,
@@ -26,8 +26,6 @@ const STEPS = {
 };
 
 const ForgotPasswordPage = () => {
-  const navigate = useNavigate();
-
   // Wizard flow state
   const [step, setStep] = useState(STEPS.EMAIL);
   const [email, setEmail] = useState('');

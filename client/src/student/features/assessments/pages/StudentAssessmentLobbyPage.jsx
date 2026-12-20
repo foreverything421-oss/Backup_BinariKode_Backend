@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
-  FileCheck, ArrowLeft, Shield, AlertTriangle, Clock, Calendar,
-  Award, Check, CheckCircle2, Maximize2, AlertCircle, Trophy, User, Play
+  FileCheck, ArrowLeft, Shield, Clock, Calendar,
+  Award, CheckCircle2, Maximize2, AlertCircle, Trophy, User, Play
 } from 'lucide-react';
 import studentService from '@/student/services/studentService';
 import AssessmentLeaderboardModal from '../components/AssessmentLeaderboardModal';
@@ -48,7 +48,7 @@ const StudentAssessmentLobbyPage = () => {
         } else {
           toast.error('Assessment not found or not currently active.');
         }
-      } catch (err) {
+      } catch {
         toast.error('Failed to load assessment details.');
       } finally {
         setLoading(false);

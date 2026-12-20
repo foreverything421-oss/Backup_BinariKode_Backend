@@ -1,12 +1,12 @@
 import { useState, useRef, useEffect } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import {
-  Bookmark, Terminal, LayoutDashboard, Users, BookOpen, ClipboardList,
+  Bookmark, LayoutDashboard, Users, BookOpen, ClipboardList,
   LogOut, ChevronRight, Shield, FileCheck, Building2, Sun, Moon, Settings, X, Check, ChevronUp
 } from 'lucide-react';
 import { LogoBadge } from '@/shared/components/Logo';
 import { useAuth } from '@/auth/hooks/useAuth';
-import { useTheme } from '@/shared/context/ThemeContext';
+import { useTheme } from '@/shared/hooks/useTheme';
 import toast from 'react-hot-toast';
 
 const NAV_ITEMS = {
@@ -67,7 +67,6 @@ const Sidebar = ({ open = false, onClose = () => {}, collapsed = false, onCollap
   const { user, logout } = useAuth();
   const { theme, setTheme, isDark } = useTheme();
   const location = useLocation();
-  const navigate = useNavigate();
   const [showSettings, setShowSettings] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);

@@ -1,5 +1,6 @@
+import { newSection } from '../utils/sectionUtils';
+
 const newOption = () => ({ id: crypto.randomUUID(), text: '' });
-export const newSection = (type, index) => ({ id: crypto.randomUUID(), title: `Section ${index}`, type, questions: [] });
 
 export default function AssessmentSectionBuilder({ sections, activeId, onChange, onSelect }) {
   const active = sections.find((section) => section.id === activeId);

@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react';
 import {
-  Upload, FileText, Download, CheckCircle2, AlertCircle,
-  X, Loader2, Users, FileCheck, Info
+  Upload, Download, CheckCircle2, AlertCircle,
+  X, Loader2, FileCheck, Info
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 

@@ -6,14 +6,11 @@ import {
   Link as LinkIcon,
   Check,
   AlertCircle,
-  Building2,
-  GraduationCap,
   Lock,
-  Camera,
   Trash2,
 } from 'lucide-react';
 import { authService } from '@/auth/services/authService';
-import { useAuth } from '@/auth/context/AuthContext';
+import { useAuth } from '@/auth/hooks/useAuth';
 import toast from 'react-hot-toast';
 
 // 6 sleek preset developer avatars (DiceBear SVG / styled avatars)

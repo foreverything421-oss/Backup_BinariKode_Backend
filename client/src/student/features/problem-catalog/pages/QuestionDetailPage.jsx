@@ -22,7 +22,7 @@ const QuestionDetailPage = () => {
         const res = await studentService.getQuestion(id);
         setQuestion(res.data.data.question);
         setSubmissions(res.data.data.submissions || []);
-      } catch (err) {
+      } catch {
         toast.error('Failed to load question details.');
       } finally {
         setLoading(false);

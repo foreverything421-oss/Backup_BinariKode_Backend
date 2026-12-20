@@ -41,10 +41,11 @@ const SHADE_DARK = ['#292524', '#78350f', '#b45309', '#d97706', '#fbbf24'];
 
 const Heatmap = ({ days }) => {
   const [tip, setTip] = useState(null);
+  const [todayMs] = useState(() => Date.now());
   const { weeks, months, total, activeDays, maxStreak } = useMemo(() => {
     const byDate = new Map(days.map((d) => [d.date, d]));
     const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' });
-    const today = new Date();
+    const today = new Date(todayMs);
     const todayStr = fmt.format(today);
     const dow = new Date(`${todayStr}T00:00:00Z`).getUTCDay();
     const span = (WEEKS - 1) * 7 + dow + 1; // end on today's column, start on a Sunday
@@ -64,7 +65,7 @@ const Heatmap = ({ days }) => {
     let run = 0, best = 0, active = 0;
     for (const c of cells) { if (c.attempted > 0) { active += 1; run += 1; best = Math.max(best, run); } else run = 0; }
     return { weeks: w, months: m, total: cells.reduce((n, c) => n + c.attempted, 0), activeDays: active, maxStreak: best };
-  }, [days]);
+  }, [days, todayMs]);
   const level = (n) => (n === 0 ? 0 : n < 3 ? 1 : n < 6 ? 2 : n < 10 ? 3 : 4);
   const C = 12, G = 3, LEFT = 0, TOP = 14;
   const width = LEFT + weeks.length * (C + G);

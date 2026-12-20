@@ -11,7 +11,6 @@ import {
   ArrowUpRight,
   GraduationCap,
   Building2,
-  Filter,
   Plus,
 } from 'lucide-react';
 import { adminService } from '@/admin/services/adminService';
