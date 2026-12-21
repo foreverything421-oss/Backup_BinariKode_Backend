@@ -27,6 +27,11 @@ const getOnlineUsers = asyncHandler(async (req, res) => {
   return res.status(200).json(new ApiResponse(200, result, 'Online users retrieved.'));
 });
 
+const getUserActivity = asyncHandler(async (req, res) => {
+  const result = await platformAnalyticsService.getUserActivityHistory(req.query.date);
+  return res.status(200).json(new ApiResponse(200, result, 'User activity history retrieved.'));
+});
+
 const getAuditLogs = asyncHandler(async (req, res) => {
   const result = await platformAnalyticsService.getPlatformAuditLogs(req.query);
   return res.status(200).json(new ApiResponse(200, result, 'Audit logs retrieved.'));
@@ -43,6 +48,7 @@ module.exports = {
   getSubmissionsBreakdown,
   getTenantHealth,
   getOnlineUsers,
+  getUserActivity,
   getAuditLogs,
   getCollegeUsage,
 };

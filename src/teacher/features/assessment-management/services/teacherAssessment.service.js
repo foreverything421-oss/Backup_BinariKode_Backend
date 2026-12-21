@@ -1,4 +1,4 @@
-const { normalizeSections, sectionScores } = require('../../../../shared/policies/assessmentSections');
+const { normalizeSections, normalizeRounds, sectionScores } = require('../../../../shared/policies/assessmentSections');
 const Assessment = require('../../../../models/Assessment');
 const AssessmentSession = require('../../../../models/AssessmentSession');
 const Question = require('../../../../models/Question');
@@ -35,6 +35,62 @@ const buildScopedAssessmentQuery = (user, assessmentId) => {
   query.teacherId = user._id;
   if (user.collegeId) query.collegeId = user.collegeId;
   return query;
+};
+
+const buildSnapshotsForQuestions = async (questions, collegeId) => {
+  const formattedQuestions = [];
+  const questionSnapshots = [];
+  const seen = new Set();
+  if (!Array.isArray(questions) || questions.length === 0) {
+    return { formattedQuestions, questionSnapshots };
+  }
+  for (const q of questions) {
+    const qId = String(q.questionId || q._id);
+    if (seen.has(qId)) continue;
+    seen.add(qId);
+    let exists = await Question.findById(qId);
+    let global = false;
+    if (!exists && sharedBankEnabled()) {
+      exists = await runAsPlatform(() => MasterQuestion.findById(qId));
+      global = Boolean(exists);
+      if (global && !isGlobalPublic(exists)) {
+        throw new ApiError(403, 'Global question is not public practice content.');
+      }
+    }
+    if (!exists) {
+      throw new ApiError(400, `Question with ID ${qId} does not exist.`);
+    }
+    if (collegeId && exists.collegeId && exists.collegeId.toString() !== collegeId.toString()) {
+      throw new ApiError(403, 'Unauthorized question selection: Question belongs to another college.');
+    }
+    const points =
+      q.points !== undefined && !isNaN(parseInt(q.points, 10))
+        ? parseInt(q.points, 10)
+        : DIFFICULTY_POINTS[exists.difficulty] || 50;
+    formattedQuestions.push({ questionId: qId, points });
+    questionSnapshots.push({
+      questionId: exists._id,
+      questionRef: global
+        ? {
+            kind: 'global',
+            masterQuestionId: exists.masterQuestionId,
+            version: exists.version,
+            contentHash: exists.contentHash,
+            testSuiteHash: exists.testSuiteHash,
+          }
+        : { kind: 'faculty', facultyQuestionId: exists._id, version: exists.version || 1 },
+      version: exists.version || 1,
+      points,
+      frozenContent: global
+        ? (() => {
+            const frozen = exists.toObject();
+            delete frozen.referenceSolutions;
+            return frozen;
+          })()
+        : exists.toObject(),
+    });
+  }
+  return { formattedQuestions, questionSnapshots };
 };
 
 const { assessmentAssigned: notifyAssessmentAssigned } = require('../../../../shared/services/notificationEvents');
@@ -74,9 +130,8 @@ const createAssessment = async (userOrId, data) => {
     throw new ApiError(400, 'Duration must be at least 5 minutes.');
   }
 
-  const durationMs = durationMinutes * 60 * 1000;
   const windowMs = end.getTime() - start.getTime();
-  if (durationMs > windowMs) {
+  if (!data.rounds && durationMinutes * 60 * 1000 > windowMs) {
     throw new ApiError(400, 'Test duration cannot exceed the scheduled time window.');
   }
 
@@ -100,50 +155,35 @@ const createAssessment = async (userOrId, data) => {
     }
   }
 
-  const sections = data.sections === undefined ? undefined : normalizeSections(data.sections);
-  if (sections && legacyQuestions !== undefined) {
-    throw new ApiError(400, 'Send sections or questions, not both.');
+  const rounds = data.rounds === undefined ? undefined : normalizeRounds(data.rounds);
+  const sections = rounds
+    ? rounds[0].sections
+    : data.sections === undefined
+      ? undefined
+      : normalizeSections(data.sections);
+  if ((sections || rounds) && legacyQuestions !== undefined) {
+    throw new ApiError(400, 'Send sections/rounds or questions, not both.');
   }
-  const questions = sections
-    ? sections.filter((section) => section.type === 'programming').flatMap((section) => section.questions)
-    : legacyQuestions;
+  const questions = rounds
+    ? rounds.flatMap((r) => r.sections.filter((s) => s.type === 'programming').flatMap((s) => s.questions))
+    : sections
+      ? sections.filter((section) => section.type === 'programming').flatMap((section) => section.questions)
+      : legacyQuestions;
 
   // Validate questions exist and build frozen snapshots
-  const formattedQuestions = [];
-  const questionSnapshots = [];
-  if (Array.isArray(questions) && questions.length > 0) {
-    for (const q of questions) {
-      const qId = q.questionId || q._id;
-      let exists = await Question.findById(qId);
-      let global = false;
-      if (!exists && sharedBankEnabled()) {
-        exists = await runAsPlatform(() => MasterQuestion.findById(qId));
-        global = Boolean(exists);
-        if (global && !isGlobalPublic(exists)) throw new ApiError(403, 'Global question is not public practice content.');
+  const { formattedQuestions, questionSnapshots } = await buildSnapshotsForQuestions(questions, userOrId.collegeId);
+
+  const startMode = data.startMode === 'manual' ? 'manual' : 'auto';
+  const parsedDuration = parseInt(durationMinutes, 10);
+  const totalDuration = rounds
+    ? rounds.reduce((sum, r) => sum + (r.durationMinutes || parsedDuration || 60), 0)
+    : parsedDuration;
+  if (rounds) {
+    for (const r of rounds) {
+      const rDur = r.durationMinutes || parsedDuration || 60;
+      if (rDur * 60 * 1000 > windowMs) {
+        throw new ApiError(400, `Round ${r.roundNumber} duration cannot exceed the scheduled time window.`);
       }
-      if (!exists) {
-        throw new ApiError(400, `Question with ID ${qId} does not exist.`);
-      }
-      if (userOrId.collegeId && exists.collegeId && exists.collegeId.toString() !== userOrId.collegeId.toString()) {
-        throw new ApiError(403, 'Unauthorized question selection: Question belongs to another college.');
-      }
-      const points =
-        q.points !== undefined && !isNaN(parseInt(q.points, 10))
-          ? parseInt(q.points, 10)
-          : DIFFICULTY_POINTS[exists.difficulty] || 50;
-      formattedQuestions.push({
-        questionId: qId,
-        points,
-      });
-      questionSnapshots.push({
-        questionId: exists._id,
-        questionRef: global ? { kind: 'global', masterQuestionId: exists.masterQuestionId,
-          version: exists.version, contentHash: exists.contentHash, testSuiteHash: exists.testSuiteHash }
-          : { kind: 'faculty', facultyQuestionId: exists._id, version: exists.version || 1 },
-        version: exists.version || 1,
-        points,
-        frozenContent: global ? (() => { const frozen = exists.toObject(); delete frozen.referenceSolutions; return frozen; })() : exists.toObject(),
-      });
     }
   }
 
@@ -156,14 +196,20 @@ const createAssessment = async (userOrId, data) => {
     departmentId: userDept,
     startTime: start,
     endTime: end,
-    durationMinutes: parseInt(durationMinutes, 10),
+    startMode,
+    manualStartedAt: null,
+    durationMinutes: totalDuration,
     sections,
+    rounds,
     questions: formattedQuestions,
     questionSnapshots,
     audience: audienceConfig,
-    registration: registration || { required: false },
+    registration: {
+      ...(registration || { required: false }),
+      allowLateRegistration: Boolean(registration?.allowLateRegistration),
+    },
     resultsVisibility: resultsVisibility || 'after_end',
-    revealFailedTestCase: false,
+    revealFailedTestCase: Boolean(data.revealFailedTestCase),
     proctoringConfig: {
       maxWarnings: proctoringConfig?.maxWarnings !== undefined ? parseInt(proctoringConfig.maxWarnings, 10) : 2,
       forceFullscreen: proctoringConfig?.forceFullscreen !== undefined ? Boolean(proctoringConfig.forceFullscreen) : true,
@@ -427,17 +473,31 @@ const updateTeacherAssessment = async (userOrId, assessmentId, updateData) => {
   const now = new Date();
   const isLive = now >= new Date(assessment.startTime) && now <= new Date(assessment.endTime);
 
-  if (
-    isLive &&
-    (updateData.sections !== undefined ||
-      updateData.questions !== undefined ||
-      updateData.startTime !== undefined ||
-      updateData.durationMinutes !== undefined)
-  ) {
-    throw new ApiError(
-      400,
-      'Cannot modify questions, start time, or duration while test is live. You may only extend the end time.'
-    );
+  if (isLive) {
+    const startChanged =
+      updateData.startTime !== undefined &&
+      Math.abs(new Date(updateData.startTime).getTime() - new Date(assessment.startTime).getTime()) > 60000;
+    const durationChanged =
+      !updateData.rounds &&
+      updateData.durationMinutes !== undefined &&
+      Number(updateData.durationMinutes) !== Number(assessment.durationMinutes);
+    const sectionsChanged =
+      !updateData.rounds &&
+      updateData.sections !== undefined &&
+      JSON.stringify(updateData.sections) !== JSON.stringify(assessment.sections || []);
+    const questionsChanged =
+      !updateData.rounds &&
+      !assessment.sections &&
+      updateData.questions !== undefined &&
+      JSON.stringify(updateData.questions.map((q) => ({ questionId: String(q.questionId || q._id), points: q.points }))) !==
+        JSON.stringify((assessment.questions || []).map((q) => ({ questionId: String(q.questionId), points: q.points })));
+
+    if (startChanged || durationChanged || sectionsChanged || questionsChanged) {
+      throw new ApiError(
+        400,
+        'Cannot modify questions, start time, or duration while test is live. You may only extend the end time.'
+      );
+    }
   }
 
   const allowedFields = [
@@ -445,9 +505,11 @@ const updateTeacherAssessment = async (userOrId, assessmentId, updateData) => {
     'description',
     'startTime',
     'endTime',
+    'startMode',
     'durationMinutes',
     'questions',
     'sections',
+    'rounds',
     'proctoringConfig',
     'audience',
     'registration',
@@ -459,45 +521,28 @@ const updateTeacherAssessment = async (userOrId, assessmentId, updateData) => {
   for (const field of allowedFields) {
     if (updateData[field] !== undefined) {
       if (field === 'questions' && Array.isArray(updateData.questions)) {
-        const qList = [];
-        const snapshots = [];
-        for (const q of updateData.questions) {
-          const qId = q.questionId || q._id;
-          let exists = await Question.findById(qId);
-          let global = false;
-          if (!exists && sharedBankEnabled()) {
-            exists = await runAsPlatform(() => MasterQuestion.findById(qId));
-            global = Boolean(exists);
-            if (global && !isGlobalPublic(exists)) throw new ApiError(403, 'Global question is not public practice content.');
-          }
-          if (!exists) {
-            throw new ApiError(400, `Question with ID ${qId} does not exist.`);
-          }
-          if (user.collegeId && exists.collegeId && exists.collegeId.toString() !== user.collegeId.toString()) {
-            throw new ApiError(403, 'Unauthorized question selection: Question belongs to another college.');
-          }
-          const points =
-            q.points !== undefined && !isNaN(parseInt(q.points, 10))
-              ? parseInt(q.points, 10)
-              : DIFFICULTY_POINTS[exists.difficulty] || 50;
-          qList.push({
-            questionId: qId,
-            points,
-          });
-          if (exists) {
-            snapshots.push({
-              questionId: exists._id,
-              questionRef: global ? { kind: 'global', masterQuestionId: exists.masterQuestionId,
-                version: exists.version, contentHash: exists.contentHash, testSuiteHash: exists.testSuiteHash }
-                : { kind: 'faculty', facultyQuestionId: exists._id, version: exists.version || 1 },
-              version: exists.version || 1,
-              points,
-              frozenContent: global ? (() => { const frozen = exists.toObject(); delete frozen.referenceSolutions; return frozen; })() : exists.toObject(),
-            });
-          }
-        }
-        assessment.questions = qList;
-        assessment.questionSnapshots = snapshots;
+        const { formattedQuestions, questionSnapshots } = await buildSnapshotsForQuestions(updateData.questions, user.collegeId);
+        assessment.questions = formattedQuestions;
+        assessment.questionSnapshots = questionSnapshots;
+      } else if (field === 'rounds' && Array.isArray(updateData.rounds)) {
+        const normalizedRounds = normalizeRounds(updateData.rounds);
+        const allProg = normalizedRounds.flatMap((r) =>
+          r.sections.filter((s) => s.type === 'programming').flatMap((s) => s.questions)
+        );
+        const { formattedQuestions, questionSnapshots } = await buildSnapshotsForQuestions(allProg, user.collegeId);
+        assessment.rounds = normalizedRounds;
+        assessment.sections = normalizedRounds[0].sections;
+        assessment.questions = formattedQuestions;
+        assessment.questionSnapshots = questionSnapshots;
+      } else if (field === 'sections' && Array.isArray(updateData.sections) && !updateData.rounds) {
+        const normalizedSections = normalizeSections(updateData.sections);
+        const allProg = normalizedSections.filter((s) => s.type === 'programming').flatMap((s) => s.questions);
+        const { formattedQuestions, questionSnapshots } = await buildSnapshotsForQuestions(allProg, user.collegeId);
+        assessment.sections = normalizedSections;
+        assessment.questions = formattedQuestions;
+        assessment.questionSnapshots = questionSnapshots;
+      } else if (field === 'startMode') {
+        assessment.startMode = updateData.startMode === 'manual' ? 'manual' : 'auto';
       } else if (field === 'proctoringConfig' && typeof updateData.proctoringConfig === 'object' && updateData.proctoringConfig !== null) {
         const existingConfig = assessment.proctoringConfig?.toObject
           ? assessment.proctoringConfig.toObject()
@@ -513,7 +558,7 @@ const updateTeacherAssessment = async (userOrId, assessmentId, updateData) => {
         }
         assessment.audience = nextAudience;
       } else if (field === 'revealFailedTestCase') {
-        assessment.revealFailedTestCase = false;
+        assessment.revealFailedTestCase = Boolean(updateData[field]);
       } else {
         assessment[field] = updateData[field];
       }
@@ -526,10 +571,24 @@ const updateTeacherAssessment = async (userOrId, assessmentId, updateData) => {
   if (isNaN(updatedStart.getTime()) || isNaN(updatedEnd.getTime()) || updatedStart >= updatedEnd) {
     throw new ApiError(400, 'End time must be after start time.');
   }
+  if (Array.isArray(assessment.rounds) && assessment.rounds.length > 0) {
+    assessment.durationMinutes = assessment.rounds.reduce(
+      (sum, r) => sum + (r.durationMinutes || assessment.durationMinutes || 60),
+      0
+    );
+  }
+  const updatedWindowMs = updatedEnd.getTime() - updatedStart.getTime();
   if (!assessment.durationMinutes || assessment.durationMinutes < 5) {
     throw new ApiError(400, 'Duration must be at least 5 minutes.');
   }
-  if (assessment.durationMinutes * 60 * 1000 > updatedEnd.getTime() - updatedStart.getTime()) {
+  if (Array.isArray(assessment.rounds) && assessment.rounds.length > 0) {
+    for (const r of assessment.rounds) {
+      const rDur = r.durationMinutes || 60;
+      if (rDur * 60 * 1000 > updatedWindowMs) {
+        throw new ApiError(400, `Round ${r.roundNumber} duration cannot exceed the scheduled time window.`);
+      }
+    }
+  } else if (assessment.durationMinutes * 60 * 1000 > updatedWindowMs) {
     throw new ApiError(400, 'Test duration cannot exceed the scheduled time window.');
   }
 
@@ -663,10 +722,15 @@ const getAssessmentResults = async (userOrId, assessmentId) => {
         const rawEnd = new Date(s.submittedAt || s.expiresAt).getTime();
         const endTime = Math.min(rawEnd, expiresMs);
         const timeTakenSeconds = Math.max(0, Math.floor((endTime - startTime) / 1000));
+        const roundNum = s.roundNumber || 1;
+        const roundSections = Array.isArray(assessment.rounds)
+          ? assessment.rounds.find((r) => r.roundNumber === roundNum)?.sections || assessment.sections
+          : assessment.sections;
         return {
           rank: rankMap.get(s._id.toString()) || null,
           auditOrder: idx + 1,
           sessionId: s._id,
+          roundNumber: roundNum,
           student: s.studentId,
           startedAt: s.startedAt,
           submittedAt: s.submittedAt,
@@ -680,7 +744,7 @@ const getAssessmentResults = async (userOrId, assessmentId) => {
           maxScore: s.maxScore,
           submissions: s.submissions || [],
           mcqResults: s.mcqResults || [],
-          sectionResults: sectionScores(assessment.sections, s.submissions, s.mcqResults),
+          sectionResults: sectionScores(roundSections, s.submissions, s.mcqResults),
           draftsCount: s.drafts?.length || 0,
         };
       }),
@@ -703,14 +767,16 @@ const unterminateStudentSession = async (userOrId, assessmentId, sessionId) => {
       ? userOrId
       : { _id: userOrId, role: 'teacher' };
 
-  if (!['hod', 'teacher'].includes(user.role)) {
-    throw new ApiError(403, 'Only the HOD or creating teacher can un-terminate a student attempt.');
+  if (!['hod', 'teacher', 'college_admin', 'admin', 'super_admin'].includes(user.role)) {
+    throw new ApiError(403, 'Only the HOD, organisation admin, or creating teacher can un-terminate a student attempt.');
   }
 
   const query = { _id: assessmentId };
   if (user.collegeId) query.collegeId = user.collegeId;
 
-  if (user.role === 'hod') {
+  if (['college_admin', 'admin', 'super_admin'].includes(user.role)) {
+    // Scoped by collegeId above
+  } else if (user.role === 'hod') {
     if (user.departmentId) {
       query.$or = [{ departmentId: user.departmentId }, { teacherId: user._id }];
     } else {
@@ -738,8 +804,10 @@ const unterminateStudentSession = async (userOrId, assessmentId, sessionId) => {
     throw new ApiError(404, 'Student assessment session not found.');
   }
 
-  if (session.status !== SESSION_STATUS.TERMINATED_PROCTOR) {
-    throw new ApiError(400, 'Only proctoring-terminated sessions can be un-terminated.');
+  const maxWarnings = assessment.proctoringConfig?.maxWarnings ?? 2;
+  const hasExceededWarnings = session.status === SESSION_STATUS.IN_PROGRESS && (session.warningCount || 0) > maxWarnings;
+  if (session.status !== SESSION_STATUS.TERMINATED_PROCTOR && !hasExceededWarnings) {
+    throw new ApiError(400, 'Only proctoring-terminated or strike-locked sessions can be un-terminated.');
   }
 
   // Refund the duration spent terminated so the student receives their remaining exam time, capped at assessment.endTime
@@ -873,6 +941,116 @@ const getAudienceOptions = async (userOrId) => {
   };
 };
 
+const startAssessmentNow = async (userOrId, assessmentId) => {
+  const userId = userOrId._id || userOrId;
+  const user = userOrId._id ? userOrId : await User.findById(userId);
+  if (!user) throw new ApiError(404, 'User not found.');
+
+  const assessment = await Assessment.findOne(buildScopedAssessmentQuery(user, assessmentId));
+  if (!assessment) throw new ApiError(404, 'Assessment not found or access denied.');
+
+  const now = new Date();
+  const minEndTime = new Date(now.getTime() + (assessment.durationMinutes || 60) * 60 * 1000);
+  assessment.manualStartedAt = now;
+  assessment.startTime = now;
+  if (!assessment.endTime || new Date(assessment.endTime) < minEndTime) {
+    assessment.endTime = minEndTime;
+  }
+  if (assessment.status === ASSESSMENT_STATUS.DRAFT) {
+    assessment.status = ASSESSMENT_STATUS.PUBLISHED;
+  }
+  if (Array.isArray(assessment.rounds) && assessment.rounds.length > 0) {
+    if (!assessment.rounds.some((r) => r.status === 'active')) {
+      assessment.rounds[0].status = 'active';
+    }
+    assessment.rounds[0].manualStartedAt = now;
+  }
+
+  await assessment.save();
+  await Promise.all([
+    cacheService.del([
+      `cache:teacher:assessment:${assessmentId}`,
+      `cache:assessment:${assessmentId}:results`,
+      `cache:assessment:exam:${assessmentId}`,
+    ]),
+    cacheService.delPattern('cache:assessments:list:*'),
+    cacheService.delPattern('cache:student:assessments:*'),
+  ]);
+  notifyAssessmentAssigned(assessment);
+  return assessment;
+};
+
+const advanceRound = async (userOrId, assessmentId, targetRoundNumber, body = {}) => {
+  const userId = userOrId._id || userOrId;
+  const user = userOrId._id ? userOrId : await User.findById(userId);
+  if (!user) throw new ApiError(404, 'User not found.');
+
+  const assessment = await Assessment.findOne(buildScopedAssessmentQuery(user, assessmentId));
+  if (!assessment) throw new ApiError(404, 'Assessment not found or access denied.');
+  if (!Array.isArray(assessment.rounds) || assessment.rounds.length === 0) {
+    throw new ApiError(400, 'This assessment does not have rounds configured.');
+  }
+
+  const targetNum = Number(targetRoundNumber);
+  const targetRound = assessment.rounds.find((r) => r.roundNumber === targetNum);
+  if (!targetRound) throw new ApiError(404, `Round ${targetRoundNumber} not found.`);
+
+  if (Array.isArray(body.studentIds)) {
+    targetRound.qualifiedStudentIds = body.studentIds;
+    if (!body.releaseResults && !body.startNow) {
+      assessment.rounds.forEach((r) => {
+        if (r.roundNumber < targetNum && r.status === 'active') r.status = 'completed';
+      });
+    }
+  } else if (targetNum > 1) {
+    const prevRoundNum = targetNum - 1;
+    assessment.rounds.forEach((r) => {
+      if (r.roundNumber < targetNum && r.status === 'active') r.status = 'completed';
+    });
+
+    const limit = Math.max(1, Number(body.qualifyCount) || targetRound.qualifyFromPrevious || 10);
+    const sessions = await AssessmentSession.find({
+      assessmentId: assessment._id,
+      roundNumber: prevRoundNum,
+      status: { $ne: SESSION_STATUS.IN_PROGRESS },
+    })
+      .sort({ totalScore: -1, submittedAt: 1 })
+      .limit(limit)
+      .select('studentId')
+      .lean();
+
+    targetRound.qualifiedStudentIds = sessions.map((s) => s.studentId);
+    if (body.qualifyCount) targetRound.qualifyFromPrevious = limit;
+  }
+
+  if (body.releaseResults !== undefined) {
+    targetRound.resultsReleased = Boolean(body.releaseResults);
+  } else {
+    targetRound.status = 'active';
+    if (body.startNow) {
+      targetRound.manualStartedAt = new Date();
+    }
+  }
+  await assessment.save();
+  await Promise.all([
+    cacheService.del([
+      `cache:teacher:assessment:${assessmentId}`,
+      `cache:assessment:${assessmentId}:results`,
+      `cache:assessment:${assessmentId}:leaderboard`,
+      `cache:assessment:exam:${assessmentId}`,
+    ]),
+    cacheService.delPattern('cache:assessments:list:*'),
+    cacheService.delPattern('cache:student:assessments:*'),
+  ]);
+  return {
+    roundNumber: targetRound.roundNumber,
+    qualifiedCount: targetRound.qualifiedStudentIds.length,
+    qualifiedStudentIds: targetRound.qualifiedStudentIds,
+    status: targetRound.status,
+    resultsReleased: Boolean(targetRound.resultsReleased),
+  };
+};
+
 module.exports = {
   getAudienceOptions,
   createAssessment,
@@ -882,4 +1060,6 @@ module.exports = {
   deleteTeacherAssessment,
   getAssessmentResults,
   unterminateStudentSession,
+  startAssessmentNow,
+  advanceRound,
 };

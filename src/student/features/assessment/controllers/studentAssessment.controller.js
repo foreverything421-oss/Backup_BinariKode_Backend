@@ -15,7 +15,8 @@ const registerAssessment = asyncHandler(async (req, res) => {
 });
 
 const startAssessment = asyncHandler(async (req, res) => {
-  const result = await assessmentService.startAssessment(req.user._id, req.params.id, req.user);
+  const roundNumber = req.query.roundNumber || req.body?.roundNumber || null;
+  const result = await assessmentService.startAssessment(req.user._id, req.params.id, req.user, roundNumber);
   return res
     .status(200)
     .json(new ApiResponse(200, result, 'Assessment workspace initialized.'));
