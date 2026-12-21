@@ -6,6 +6,7 @@ import {
   RefreshCw, Pause, Play, Code2, Award, Zap, Building2
 } from 'lucide-react';
 import platformService from '@/admin/services/platformService';
+import { formatDurationCompact } from '@/admin/features/user-management/utils/formatters';
 import toast from 'react-hot-toast';
 
 const formatUptime = (seconds = 0) => {
@@ -153,6 +154,9 @@ export const PlatformTelemetryView = ({ overview, onRefreshOverview }) => {
   const [breakdown, setBreakdown] = useState(null);
   const [tenantHealth, setTenantHealth] = useState(null);
   const [onlineUsers, setOnlineUsers] = useState([]);
+  const [userActivity, setUserActivity] = useState(null);
+  const [inspectDate, setInspectDate] = useState('');
+  const [activityLoading, setActivityLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [autoRefresh, setAutoRefresh] = useState(true);
 
@@ -180,6 +184,21 @@ export const PlatformTelemetryView = ({ overview, onRefreshOverview }) => {
 
   useEffect(() => {
     let cancelled = false;
+    platformService.getUserActivity(inspectDate || undefined)
+      .then((res) => {
+        if (!cancelled) setUserActivity(res.data || null);
+      })
+      .catch(() => {
+        if (!cancelled && inspectDate) toast.error('Failed to load active users for selected date.');
+      })
+      .finally(() => {
+        if (!cancelled) setActivityLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [inspectDate]);
+
+  useEffect(() => {
+    let cancelled = false;
     (async () => {
       try {
         const [telRes, subRes, healthRes, onlineRes] = await Promise.all([
@@ -203,6 +222,21 @@ export const PlatformTelemetryView = ({ overview, onRefreshOverview }) => {
     })();
     return () => { cancelled = true; };
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    platformService.getUserActivity(inspectDate || undefined)
+      .then((res) => {
+        if (!cancelled) setUserActivity(res.data || null);
+      })
+      .catch(() => {
+        if (!cancelled && inspectDate) toast.error('Failed to load active users for selected date.');
+      })
+      .finally(() => {
+        if (!cancelled) setActivityLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [inspectDate]);
 
   useEffect(() => {
     if (!autoRefresh) return undefined;
@@ -428,6 +462,136 @@ export const PlatformTelemetryView = ({ overview, onRefreshOverview }) => {
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+      </div>
+
+      {/* User Activity History & Daily Active User Inspector */}
+      <div className="p-5 rounded-xl bg-white dark:bg-[#141210] border border-[#e0dbce] dark:border-[#292524] space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 className="text-xs font-bold text-stone-900 dark:text-stone-100 uppercase tracking-wider">
+            User Activity (DAU / WAU / MAU)
+          </h3>
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] font-ibm-mono text-stone-500 uppercase">Inspect Date:</span>
+            <input
+              type="date"
+              value={inspectDate}
+              onChange={(e) => {
+                setActivityLoading(true);
+                setInspectDate(e.target.value);
+              }}
+              className="input text-xs py-1 px-2.5 font-ibm-mono w-auto"
+            />
+            {inspectDate && (
+              <button
+                type="button"
+                onClick={() => {
+                  setActivityLoading(true);
+                  setInspectDate('');
+                }}
+                className="btn-secondary btn-sm text-xs cursor-pointer"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="p-4 rounded-lg bg-stone-50 dark:bg-stone-900/50 border border-[#e0dbce]/80 dark:border-[#292524]">
+            <p className="text-[11px] font-ibm-mono text-stone-500 uppercase">Daily Active (DAU)</p>
+            <p className="text-2xl font-black font-ibm-mono text-blue-600 dark:text-blue-400 mt-1">
+              {userActivity?.summary?.dau ?? engagement.dau ?? 0}
+            </p>
+          </div>
+          <div className="p-4 rounded-lg bg-stone-50 dark:bg-stone-900/50 border border-[#e0dbce]/80 dark:border-[#292524]">
+            <p className="text-[11px] font-ibm-mono text-stone-500 uppercase">Weekly Active (WAU)</p>
+            <p className="text-2xl font-black font-ibm-mono text-emerald-600 dark:text-emerald-400 mt-1">
+              {userActivity?.summary?.wau ?? engagement.wau ?? 0}
+            </p>
+          </div>
+          <div className="p-4 rounded-lg bg-stone-50 dark:bg-stone-900/50 border border-[#e0dbce]/80 dark:border-[#292524]">
+            <p className="text-[11px] font-ibm-mono text-stone-500 uppercase">Monthly Active (MAU)</p>
+            <p className="text-2xl font-black font-ibm-mono text-amber-600 dark:text-amber-400 mt-1">
+              {userActivity?.summary?.mau ?? engagement.mau ?? 0}
+            </p>
+          </div>
+          <div className="p-4 rounded-lg bg-stone-50 dark:bg-stone-900/50 border border-[#e0dbce]/80 dark:border-[#292524]">
+            <p className="text-[11px] font-ibm-mono text-stone-500 uppercase">This Month / Last</p>
+            <p className="text-2xl font-black font-ibm-mono text-stone-900 dark:text-stone-100 mt-1">
+              {userActivity?.summary?.thisMonth ?? 0}
+              <span className="text-sm font-normal text-stone-400 ml-1">
+                / {userActivity?.summary?.lastMonth ?? 0}
+              </span>
+            </p>
+          </div>
+        </div>
+
+        {(userActivity?.dailyCounts || []).length > 0 && (
+          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-10 gap-2 max-h-40 overflow-y-auto pr-1">
+            {userActivity.dailyCounts.map((day) => {
+              const isSelected = inspectDate === day.date;
+              return (
+                <button
+                  key={day.date}
+                  type="button"
+                  onClick={() => {
+                    setActivityLoading(true);
+                    setInspectDate(isSelected ? '' : day.date);
+                  }}
+                  className={`px-2.5 py-1.5 rounded-lg border text-xs font-ibm-mono flex items-center justify-between gap-1.5 transition-colors cursor-pointer ${
+                    isSelected
+                      ? 'border-blue-500 bg-blue-500/15 text-blue-700 dark:text-blue-300 font-bold'
+                      : 'border-[#e0dbce] dark:border-[#292524] bg-stone-50/70 dark:bg-stone-900/40 text-stone-600 dark:text-stone-400 hover:border-stone-400 dark:hover:border-stone-600'
+                  }`}
+                >
+                  <span>{day.date}:</span>
+                  <strong className={isSelected ? 'text-blue-700 dark:text-blue-200' : 'text-stone-900 dark:text-stone-100'}>
+                    {day.count}
+                  </strong>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {inspectDate && (
+          <div className="pt-3 border-t border-[#e0dbce] dark:border-[#292524] space-y-2.5">
+            <p className="text-xs font-bold font-ibm-mono text-stone-900 dark:text-stone-100">
+              {inspectDate} — {userActivity?.selectedDate === inspectDate ? (userActivity.activeUsers || []).length : '…'} Active User
+              {(userActivity?.activeUsers || []).length === 1 ? '' : 's'}
+            </p>
+
+            {activityLoading && userActivity?.selectedDate !== inspectDate ? (
+              <p className="text-xs text-stone-400 font-ibm-mono py-2">Loading active users...</p>
+            ) : (userActivity?.activeUsers || []).length === 0 ? (
+              <p className="text-xs text-stone-400 font-ibm-mono py-2">No active users recorded on {inspectDate}.</p>
+            ) : (
+              <div className="space-y-1.5 max-h-60 overflow-y-auto pr-1">
+                {userActivity.activeUsers.map((u) => (
+                  <div
+                    key={u._id}
+                    className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg bg-stone-50/80 dark:bg-stone-900/50 border border-[#e0dbce]/70 dark:border-[#292524] text-xs"
+                  >
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 min-w-0">
+                      <span className="font-semibold text-stone-900 dark:text-stone-100">{u.fullName}</span>
+                      {u.email && <span className="font-ibm-mono text-stone-500 truncate">{u.email}</span>}
+                      {u.rollNumber && <span className="font-ibm-mono text-stone-400">{u.rollNumber}</span>}
+                      {u.collegeName && (
+                        <span className="text-[11px] text-stone-400 hidden sm:inline">• {u.collegeName}</span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-3 font-ibm-mono text-[11px] text-stone-500 shrink-0">
+                      <span>{u.sessions} {u.sessions === 1 ? 'session' : 'sessions'}</span>
+                      <span className="text-stone-700 dark:text-stone-300 font-semibold">
+                        {formatDurationCompact(u.timeStayedSeconds)}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
       </div>

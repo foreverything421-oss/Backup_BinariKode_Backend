@@ -26,6 +26,13 @@ export const platformService = {
     return res.data;
   },
 
+  getUserActivity: async (date) => {
+    const res = await api.get('/platform/analytics/user-activity', {
+      params: date ? { date } : {},
+    });
+    return res.data;
+  },
+
   getFeatures: async () => (await api.get('/platform/features')).data,
   updateFeature: async (key, body) => (await api.put(`/platform/features/${key}`, body)).data,
   publishCurriculum: async (blueprintId) => (await api.post(`/platform/features/curricula/${blueprintId}/publish`)).data,
