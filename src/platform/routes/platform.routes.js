@@ -34,6 +34,7 @@ router.get('/analytics/telemetry', platformAnalyticsController.getTelemetry);
 router.get('/analytics/submissions-breakdown', platformAnalyticsController.getSubmissionsBreakdown);
 router.get('/analytics/tenant-health', platformAnalyticsController.getTenantHealth);
 router.get('/analytics/online-users', platformAnalyticsController.getOnlineUsers);
+router.get('/analytics/user-activity', platformAnalyticsController.getUserActivity);
 router.get('/analytics/audit-logs', platformAnalyticsController.getAuditLogs);
 
 // Colleges lifecycle & management

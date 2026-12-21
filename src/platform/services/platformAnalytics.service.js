@@ -10,6 +10,7 @@ const Question = require('../../models/Question');
 const Submission = require('../../models/Submission');
 const UsageCounter = require('../../models/UsageCounter');
 const AuditLog = require('../../models/AuditLog');
+const UserDailyActivity = require('../../models/UserDailyActivity');
 const { runAsPlatform } = require('../../shared/context/tenantContext');
 const { getCurrentMonthKey, getCollegeUsage } = require('../../shared/services/usageMeter');
 const { getPresenceAndEngagementMetrics, getOnlineUsers } = require('../../shared/services/activityTracker');
@@ -496,12 +497,129 @@ const getOnlineUsersDetails = async () => {
   });
 };
 
+const getUserActivityHistory = async (dateParam) => {
+  const validDate = typeof dateParam === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateParam.trim())
+    ? dateParam.trim()
+    : null;
+  const cacheKey = validDate
+    ? `cache:platform:user-activity:${validDate}`
+    : 'cache:platform:user-activity:summary';
+
+  return cacheService.remember(cacheKey, 15, async () => {
+    return runAsPlatform(async () => {
+      const now = new Date();
+      const formatUtcDate = (d) => d.toISOString().slice(0, 10);
+      const todayKey = formatUtcDate(now);
+
+      const sevenDaysAgo = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 6));
+      const thirtyDaysAgo = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 29));
+      const thisMonthStart = formatUtcDate(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)));
+      const lastMonthStart = formatUtcDate(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)));
+
+      const [dauUsers, wauUsers, mauUsers, thisMonthUsers, lastMonthUsers, dailyCountsAgg] = await Promise.all([
+        UserDailyActivity.distinct('userId', { date: todayKey }),
+        UserDailyActivity.distinct('userId', { date: { $gte: formatUtcDate(sevenDaysAgo) } }),
+        UserDailyActivity.distinct('userId', { date: { $gte: formatUtcDate(thirtyDaysAgo) } }),
+        UserDailyActivity.distinct('userId', { date: { $gte: thisMonthStart } }),
+        UserDailyActivity.distinct('userId', { date: { $gte: lastMonthStart, $lt: thisMonthStart } }),
+        UserDailyActivity.aggregate([
+          { $group: { _id: '$date', count: { $sum: 1 } } },
+          { $sort: { _id: -1 } },
+          { $limit: 90 },
+        ]),
+      ]);
+
+      let activeUsers = [];
+      if (validDate) {
+        const records = await UserDailyActivity.find({ date: validDate })
+          .sort({ timeStayedSeconds: -1, lastSeenAt: -1 })
+          .limit(500)
+          .lean();
+
+        const userIds = records
+          .map((r) => r.userId)
+          .filter((id) => mongoose.Types.ObjectId.isValid(id));
+
+        if (userIds.length > 0) {
+          const [tenantUsers, platformUsers] = await Promise.all([
+            User.find({ _id: { $in: userIds } })
+              .select('fullName email role collegeId rollNumber')
+              .populate('collegeId', 'name code')
+              .lean(),
+            PlatformUser.find({ _id: { $in: userIds } })
+              .select('fullName email role')
+              .lean(),
+          ]);
+
+          const userMap = new Map();
+          tenantUsers.forEach((u) => {
+            userMap.set(String(u._id), {
+              fullName: u.fullName,
+              email: u.email,
+              role: u.role,
+              rollNumber: u.rollNumber || null,
+              collegeName: u.collegeId?.name || 'Platform',
+            });
+          });
+          platformUsers.forEach((p) => {
+            const key = String(p._id);
+            if (!userMap.has(key)) {
+              userMap.set(key, {
+                fullName: p.fullName,
+                email: p.email,
+                role: p.role || 'super_admin',
+                rollNumber: null,
+                collegeName: 'Platform Control',
+              });
+            }
+          });
+
+          activeUsers = records.map((r) => {
+            const info = userMap.get(String(r.userId)) || {
+              fullName: 'Unknown User',
+              email: '',
+              role: 'student',
+              rollNumber: null,
+              collegeName: 'Platform',
+            };
+            return {
+              _id: String(r.userId),
+              ...info,
+              sessions: r.sessions || 1,
+              timeStayedSeconds: r.timeStayedSeconds || 0,
+              firstSeenAt: r.firstSeenAt,
+              lastSeenAt: r.lastSeenAt,
+            };
+          });
+        }
+      }
+
+      return {
+        summary: {
+          dau: dauUsers.length,
+          wau: wauUsers.length,
+          mau: mauUsers.length,
+          thisMonth: thisMonthUsers.length,
+          lastMonth: lastMonthUsers.length,
+        },
+        dailyCounts: dailyCountsAgg.map((row) => ({
+          date: row._id,
+          count: row.count,
+        })),
+        selectedDate: validDate,
+        activeUsers,
+      };
+    });
+  });
+};
+
 module.exports = {
   getPlatformOverview,
   getPlatformTelemetry,
   getSubmissionsBreakdown,
   getTenantHealth,
   getOnlineUsersDetails,
+  getUserActivityHistory,
   getPlatformAuditLogs,
   getCollegeUsage,
 };
