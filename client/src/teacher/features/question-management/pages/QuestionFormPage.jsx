@@ -98,7 +98,7 @@ const QuestionFormPage = ({ questionService = teacherService, basePath = '/teach
             timeLimitMs: q.timeLimitMs || 5000,
             memoryLimitKb: q.memoryLimitKb || 262144,
           });
-        } catch (err) {
+        } catch {
           toast.error('Failed to load question details.');
           navigate(basePath);
         } finally {
@@ -107,7 +107,7 @@ const QuestionFormPage = ({ questionService = teacherService, basePath = '/teach
       };
       fetchQuestion();
     }
-  }, [id, isEditing, navigate]);
+  }, [id, isEditing, navigate, questionService, basePath]);
 
   // Handlers for dynamic lists
   const handleAddConstraint = () => {

@@ -35,7 +35,13 @@ const initial = { kind: 'mcq', level: '', topic: '', reviewStatus: 'pending' };
 const VariantReview = ({ onApproved }) => {
   const [d, setD] = useState(null); const [note, setNote] = useState(''); const [ok, setOk] = useState(false); const [busy, setBusy] = useState(false);
   const load = useCallback(async () => { try { setD((await platformService.getVariantReview())?.data || null); } catch { setD(null); } }, []);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    let cancelled = false;
+    platformService.getVariantReview()
+      .then((res) => { if (!cancelled) setD(res?.data || null); })
+      .catch(() => { if (!cancelled) setD(null); });
+    return () => { cancelled = true; };
+  }, []);
   if (!d || !d.summary?.pendingTotal) return null;
   const sm = d.summary;
   const approve = async () => {
@@ -156,7 +162,7 @@ const ContentReviewView = ({ onApproved }) => {
   const download = async () => {
     try { const blob = await platformService.downloadReviewReport({ kind: f.kind, level: f.level || undefined, topic: f.topic || undefined, reviewStatus: f.reviewStatus });
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `content-review-${f.kind}.csv`; a.click(); URL.revokeObjectURL(a.href); }
-    catch (e) { toast.error('Report download failed.'); }
+    catch { toast.error('Report download failed.'); }
   };
   const set = (k, v) => setF(p => ({ ...p, [k]: v }));
   const sum = scan?.status === 'completed' ? scan.result : null;

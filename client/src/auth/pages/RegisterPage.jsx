@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Eye, EyeOff, UserPlus, AlertCircle, CheckCircle, Shield, Check, Lock } from 'lucide-react';
+import { useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Eye, EyeOff, UserPlus, AlertCircle, Shield, Check } from 'lucide-react';
 import { LogoBadge } from '@/shared/components/Logo';
 import { useAuth } from '@/auth/hooks/useAuth';
 import { authService } from '@/auth/services/authService';
@@ -17,7 +17,6 @@ const RegisterPage = () => {
   const [searchParams] = useSearchParams();
   const queryEmail = searchParams.get('email') || '';
   const queryName = searchParams.get('name') || '';
-  const inviteToken = searchParams.get('inviteToken') || '';
 
   const [form, setForm] = useState({
     email: queryEmail,
@@ -34,14 +33,14 @@ const RegisterPage = () => {
   const [targetEmail, setTargetEmail] = useState(queryEmail);
 
   const { register, login } = useAuth();
-  const navigate = useNavigate();
-
-  useEffect(() => {
+  const [prevQueryEmail, setPrevQueryEmail] = useState(queryEmail);
+  if (queryEmail !== prevQueryEmail) {
+    setPrevQueryEmail(queryEmail);
     if (queryEmail) {
       setForm((p) => ({ ...p, email: queryEmail }));
       setTargetEmail(queryEmail);
     }
-  }, [queryEmail]);
+  }
 
   const handleChange = (e) => {
     setError('');

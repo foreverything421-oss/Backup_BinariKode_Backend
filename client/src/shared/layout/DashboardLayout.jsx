@@ -20,13 +20,19 @@ const DashboardLayout = ({ children }) => {
   const [collapsed, setCollapsed] = useState(() => { try { return localStorage.getItem('sidebarCollapsed:v1') === '1'; } catch { return false; } });
   const setCollapsedPersist = useCallback((v) => { setCollapsed(v); try { localStorage.setItem('sidebarCollapsed:v1', v ? '1' : '0'); } catch { /* storage unavailable */ } }, []);
   // While hidden, hovering the menu button (or the drawer itself) peeks the sidebar; it closes when the pointer leaves or a page is chosen.
-  const [peek, setPeek] = useState(false);
+  const [peekState, setPeekState] = useState(null);
+  const peek = collapsed && peekState?.path === location.pathname && peekState?.collapsed === collapsed;
   const peekTimer = useRef(null);
   const onHover = useCallback((on) => {
     clearTimeout(peekTimer.current);
-    if (on) { if (collapsed && window.matchMedia('(min-width: 1024px)').matches) setPeek(true); } else peekTimer.current = setTimeout(() => setPeek(false), 150);
-  }, [collapsed]);
-  useEffect(() => { setPeek(false); }, [location.pathname, collapsed]);
+    if (on) {
+      if (collapsed && window.matchMedia('(min-width: 1024px)').matches) {
+        setPeekState({ path: location.pathname, collapsed });
+      }
+    } else {
+      peekTimer.current = setTimeout(() => setPeekState(null), 150);
+    }
+  }, [collapsed, location.pathname]);
   const onMenuClick = () => { if (collapsed && window.matchMedia('(min-width: 1024px)').matches) setCollapsedPersist(false); else setNavOpen(true); };
 
   // While the drawer is open: lock body scroll and allow Escape to close

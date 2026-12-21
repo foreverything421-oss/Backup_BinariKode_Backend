@@ -72,11 +72,11 @@ export function useNotifications() {
 
   useEffect(() => {
     if (!enabled) return undefined;
-    poll();
     const id = setInterval(poll, POLL_MS);
     const onVisible = () => { if (!document.hidden) poll(); };
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('focus', onVisible);
+    void Promise.resolve().then(poll);
     return () => {
       clearInterval(id);
       document.removeEventListener('visibilitychange', onVisible);

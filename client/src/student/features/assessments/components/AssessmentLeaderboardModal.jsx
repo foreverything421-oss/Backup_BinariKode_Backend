@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import {
-  Trophy, Medal, Award, Clock, CheckCircle2,
+  Trophy, Award, Clock, CheckCircle2,
   RefreshCw, X, ShieldAlert, User
 } from 'lucide-react';
 import studentService from '@/student/services/studentService';
@@ -24,9 +24,19 @@ const AssessmentLeaderboardModal = ({ isOpen, onClose, assessmentId, assessmentT
   };
 
   useEffect(() => {
-    if (isOpen && assessmentId) {
-      fetchLeaderboard();
-    }
+    if (!isOpen || !assessmentId) return undefined;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await studentService.getAssessmentLeaderboard(assessmentId);
+        if (!cancelled) setLeaderboardData(res.data.data);
+      } catch {
+        if (!cancelled) toast.error('Failed to load assessment leaderboard.');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
   }, [isOpen, assessmentId]);
 
   if (!isOpen) return null;

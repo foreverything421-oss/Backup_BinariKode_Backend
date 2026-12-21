@@ -17,7 +17,6 @@ import {
   Download,
   ShieldAlert,
   KeyRound,
-  ExternalLink,
 } from 'lucide-react';
 import { adminService } from '@/admin/services/adminService';
 import toast from 'react-hot-toast';
@@ -64,22 +63,39 @@ const ManageDepartmentsPage = () => {
   }, []);
 
   useEffect(() => {
-    fetchDepartments();
-  }, [fetchDepartments]);
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await adminService.getDepartments();
+        if (!cancelled) setDepartments(res.data?.data || []);
+      } catch (err) {
+        if (!cancelled) toast.error(err.response?.data?.message || err.message || 'Failed to load departments.');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNowMs(Date.now()), 60000);
+    return () => clearInterval(id);
+  }, []);
 
   // Compute status for a department HOD
-  const getHodStatus = (dept) => {
+  const getHodStatus = useCallback((dept) => {
     const hod = dept.hodId;
     if (!hod) return { key: 'unassigned', label: 'No HOD', color: 'stone' };
     if (!hod.mustChangePassword) {
       return { key: 'active', label: 'Active', color: 'emerald' };
     }
-    const isExpired = hod.tempPasswordExpiresAt && new Date(hod.tempPasswordExpiresAt) <= new Date();
+    const isExpired = hod.tempPasswordExpiresAt && new Date(hod.tempPasswordExpiresAt).getTime() <= nowMs;
     if (isExpired) {
       return { key: 'expired', label: 'Expired', color: 'red' };
     }
     return { key: 'pending', label: 'Pending Setup', color: 'amber' };
-  };
+  }, [nowMs]);
 
   // Metrics
   const stats = useMemo(() => {
@@ -96,7 +112,7 @@ const ManageDepartmentsPage = () => {
     });
 
     return { total, active, pending, expired };
-  }, [departments]);
+  }, [departments, getHodStatus]);
 
   // Filtered departments
   const filteredDepartments = useMemo(() => {
@@ -113,7 +129,7 @@ const ManageDepartmentsPage = () => {
       const hodEmailMatch = dept.hodId?.email?.toLowerCase().includes(term);
       return codeMatch || nameMatch || hodNameMatch || hodEmailMatch;
     });
-  }, [departments, statusFilter, searchTerm]);
+  }, [departments, statusFilter, searchTerm, getHodStatus]);
 
   // Handle single provisioning
   const handleAddSubmit = async (e) => {

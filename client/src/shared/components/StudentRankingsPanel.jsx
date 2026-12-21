@@ -79,7 +79,10 @@ export default function StudentRankingsPanel({
   // Debounce search input
   useEffect(() => {
     const timer = setTimeout(() => {
-      setSearch(searchInput.trim());
+      const trimmed = searchInput.trim();
+      setLoading(true);
+      setError(null);
+      setSearch(trimmed);
       setPage(1);
     }, 300);
     return () => clearTimeout(timer);
@@ -88,13 +91,13 @@ export default function StudentRankingsPanel({
   useEffect(() => {
     let cancelled = false;
     fetching.current = true;
-    setLoading(page === 1); setLoadingMore(page > 1); setError(null);
     const params = { page, limit };
     if (departmentId) params.departmentId = departmentId;
     if (search) params.search = search;
     fetchRef.current(params).then((res) => {
       if (cancelled) return;
       const payload = res?.data?.data || res?.data || res;
+      setError(null);
       setData((previous) => {
         if (page === 1) return payload;
         const seen = new Set((previous?.students || []).map((student) => student._id));
@@ -107,10 +110,12 @@ export default function StudentRankingsPanel({
 
   const sentinel = useInfiniteScroll({
     hasMore: !error && (data?.pagination?.page || 1) < (data?.pagination?.totalPages || 1), loading, loadingMore,
-    onLoadMore: () => { if (!fetching.current) { fetching.current = true; setPage((value) => value + 1); } },
+    onLoadMore: () => { if (!fetching.current) { fetching.current = true; setLoadingMore(true); setPage((value) => value + 1); } },
   });
 
   const handleSelectDepartment = (deptId) => {
+    setLoading(true);
+    setError(null);
     setDepartmentId((prev) => (prev === deptId ? '' : deptId));
     setPage(1);
   };

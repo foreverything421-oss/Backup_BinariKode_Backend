@@ -143,7 +143,7 @@ function CollegeTeacherStudentsPage() {
       ]);
       setInvitations(invRes.data?.data || []);
       setDepartmentData(deptRes.data?.data?.department || null);
-    } catch (err) {
+    } catch {
       // Non-fatal
     } finally {
       setInvitesLoading(false);
@@ -187,10 +187,25 @@ function CollegeTeacherStudentsPage() {
   });
 
   useEffect(() => {
-    if (isHod) {
-      fetchInvitations();
-    }
-  }, [isHod, fetchInvitations]);
+    if (!isHod) return undefined;
+    let cancelled = false;
+    (async () => {
+      try {
+        const [invRes, deptRes] = await Promise.all([
+          teacherService.getDepartmentStudentInvitations().catch(() => ({ data: { data: [] } })),
+          teacherService.getDepartmentOverview().catch(() => ({ data: { data: {} } })),
+        ]);
+        if (cancelled) return;
+        setInvitations(invRes.data?.data || []);
+        setDepartmentData(deptRes.data?.data?.department || null);
+      } catch {
+        // Non-fatal
+      } finally {
+        if (!cancelled) setInvitesLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [isHod]);
 
   const handleSendSingleInvite = async (e) => {
     e.preventDefault();

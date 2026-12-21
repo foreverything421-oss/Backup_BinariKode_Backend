@@ -45,7 +45,7 @@ export default function HomeScreen({ onBootFinished }) {
 
   const [bootFinished, setBootFinished] = useState(false);
   const [bootFading, setBootFading] = useState(false);
-  const [bootText, setBootText] = useState('');
+  const [bootText, setBootText] = useState(() => BOOT_LINES[0] + '\n' + BOOT_LINES[2]);
   const [showApp, setShowApp] = useState(false);
 
   // Product preview animation step (0 -> MOCK_DONE_STEP)
@@ -121,7 +121,6 @@ export default function HomeScreen({ onBootFinished }) {
     let memInterval = null;
 
     // Run 90s BIOS boot
-    setBootText(BOOT_LINES[0] + '\n' + BOOT_LINES[2]);
     let m = 0;
     const stepInterval = reduce ? 10 : 20;
 
@@ -318,10 +317,10 @@ export default function HomeScreen({ onBootFinished }) {
           {/* Copy */}
           <div className="max-w-2xl">
             <div {...reveal(0)}>
-              <span className="inline-flex items-center gap-2 rounded-full border border-[#e0dbce] bg-[#fffefa] px-3 py-1 font-ibm-sans text-[0.78rem] font-medium text-[#57534e] shadow-sm">
+              {/* <span className="inline-flex items-center gap-2 rounded-full border border-[#e0dbce] bg-[#fffefa] px-3 py-1 font-ibm-sans text-[0.78rem] font-medium text-[#57534e] shadow-sm">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#d97706]" />
                 Campus developer platform
-              </span>
+              </span> */}
             </div>
 
             <h1

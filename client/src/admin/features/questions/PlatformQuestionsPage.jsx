@@ -62,26 +62,25 @@ export default function PlatformQuestionsPage() {
   useEffect(() => {
     if (user?.role !== 'super_admin') return;
     let cancelled = false;
-    setResult(null); setError(false);
     const timer = setTimeout(() => api.get('/platform/questions', { params: { collegeId: collegeId || undefined, search, page, limit: 25, ...Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== '')) } })
-      .then(({ data }) => { if (!cancelled) setResult(data.data); })
+      .then(({ data }) => { if (!cancelled) { setError(false); setResult(data.data); } })
       .catch(() => { if (!cancelled) setError(true); }), 250);
     return () => { cancelled = true; clearTimeout(timer); };
   }, [collegeId, search, page, revision, user?.role, filters]);
   if (user?.role !== 'super_admin') return <p>Super admin access required.</p>;
   const remove = async id => {
     if (!window.confirm('Delete this question? Questions with submissions will be archived.')) return;
-    try { await api.delete(`/platform/questions/${id}`); setRevision(n => n + 1); toast.success('Question removed or archived.'); }
+    try { await api.delete(`/platform/questions/${id}`); setResult(null); setRevision(n => n + 1); toast.success('Question removed or archived.'); }
     catch { toast.error('Could not remove question.'); }
   };
   return <div className="space-y-4">
     <h2 className="text-2xl font-bold">Platform questions</h2>
     <Link className="btn-secondary" to="/admin/global-questions">Global Question Bank</Link>
     <div className="flex flex-wrap gap-3">
-      <select aria-label="College" className="input max-w-xs" value={collegeId} onChange={e => { setCollegeId(e.target.value); setPage(1); }}>
+      <select aria-label="College" className="input max-w-xs" value={collegeId} onChange={e => { setResult(null); setError(false); setCollegeId(e.target.value); setPage(1); }}>
         <option value="">All colleges</option>{colleges.map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
       </select>
-      <input className="input max-w-sm" placeholder="Search questions" value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} />
+      <input className="input max-w-sm" placeholder="Search questions" value={search} onChange={e => { setResult(null); setError(false); setSearch(e.target.value); setPage(1); }} />
       {collegeId ? <Link className="btn-primary" to={`/admin/questions/new?collegeId=${collegeId}`}>Add question</Link> : <span className="text-sm self-center">Select a college to add a question.</span>}
     </div>
     {taxonomy && <div className="flex flex-wrap gap-3" aria-label="Learning classification filters">

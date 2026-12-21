@@ -5,7 +5,6 @@ import { TableRowsSkeleton, CardGridSkeleton } from '@/shared/components/Dashboa
 import {
   Code2,
   CheckCircle2,
-  Clock,
   Terminal,
   BookOpen,
   ArrowRight,
@@ -17,16 +16,14 @@ import {
   Layers,
   GraduationCap,
   Building2,
-  Tag,
   ChevronDown,
   ChevronUp,
   Cpu,
-  User,
   Zap,
   Edit3,
 } from 'lucide-react';
 import { studentService } from '@/student/services/studentService';
-import { useAuth } from '@/auth/context/AuthContext';
+import { useAuth } from '@/auth/hooks/useAuth';
 import EditProfileModal from '@/student/components/EditProfileModal';
 import DashboardInsights, { CodingActivityCard, LearningMiddle } from '../components/DashboardInsights';
 import toast from 'react-hot-toast';
@@ -57,7 +54,7 @@ const CollegeStudentDashboardPage = () => {
 
       setMetrics(metricsRes.data?.data || null);
       setRecommendedQuestions(questionsRes.data?.data?.questions || []);
-    } catch (err) {
+    } catch {
       toast.error('Failed to load profile & dashboard metrics.');
     } finally {
       setLoading(false);
@@ -65,7 +62,23 @@ const CollegeStudentDashboardPage = () => {
   };
 
   useEffect(() => {
-    loadData();
+    let cancelled = false;
+    (async () => {
+      try {
+        const [metricsRes, questionsRes] = await Promise.all([
+          studentService.getDashboardMetrics(),
+          studentService.getQuestions({ limit: 6 }),
+        ]);
+        if (cancelled) return;
+        setMetrics(metricsRes.data?.data || null);
+        setRecommendedQuestions(questionsRes.data?.data?.questions || []);
+      } catch {
+        if (!cancelled) toast.error('Failed to load profile & dashboard metrics.');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
   }, []);
 
   const getDifficultyBadge = (diff) => {
@@ -79,11 +92,16 @@ const CollegeStudentDashboardPage = () => {
     }
   };
 
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNowMs(Date.now()), 60000);
+    return () => clearInterval(id);
+  }, []);
+
   const formatRelativeTime = (dateInput) => {
     if (!dateInput) return 'Recently';
-    const now = new Date();
-    const past = new Date(dateInput);
-    const diffMs = now - past;
+    const past = new Date(dateInput).getTime();
+    const diffMs = nowMs - past;
     const diffSec = Math.floor(diffMs / 1000);
     const diffMin = Math.floor(diffSec / 60);
     const diffHours = Math.floor(diffMin / 60);
@@ -116,7 +134,9 @@ const CollegeStudentDashboardPage = () => {
     totalActiveDays: 0,
   };
 
-  const languages = metrics?.languages || { java: 0, cpp: 0, python: 0 };
+  const javaSolved = metrics?.languages?.java || 0;
+  const cppSolved = metrics?.languages?.cpp || 0;
+  const pythonSolved = metrics?.languages?.python || 0;
   const skills = metrics?.skills || { advanced: [], intermediate: [], fundamental: [] };
   const recentAccepted = metrics?.recentAccepted || [];
 
@@ -143,12 +163,12 @@ const CollegeStudentDashboardPage = () => {
 
   const activeLanguages = useMemo(() => {
     const list = [
-      { key: 'java', label: 'Java', color: 'bg-amber-500', count: languages.java || 0 },
-      { key: 'cpp', label: 'C++', color: 'bg-blue-500', count: languages.cpp || 0 },
-      { key: 'python', label: 'Python', color: 'bg-emerald-500', count: languages.python || 0 },
+      { key: 'java', label: 'Java', color: 'bg-amber-500', count: javaSolved },
+      { key: 'cpp', label: 'C++', color: 'bg-blue-500', count: cppSolved },
+      { key: 'python', label: 'Python', color: 'bg-emerald-500', count: pythonSolved },
     ];
     return list.filter((item) => item.count > 0);
-  }, [languages]);
+  }, [javaSolved, cppSolved, pythonSolved]);
 
   const recentAcceptedCard = (
           <div className="card p-5 space-y-4 border border-stone-300 dark:border-[#292524]">

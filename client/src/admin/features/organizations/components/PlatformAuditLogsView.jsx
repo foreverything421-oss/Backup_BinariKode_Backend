@@ -34,8 +34,28 @@ export const PlatformAuditLogsView = ({ colleges = [] }) => {
   );
 
   useEffect(() => {
-    loadLogs(1);
-  }, [loadLogs]);
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await platformService.getAuditLogs({
+          page: 1,
+          limit: 20,
+          actorRole: actorRole || undefined,
+          collegeId: collegeId || undefined,
+          action: actionFilter.trim() || undefined,
+        });
+        if (!cancelled) {
+          setLogs(res.data.logs || []);
+          setPagination(res.data.pagination || { page: 1, totalPages: 1, total: 0 });
+        }
+      } catch {
+        if (!cancelled) toast.error('Failed to load platform audit logs.');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [actorRole, collegeId, actionFilter]);
 
   return (
     <div className="space-y-4">

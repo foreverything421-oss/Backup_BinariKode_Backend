@@ -2,7 +2,7 @@ import MicroHubPage from '@/admin/features/micro-hub/MicroHubPage';
 import { useState, useEffect, useCallback } from 'react';
 import {
   Users, Mail, UserPlus, RefreshCw, Trash2, CheckCircle2,
-  Clock, AlertCircle, Search, Shield, Building2, Send, X, Loader2, Upload
+  Clock, AlertCircle, Search, Shield, Send, X, Loader2, Upload
 } from 'lucide-react';
 import teacherService from '@/teacher/services/teacherService';
 import { useAuth } from '@/auth/hooks/useAuth';
@@ -10,7 +10,6 @@ import BulkImportModal from '@/shared/components/BulkImportModal';
 import toast from 'react-hot-toast';
 
 function CollegeDepartmentFacultyPage() {
-  const { user } = useAuth();
   const [activeTab, setActiveTab] = useState('active'); // 'active' | 'pending'
   const [loading, setLoading] = useState(true);
   const [departmentData, setDepartmentData] = useState(null);
@@ -40,7 +39,7 @@ function CollegeDepartmentFacultyPage() {
       setDepartmentData(overviewRes.data?.data?.department || null);
       setTeachers(teachersRes.data?.data || []);
       setInvitations(invitationsRes.data?.data || []);
-    } catch (err) {
+    } catch {
       toast.error('Failed to load department faculty data.');
     } finally {
       setLoading(false);
@@ -48,8 +47,26 @@ function CollegeDepartmentFacultyPage() {
   }, []);
 
   useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+    let cancelled = false;
+    (async () => {
+      try {
+        const [overviewRes, teachersRes, invitationsRes] = await Promise.all([
+          teacherService.getDepartmentOverview().catch(() => ({ data: { data: {} } })),
+          teacherService.getDepartmentTeachers().catch(() => ({ data: { data: [] } })),
+          teacherService.getDepartmentInvitations().catch(() => ({ data: { data: [] } })),
+        ]);
+        if (cancelled) return;
+        setDepartmentData(overviewRes.data?.data?.department || null);
+        setTeachers(teachersRes.data?.data || []);
+        setInvitations(invitationsRes.data?.data || []);
+      } catch {
+        if (!cancelled) toast.error('Failed to load department faculty data.');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
 
   const handleSendInvite = async (e) => {
     e.preventDefault();

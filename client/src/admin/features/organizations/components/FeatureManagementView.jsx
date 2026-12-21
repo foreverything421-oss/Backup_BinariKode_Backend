@@ -94,7 +94,13 @@ const FeatureManagementView = ({ colleges }) => {
     try { const res = await platformService.getFeatures(); setFeatures(res.data); }
     catch (err) { toast.error(err.response?.data?.message || 'Could not load features.'); }
   }, []);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    let cancelled = false;
+    platformService.getFeatures()
+      .then((res) => { if (!cancelled) setFeatures(res.data); })
+      .catch((err) => { if (!cancelled) toast.error(err.response?.data?.message || 'Could not load features.'); });
+    return () => { cancelled = true; };
+  }, []);
   if (!features) return <div className="p-6 text-sm text-stone-500">Loading feature management…</div>;
   return <div className="space-y-5">{features.map(f => <FeatureCard key={`${f.key}-${f.config.version}`} feature={f} colleges={colleges} onChanged={load} />)}</div>;
 };

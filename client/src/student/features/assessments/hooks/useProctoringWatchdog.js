@@ -41,16 +41,21 @@ export function useProctoringWatchdog({
   const fullscreenIntervalRef = useRef(null);
   const wakeLockRef = useRef(null);
 
-  useEffect(() => {
-    if (initialWarnings > 0 && initialWarnings !== warningsRef.current) {
-      warningsRef.current = initialWarnings;
+  const [prevInitialWarnings, setPrevInitialWarnings] = useState(initialWarnings);
+  if (initialWarnings !== prevInitialWarnings) {
+    setPrevInitialWarnings(initialWarnings);
+    if (initialWarnings > warnings) {
       setWarnings(initialWarnings);
       if (initialWarnings > maxWarnings && autoSubmitOnViolations) {
-        isTerminatedRef.current = true;
         setIsTerminated(true);
       }
     }
-  }, [initialWarnings, maxWarnings, autoSubmitOnViolations]);
+  }
+
+  useEffect(() => {
+    warningsRef.current = warnings;
+    isTerminatedRef.current = isTerminated;
+  }, [warnings, isTerminated]);
 
   useEffect(() => {
     onViolationRef.current = onViolation;
@@ -59,22 +64,6 @@ export function useProctoringWatchdog({
   useEffect(() => {
     onAutoSubmitRef.current = onAutoSubmit;
   }, [onAutoSubmit]);
-
-  const acquireWakeLock = useCallback(async () => {
-    if (typeof navigator === 'undefined' || !('wakeLock' in navigator)) return;
-    try {
-      if (wakeLockRef.current) return;
-      const sentinel = await navigator.wakeLock.request('screen');
-      wakeLockRef.current = sentinel;
-      setWakeLockActive(true);
-      sentinel.addEventListener('release', () => {
-        wakeLockRef.current = null;
-        setWakeLockActive(false);
-      });
-    } catch {
-      setWakeLockActive(false);
-    }
-  }, []);
 
   const clearFullscreenGrace = useCallback(() => {
     if (fullscreenTimerRef.current) {
@@ -186,6 +175,22 @@ export function useProctoringWatchdog({
       return;
     }
 
+    const acquireWakeLock = async () => {
+      if (typeof navigator === 'undefined' || !('wakeLock' in navigator)) return;
+      try {
+        if (wakeLockRef.current) return;
+        const sentinel = await navigator.wakeLock.request('screen');
+        wakeLockRef.current = sentinel;
+        setWakeLockActive(true);
+        sentinel.addEventListener('release', () => {
+          wakeLockRef.current = null;
+          setWakeLockActive(false);
+        });
+      } catch {
+        setWakeLockActive(false);
+      }
+    };
+
     setExamNotificationSuppression(true);
     acquireWakeLock();
 
@@ -290,7 +295,7 @@ export function useProctoringWatchdog({
       document.removeEventListener('fullscreenchange', handleFullscreenChange);
       window.removeEventListener('beforeunload', handleBeforeUnload);
     };
-  }, [enabled, isTerminated, forceFullscreen, acquireWakeLock, triggerViolation, clearFullscreenGrace]);
+  }, [enabled, isTerminated, forceFullscreen, triggerViolation, clearFullscreenGrace]);
 
   return {
     warnings,

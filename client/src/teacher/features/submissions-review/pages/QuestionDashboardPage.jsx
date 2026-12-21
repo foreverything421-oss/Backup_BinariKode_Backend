@@ -7,7 +7,7 @@ import {
   TrendingUp, UserCheck, UserX, FileCode2
 } from 'lucide-react';
 import { teacherService } from '@/teacher/services/teacherService';
-import { useTheme } from '@/shared/context/ThemeContext';
+import { useTheme } from '@/shared/hooks/useTheme';
 import toast from 'react-hot-toast';
 
 const QuestionDashboardPage = () => {
@@ -29,7 +29,7 @@ const QuestionDashboardPage = () => {
     try {
       const res = await teacherService.getQuestionDashboard(id);
       setData(res.data.data);
-    } catch (err) {
+    } catch {
       toast.error('Failed to load question dashboard.');
     } finally {
       setLoading(false);
@@ -37,8 +37,19 @@ const QuestionDashboardPage = () => {
   }, [id]);
 
   useEffect(() => {
-    fetchDashboard();
-  }, [fetchDashboard]);
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await teacherService.getQuestionDashboard(id);
+        if (!cancelled) setData(res.data.data);
+      } catch {
+        if (!cancelled) toast.error('Failed to load question dashboard.');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [id]);
 
   // Open review modal
   const handleOpenReview = async (submissionId) => {
@@ -48,7 +59,7 @@ const QuestionDashboardPage = () => {
       const res = await teacherService.getSubmission(submissionId);
       setSubmissionDetails(res.data.data);
       setFeedback(res.data.data.teacherReview?.feedback || '');
-    } catch (err) {
+    } catch {
       toast.error('Failed to load submission details.');
       setSelectedSubmissionId(null);
     } finally {
@@ -68,7 +79,7 @@ const QuestionDashboardPage = () => {
       toast.success('Review and feedback saved successfully!');
       setSelectedSubmissionId(null);
       fetchDashboard();
-    } catch (err) {
+    } catch {
       toast.error('Failed to submit review.');
     } finally {
       setSubmittingReview(false);

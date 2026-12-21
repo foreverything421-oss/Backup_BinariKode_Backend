@@ -48,8 +48,23 @@ const MySubmissionsPage = () => {
   }, []);
 
   useEffect(() => {
-    fetchSubmissions(1, false);
-  }, [fetchSubmissions]);
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await studentService.getMySubmissions({ page: 1, limit: PAGE_SIZE });
+        if (cancelled) return;
+        const incoming = res.data.data.submissions || [];
+        const nextPagination = res.data.data.pagination || { page: 1, limit: PAGE_SIZE, total: incoming.length, totalPages: 1 };
+        setSubmissions(incoming);
+        setPagination(nextPagination);
+      } catch {
+        if (!cancelled) toast.error('Failed to load submissions history.');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
 
   const hasMore = pagination.page < pagination.totalPages;
   const loadMoreRef = useInfiniteScroll({

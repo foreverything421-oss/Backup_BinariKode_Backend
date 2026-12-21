@@ -11,18 +11,26 @@ export default function StudentQuestionActivity({ userId, fetchActivity }) {
   const [retry, setRetry] = useState(0);
   useEffect(() => {
     let cancelled = false;
-    setLoading(true); setError('');
     fetchActivity(userId, { page, limit: 20 }).then(({ data: response }) => {
-      if (!cancelled) setData(response.data);
+      if (!cancelled) {
+        setData(response.data);
+        setError('');
+      }
     }).catch((err) => {
       if (!cancelled) setError(err.message || 'Could not load question activity.');
     }).finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [userId, fetchActivity, page, retry]);
 
+  const refresh = () => {
+    setLoading(true);
+    setError('');
+    setRetry((value) => value + 1);
+  };
+
   return <section className="space-y-4" aria-label="Question activity">
-    <div className="flex flex-wrap items-start justify-between gap-3"><div><h4 className="font-bold">Question activity</h4><p className="text-xs text-stone-500">Recorded coding submissions across practice and assessments. A question is solved after any accepted submission.</p></div><button type="button" className="btn-secondary btn-sm" disabled={loading} onClick={() => setRetry((value) => value + 1)}>Refresh question activity</button></div>
-    {error ? <div role="alert" className="text-sm text-red-600">{error} <button className="btn-secondary btn-sm" onClick={() => setRetry((value) => value + 1)}>Retry activity</button></div>
+    <div className="flex flex-wrap items-start justify-between gap-3"><div><h4 className="font-bold">Question activity</h4><p className="text-xs text-stone-500">Recorded coding submissions across practice and assessments. A question is solved after any accepted submission.</p></div><button type="button" className="btn-secondary btn-sm" disabled={loading} onClick={refresh}>Refresh question activity</button></div>
+    {error ? <div role="alert" className="text-sm text-red-600">{error} <button className="btn-secondary btn-sm" onClick={refresh}>Retry activity</button></div>
       : loading ? <p role="status" className="text-sm text-stone-500">Loading question activity…</p> : data && <>
         <div className="grid grid-cols-3 gap-3">
           {[['Questions attempted', data.summary.attemptedCount], ['Questions solved', data.summary.solvedCount], ['Total submissions', data.summary.submissionCount]].map(([label, count]) => <div className="rounded-lg border border-stone-300/30 p-3" key={label}><p className="text-xs text-stone-500">{label}</p><strong className="text-xl">{count}</strong></div>)}

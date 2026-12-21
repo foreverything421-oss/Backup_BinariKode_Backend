@@ -42,11 +42,18 @@ export const LessonList = () => {
 
 export const LessonReader = () => {
   const { lessonId } = useParams();
-  const [lesson, setLesson] = useState(null);
+  const [lessonState, setLessonState] = useState(null);
   const [error, setError] = useState('');
   const [lang, setLang] = useState(null);   // null until the student's preferred language is known; they can still switch tabs
   useEffect(() => { learningService.getState().then((r) => setLang(unwrap(r)?.preferredLanguage || 'python')).catch(() => setLang('python')); }, []);
-  useEffect(() => { setLesson(null); learningService.getLesson(lessonId).then((r) => setLesson(unwrap(r))).catch(() => setError('This lesson could not be loaded.')); }, [lessonId]);
+  useEffect(() => {
+    let cancelled = false;
+    learningService.getLesson(lessonId)
+      .then((r) => { if (!cancelled) setLessonState({ id: lessonId, data: unwrap(r) }); })
+      .catch(() => { if (!cancelled) setError('This lesson could not be loaded.'); });
+    return () => { cancelled = true; };
+  }, [lessonId]);
+  const lesson = lessonState?.id === lessonId ? lessonState.data : null;
   if (error) return <p className="text-sm text-stone-500 p-4">{error} <Link className="underline" to="/student/learning/lessons">Back to lessons</Link></p>;
   if (!lesson) return <p className="text-sm text-stone-500 p-4">Loading lesson…</p>;
   const langs = [...new Set((lesson.examples || []).map((e) => e.language))];
@@ -83,12 +90,20 @@ export const LessonReader = () => {
 export const PracticeMcqPage = () => {
   const [params] = useSearchParams();
   const topicId = params.get('topicId') || '';
-  const [questions, setQuestions] = useState(null);
+  const [questionsState, setQuestionsState] = useState(null);
   const [picked, setPicked] = useState({});
   const [result, setResult] = useState({});
   const [error, setError] = useState('');
   const [pl, setPl] = useState('');   // '' = the student's preferred language (server decides); otherwise an explicit choice
-  useEffect(() => { setQuestions(null); learningService.listPracticeMcqs(topicId, pl || undefined).then((r) => setQuestions(unwrap(r).questions || [])).catch(() => setError('Practice questions are not available right now.')); }, [topicId, pl]);
+  const queryKey = `${topicId}:${pl}`;
+  useEffect(() => {
+    let cancelled = false;
+    learningService.listPracticeMcqs(topicId, pl || undefined)
+      .then((r) => { if (!cancelled) setQuestionsState({ key: queryKey, items: unwrap(r).questions || [] }); })
+      .catch(() => { if (!cancelled) setError('Practice questions are not available right now.'); });
+    return () => { cancelled = true; };
+  }, [topicId, pl, queryKey]);
+  const questions = questionsState?.key === queryKey ? questionsState.items : null;
   const check = async (q) => {
     try { const r = unwrap(await learningService.answerPracticeMcq(q.id, picked[q.id] || [], pl || undefined)); setResult((m) => ({ ...m, [q.id]: r })); } catch { setError('Could not check that answer.'); }
   };

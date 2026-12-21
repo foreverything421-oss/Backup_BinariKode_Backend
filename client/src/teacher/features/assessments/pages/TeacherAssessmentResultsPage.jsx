@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, Link, useLocation } from 'react-router-dom';
 import {
-  FileCheck, ArrowLeft, Users, ShieldAlert, Award,
-  CheckCircle2, XCircle, Clock, AlertTriangle, Eye, X, Terminal, RefreshCw, Trophy,
+  FileCheck, ArrowLeft, ShieldAlert,
+  CheckCircle2, Clock, AlertTriangle, Eye, X, RefreshCw, Trophy,
   GraduationCap, Building2, RotateCcw, Search
 } from 'lucide-react';
 import teacherService from '@/teacher/services/teacherService';
@@ -21,13 +21,19 @@ const TeacherAssessmentResultsPage = () => {
   const [unterminatingId, setUnterminatingId] = useState(null);
   const [searchInput, setSearchInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNowMs(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, []);
 
   const fetchResults = useCallback(async () => {
     setLoading(true);
     try {
       const res = await teacherService.getAssessmentResults(id);
       setData(res.data.data);
-    } catch (err) {
+    } catch {
       toast.error('Failed to load assessment results.');
     } finally {
       setLoading(false);
@@ -35,8 +41,19 @@ const TeacherAssessmentResultsPage = () => {
   }, [id]);
 
   useEffect(() => {
-    fetchResults();
-  }, [fetchResults]);
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await teacherService.getAssessmentResults(id);
+        if (!cancelled) setData(res.data.data);
+      } catch {
+        if (!cancelled) toast.error('Failed to load assessment results.');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [id]);
 
   if (loading) {
     return (
@@ -66,7 +83,7 @@ const TeacherAssessmentResultsPage = () => {
       ? Math.round(results.reduce((sum, r) => sum + (r.totalScore || 0), 0) / totalSubmissions)
       : 0;
 
-  const getStatusBadge = (status, reason) => {
+  const getStatusBadge = (status) => {
     switch (status) {
       case 'terminated_proctor':
         return (
@@ -104,7 +121,6 @@ const TeacherAssessmentResultsPage = () => {
     user?.role === 'teacher' &&
     String(assessment.teacherId?._id || assessment.teacherId) === String(user?._id);
   const canUnterminateRole = isHod || isCreatingTeacher;
-  const nowMs = Date.now();
   const isDuringExam =
     Boolean(assessment.startTime && assessment.endTime) &&
     nowMs >= new Date(assessment.startTime).getTime() &&

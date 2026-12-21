@@ -37,7 +37,6 @@ export default function MicroHubPage({ initialRole = 'student' }) {
   useEffect(() => {
     if (!canManage || !hubId) return;
     let cancelled = false;
-    setMembers({ items: [], page: 1, totalPages: 1 });
     api.get(invitationBase(hubId)).then(({ data }) => {
       if (!cancelled) setMembers(data.data);
     }).catch((err) => { if (!cancelled) setError(err.message); });

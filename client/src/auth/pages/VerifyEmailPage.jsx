@@ -6,16 +6,12 @@ import { authService } from '@/auth/services/authService';
 
 const VerifyEmailPage = () => {
   const [searchParams] = useSearchParams();
-  const [status, setStatus] = useState('verifying'); // verifying | success | error
-  const [message, setMessage] = useState('');
   const token = searchParams.get('token');
+  const [status, setStatus] = useState(() => (token ? 'verifying' : 'error')); // verifying | success | error
+  const [message, setMessage] = useState(() => (token ? '' : 'No verification token found in the URL.'));
 
   useEffect(() => {
-    if (!token) {
-      setStatus('error');
-      setMessage('No verification token found in the URL.');
-      return;
-    }
+    if (!token) return;
 
     const verify = async () => {
       try {

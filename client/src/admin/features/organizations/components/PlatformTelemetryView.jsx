@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Activity, Users, Cpu, Database, Server, Terminal, Clock,
+  Activity, Users, Cpu, Database, Server, Clock,
   AlertTriangle, CheckCircle2, ShieldAlert, TrendingUp, Calendar,
   RefreshCw, Pause, Play, Code2, Award, Zap, Building2
 } from 'lucide-react';
@@ -179,8 +179,30 @@ export const PlatformTelemetryView = ({ overview, onRefreshOverview }) => {
   }, []);
 
   useEffect(() => {
-    loadTelemetry(false);
-  }, [loadTelemetry]);
+    let cancelled = false;
+    (async () => {
+      try {
+        const [telRes, subRes, healthRes, onlineRes] = await Promise.all([
+          platformService.getTelemetry(),
+          platformService.getSubmissionsBreakdown(),
+          platformService.getTenantHealth(),
+          platformService.getOnlineUsers().catch(() => null),
+        ]);
+        if (cancelled) return;
+        setTelemetry(telRes.data.telemetry || null);
+        setBreakdown(subRes.data.breakdown || null);
+        setTenantHealth(healthRes.data.tenantHealth || null);
+        if (onlineRes?.data?.onlineUsers) {
+          setOnlineUsers(onlineRes.data.onlineUsers);
+        }
+      } catch {
+        if (!cancelled) toast.error('Failed to load live platform telemetry.');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
 
   useEffect(() => {
     if (!autoRefresh) return undefined;

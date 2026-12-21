@@ -62,10 +62,15 @@ const OnboardingForm = ({ state, onDone, companies }) => {
     programmingExperience: state.programmingExperience || 'some', dailyStudyMinutes: state.dailyStudyMinutes || 45, timezone: state.timezone || tz,
     targetCompanies: [],
   });
-  useEffect(() => {
-    const current = companies.filter(c => (state.targetCompanyIds || []).some(id => String(id) === String(c._id))).map(c => c.slug);
-    if (current.length) setForm(f => f.targetCompanies.length ? f : { ...f, targetCompanies: current });
-  }, [companies, state.targetCompanyIds]);
+  const currentSlugs = companies.filter(c => (state.targetCompanyIds || []).some(id => String(id) === String(c._id))).map(c => c.slug);
+  const currentKey = currentSlugs.join(',');
+  const [prevCompaniesKey, setPrevCompaniesKey] = useState('');
+  if (currentKey && currentKey !== prevCompaniesKey) {
+    setPrevCompaniesKey(currentKey);
+    if (!form.targetCompanies.length) {
+      setForm(f => ({ ...f, targetCompanies: currentSlugs }));
+    }
+  }
   const minutes = TIME_OPTIONS.includes(Number(form.dailyStudyMinutes)) ? TIME_OPTIONS : [...TIME_OPTIONS, Number(form.dailyStudyMinutes)].sort((a, b) => a - b);
 
   const submit = async (e) => {
@@ -123,11 +128,15 @@ const OnboardingForm = ({ state, onDone, companies }) => {
 };
 
 const CompanyPreferenceEditor = ({ state, companies, onDone }) => {
-  const [selected, setSelected] = useState(() => companies.filter(c => (state.targetCompanyIds || []).some(id => String(id) === String(c._id))).map(c => c.slug));
+  const initialSlugs = companies.filter(c => (state.targetCompanyIds || []).some(id => String(id) === String(c._id))).map(c => c.slug);
+  const initialKey = initialSlugs.join(',');
+  const [selected, setSelected] = useState(initialSlugs);
+  const [prevInitialKey, setPrevInitialKey] = useState(initialKey);
   const [saving, setSaving] = useState(false);
-  useEffect(() => {
-    setSelected(companies.filter(c => (state.targetCompanyIds || []).some(id => String(id) === String(c._id))).map(c => c.slug));
-  }, [companies, state.targetCompanyIds]);
+  if (initialKey !== prevInitialKey) {
+    setPrevInitialKey(initialKey);
+    setSelected(initialSlugs);
+  }
   const save = async () => {
     setSaving(true);
     try { await learningService.updateTargetCompanies({ targetCompanies: selected, expectedVersion: state.stateVersion });
@@ -171,7 +180,23 @@ const LearningPathPanel = ({ onUnavailable }) => {
       setStatus('ready');
     } catch { setStatus('error'); }
   }, [onUnavailable]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const stateRes = await learningService.getState();
+        const d = stateRes.data?.data;
+        if (cancelled) return;
+        if (!d?.rolloutEnabled) { setStatus('disabled'); onUnavailable?.(); return; }
+        const [active, hist, due] = await Promise.all([learningService.getActiveAssessment(), learningService.getAssessmentHistory(), learningService.getDueRevisions()]);
+        if (cancelled) return;
+        setData(d); setActiveAttempt(active.data?.data?.activeAttempt || null);
+        setHistory(hist.data?.data?.attempts || []); setRevisions((due.data?.data?.revisions || []).length);
+        setStatus('ready');
+      } catch { if (!cancelled) setStatus('error'); }
+    })();
+    return () => { cancelled = true; };
+  }, [onUnavailable]);
   // Build today's plan automatically (once per page visit) when it is empty, so students never have to press "Update plan".
   const autoPlanTried = useRef(false);
   useEffect(() => {

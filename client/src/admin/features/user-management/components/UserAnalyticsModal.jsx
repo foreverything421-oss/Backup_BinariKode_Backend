@@ -7,16 +7,7 @@ import { adminService } from '@/admin/services/adminService';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/auth/hooks/useAuth';
 import StudentQuestionActivity from '@/shared/components/StudentQuestionActivity';
-
-export const formatDurationCompact = (seconds = 0) => {
-  const s = Math.max(0, Math.floor(seconds));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const rem = s % 60;
-  if (h > 0) return `${h}h ${m}m ${rem}s`;
-  if (m > 0) return `${m}m ${rem}s`;
-  return `${rem}s`;
-};
+import { formatDurationCompact } from '../utils/formatters';
 
 const formatRelativeAgo = (iso) => {
   if (!iso) return 'Never';
@@ -79,8 +70,23 @@ export const UserAnalyticsModal = ({ userId, onClose }) => {
   );
 
   useEffect(() => {
-    loadAnalytics(false);
-  }, [loadAnalytics]);
+    if (!userId) return undefined;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await adminService.getUserAnalytics(userId);
+        if (!cancelled) setData(res.data?.data || null);
+      } catch (err) {
+        if (!cancelled) {
+          toast.error(err.response?.data?.message || 'Failed to load user analytics.');
+          onCloseRef.current?.();
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [userId]);
 
   useEffect(() => {
     if (!userId) return undefined;

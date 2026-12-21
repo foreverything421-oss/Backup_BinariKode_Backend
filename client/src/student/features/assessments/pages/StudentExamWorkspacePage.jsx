@@ -10,7 +10,7 @@ import {
   Sun, Moon, Trophy, Copy, ClipboardPaste, ShieldCheck, ShieldAlert, UploadCloud
 } from 'lucide-react';
 import studentService from '@/student/services/studentService';
-import { useTheme } from '@/shared/context/ThemeContext';
+import { useTheme } from '@/shared/hooks/useTheme';
 import { LogoBadge } from '@/shared/components/Logo';
 import useProctoringWatchdog from '../hooks/useProctoringWatchdog';
 import AssessmentLeaderboardModal from '../components/AssessmentLeaderboardModal';
@@ -70,6 +70,14 @@ const StudentExamWorkspacePage = ({ adapter = null } = {}) => {
   const params = useParams();
   const id = adapter?.id ?? params.id;
   const svc = adapter?.service || studentService;   // learning assessments reuse this room through an adapter
+  const svcRef = useRef(svc);
+  const onSubmittedRef = useRef(adapter?.onSubmitted);
+  const exitPathRef = useRef(adapter?.exitPath || '/student/tests');
+  useEffect(() => {
+    svcRef.current = svc;
+    onSubmittedRef.current = adapter?.onSubmitted;
+    exitPathRef.current = adapter?.exitPath || '/student/tests';
+  }, [svc, adapter?.onSubmitted, adapter?.exitPath]);
   const navigate = useNavigate();
   const { isDark, toggleTheme } = useTheme();
 
@@ -188,13 +196,13 @@ const StudentExamWorkspacePage = ({ adapter = null } = {}) => {
 
       try {
         await mcqSaveQueue.current;
-        const res = await svc.submitAssessment(id, {
+        const res = await svcRef.current.submitAssessment(id, {
           reason,
           finalCodes,
           finalMcqAnswers: Object.entries(mcqAnswersRef.current).map(([questionId, selectedOptionIds]) => ({ questionId, selectedOptionIds })),
         });
         submittedOverviewRef.current = res.data.data;
-        if (adapter?.onSubmitted) { adapter.onSubmitted(res.data.data); return; }
+        if (onSubmittedRef.current) { onSubmittedRef.current(res.data.data); return; }
         setSubmittedOverview(res.data.data);
         if (reason === 'proctoring_limit_reached') {
           toast.error('Exam locked and auto-submitted due to proctoring violations.');
@@ -241,9 +249,8 @@ const StudentExamWorkspacePage = ({ adapter = null } = {}) => {
   // 3. Initialize Session & Load Drafts
   useEffect(() => {
     const initWorkspace = async () => {
-      setLoading(true);
       try {
-        const res = await svc.startAssessment(id);
+        const res = await svcRef.current.startAssessment(id);
         const rawData = res.data.data;
         const data = { ...rawData, questions: workspaceQuestions(rawData) };
         const restoredAnswers = Object.fromEntries((data.mcqAnswers || []).map((answer) => [answer.questionId, answer.selectedOptionIds]));
@@ -315,7 +322,7 @@ const StudentExamWorkspacePage = ({ adapter = null } = {}) => {
         }
       } catch (err) {
         toast.error(err.response?.data?.message || 'Failed to initialize exam workspace.');
-        navigate(adapter?.exitPath || '/student/tests');
+        navigate(exitPathRef.current);
       } finally {
         setLoading(false);
       }
@@ -332,7 +339,6 @@ const StudentExamWorkspacePage = ({ adapter = null } = {}) => {
       Math.max(0, Math.ceil((endEpochMs - Date.now()) / 1000));
 
     const initialLeft = computeRemaining();
-    setTimeRemaining(initialLeft);
     if (initialLeft <= 0) {
       executeFinalSubmit('timed_out');
       return;

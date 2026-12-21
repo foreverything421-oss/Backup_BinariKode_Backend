@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   FileCheck, Clock, Calendar, Shield, CheckCircle2,
-  AlertCircle, ArrowRight, RefreshCw, Award, Play, Trophy, User, Maximize2
+  RefreshCw, Award, Play, Trophy, User, Maximize2
 } from 'lucide-react';
 import studentService from '@/student/services/studentService';
 import AssessmentLeaderboardModal from '../components/AssessmentLeaderboardModal';
@@ -25,7 +25,7 @@ const StudentAssessmentListPage = () => {
       if (res.data.data?.live?.length === 0 && res.data.data?.upcoming?.length > 0) {
         setActiveTab('upcoming');
       }
-    } catch (err) {
+    } catch {
       toast.error('Failed to load assessments.');
     } finally {
       setLoading(false);
@@ -33,8 +33,23 @@ const StudentAssessmentListPage = () => {
   }, []);
 
   useEffect(() => {
-    fetchAssessments();
-  }, [fetchAssessments]);
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await studentService.getAssessments();
+        if (cancelled) return;
+        setData(res.data.data || { live: [], upcoming: [], past: [] });
+        if (res.data.data?.live?.length === 0 && res.data.data?.upcoming?.length > 0) {
+          setActiveTab('upcoming');
+        }
+      } catch {
+        if (!cancelled) toast.error('Failed to load assessments.');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
 
   const handleRegister = async (testId) => {
     setRegisteringId(testId);

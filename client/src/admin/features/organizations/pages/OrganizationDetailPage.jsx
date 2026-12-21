@@ -1,9 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, Link } from 'react-router-dom';
 import {
   Building2, Users, Shield, ArrowLeft, Ban, CheckCircle2,
-  Download, Terminal, Calendar, UserCheck, AlertTriangle,
-  RefreshCw, Pencil, Search, Filter, ShieldAlert, Key, Globe, Clock, Trophy
+  Download, AlertTriangle,
+  RefreshCw, Pencil, Search, ShieldAlert, Globe, Clock, Trophy
 } from 'lucide-react';
 import platformService from '@/admin/services/platformService';
 import toast from 'react-hot-toast';
@@ -13,7 +13,6 @@ import { useInfiniteScroll } from '@/shared/hooks/useInfiniteScroll';
 
 export const OrganizationDetailPage = () => {
   const { id } = useParams();
-  const navigate = useNavigate();
 
   const [collegeData, setCollegeData] = useState(null);
   const [users, setUsers] = useState([]);
@@ -41,36 +40,58 @@ export const OrganizationDetailPage = () => {
   const [showSuspendModal, setShowSuspendModal] = useState(false);
   const [suspendReason, setSuspendReason] = useState('');
 
+  const [prevId, setPrevId] = useState(id);
+  if (id !== prevId) {
+    setPrevId(id);
+    setUsersPage(1);
+    setUsers([]);
+    setLoading(true);
+  }
+
   const loadCollegeData = async () => {
     setLoading(true);
     try {
       const res = await platformService.getOrganization(id);
       setCollegeData(res.data);
-    } catch (err) {
+    } catch {
       toast.error('Failed to load organization details.');
     } finally {
       setLoading(false);
     }
   };
 
-  const loadUsers = () => { setUsersPage(1); setUsersReload((value) => value + 1); };
+  const loadUsers = () => {
+    setUsersLoading(true);
+    setUsersError('');
+    setUsersPage(1);
+    setUsersReload((value) => value + 1);
+  };
 
   useEffect(() => {
-    setUsersPage(1);
-    loadCollegeData();
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await platformService.getOrganization(id);
+        if (!cancelled) setCollegeData(res.data);
+      } catch {
+        if (!cancelled) toast.error('Failed to load organization details.');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
   }, [id]);
 
   useEffect(() => {
     if (activeTab !== 'users') return;
     let cancelled = false;
     usersFetching.current = true;
-    if (usersPage === 1) setUsers([]);
-    setUsersLoading(usersPage === 1); setUsersLoadingMore(usersPage > 1); setUsersError('');
     platformService.getOrganizationUsers(id, {
       page: usersPage, limit: 25, search: submittedSearch || undefined,
       role: userRole || undefined, status: userStatus || undefined,
     }).then((res) => {
       if (cancelled) return;
+      setUsersError('');
       setUsers((previous) => {
         if (usersPage === 1) return res.data.users || [];
         const seen = new Set(previous.map((user) => user._id));
@@ -86,11 +107,15 @@ export const OrganizationDetailPage = () => {
   const usersSentinel = useInfiniteScroll({
     hasMore: activeTab === 'users' && !usersError && usersPagination.page < usersPagination.totalPages,
     loading: loading || usersLoading, loadingMore: usersLoadingMore,
-    onLoadMore: () => { if (!usersFetching.current) { usersFetching.current = true; setUsersPage((value) => value + 1); } },
+    onLoadMore: () => { if (!usersFetching.current) { usersFetching.current = true; setUsersLoadingMore(true); setUsersPage((value) => value + 1); } },
   });
 
   const handleSearchSubmit = (event) => {
-    event.preventDefault(); setSubmittedSearch(userSearch.trim()); setUsersPage(1);
+    event.preventDefault();
+    setUsersLoading(true);
+    setUsersError('');
+    setSubmittedSearch(userSearch.trim());
+    setUsersPage(1);
   };
 
   const handleToggleSuspend = async () => {
@@ -127,7 +152,7 @@ export const OrganizationDetailPage = () => {
       downloadAnchor.click();
       downloadAnchor.remove();
       toast.success('Organization backup exported successfully!');
-    } catch (err) {
+    } catch {
       toast.error('Failed to export organization data.');
     }
   };

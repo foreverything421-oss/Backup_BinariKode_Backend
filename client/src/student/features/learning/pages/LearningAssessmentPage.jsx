@@ -27,38 +27,38 @@ const LearningAssessmentPage = () => {
   const [msLeft, setMsLeft] = useState(0);
   const [finalResult, setFinalResult] = useState(() => location.state?.result || null);
 
-  const loadActive = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await learningService.getActiveAssessment();
-      const active = res.data?.data?.activeAttempt || null;
-      if (!active) {
-        setAttempt(null);
-        return;
-      }
-      setAttempt(active);
-      const nextMcq = {};
-      for (const ans of active.mcqAnswers || []) nextMcq[ans.itemId] = ans.selectedOptionIds || [];
-      setMcqMap(nextMcq);
-
-      const nextCode = {};
-      for (const ans of active.codingAnswers || []) {
-        nextCode[ans.itemId] = { language: ans.language || 'python', sourceCode: ans.sourceCode || '' };
-      }
-      setCodeMap(nextCode);
-      setTab((active.mcqItems || []).length ? 'mcq' : 'coding');
-      setMsLeft(new Date(active.expiresAt).getTime() - Date.now());
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Could not load active learning assessment.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    if (finalResult) { setLoading(false); return; }
-    loadActive();
-  }, [loadActive, finalResult]);
+    if (finalResult) return undefined;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await learningService.getActiveAssessment();
+        if (cancelled) return;
+        const active = res.data?.data?.activeAttempt || null;
+        if (!active) {
+          setAttempt(null);
+          return;
+        }
+        setAttempt(active);
+        const nextMcq = {};
+        for (const ans of active.mcqAnswers || []) nextMcq[ans.itemId] = ans.selectedOptionIds || [];
+        setMcqMap(nextMcq);
+
+        const nextCode = {};
+        for (const ans of active.codingAnswers || []) {
+          nextCode[ans.itemId] = { language: ans.language || 'python', sourceCode: ans.sourceCode || '' };
+        }
+        setCodeMap(nextCode);
+        setTab((active.mcqItems || []).length ? 'mcq' : 'coding');
+        setMsLeft(new Date(active.expiresAt).getTime() - Date.now());
+      } catch (err) {
+        if (!cancelled) toast.error(err.response?.data?.message || 'Could not load active learning assessment.');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [finalResult]);
 
   // Active attempts open in the same proctored exam room as college assessments.
   useEffect(() => { if (attempt && !finalResult) navigate('/student/learning/assessment/take', { replace: true }); }, [attempt, finalResult, navigate]);

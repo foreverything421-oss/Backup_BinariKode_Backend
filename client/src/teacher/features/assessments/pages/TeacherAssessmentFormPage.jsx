@@ -11,7 +11,8 @@ import { TableRowsSkeleton } from '@/shared/components/DashboardSkeletons';
 import toast from 'react-hot-toast';
 
 import SuperAdminAssessmentTarget from '../components/SuperAdminAssessmentTarget';
-import AssessmentSectionBuilder, { newSection } from '../components/AssessmentSectionBuilder';
+import AssessmentSectionBuilder from '../components/AssessmentSectionBuilder';
+import { newSection } from '../utils/sectionUtils';
 
 const PICKER_PAGE_SIZE = 30;
 const toLocalDateTime = (date) => new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
@@ -192,8 +193,8 @@ const AssessmentForm = ({ targetCollege }) => {
         const opts = optRes?.data?.data;
         if (opts) {
           setAudienceOptions(opts);
-          if (!selectedDeptId && opts.departments?.length > 0) {
-            setSelectedDeptId(user?.departmentId || opts.departments[0]._id);
+          if (opts.departments?.length > 0) {
+            setSelectedDeptId((prev) => prev || user?.departmentId || opts.departments[0]._id);
           }
         }
         const tagList = tagRes?.data?.data?.tags;
@@ -277,7 +278,7 @@ const AssessmentForm = ({ targetCollege }) => {
                 if (draft.selectedSections) setSelectedSections(draft.selectedSections);
                 setHasRestoredDraft(true);
               }
-            } catch (_) {}
+            } catch {}
           }
 
           // If no start/end time set yet, set defaults
@@ -298,7 +299,7 @@ const AssessmentForm = ({ targetCollege }) => {
     };
 
     init();
-  }, [id, isEditing]);
+  }, [id, isEditing, DRAFT_KEY, user?.departmentId]);
 
   // Auto-save form draft to sessionStorage for new assessments so refresh never loses data
   useEffect(() => {
@@ -339,6 +340,7 @@ const AssessmentForm = ({ targetCollege }) => {
     selectedYears,
     selectedSections,
     isEditing,
+    DRAFT_KEY,
   ]);
 
   const clearDraft = () => {
@@ -465,7 +467,7 @@ const AssessmentForm = ({ targetCollege }) => {
               scope: 'departments',
               departmentIds: [selectedDeptId],
               passingYears: selectedYears,
-              sections: selectedSections,
+              sections: validSelectedSections,
             };
 
     setLoading(true);
@@ -523,13 +525,7 @@ const AssessmentForm = ({ targetCollege }) => {
     return Array.from(set).sort();
   })();
 
-  // Prune any selectedSections that are no longer valid for the chosen department + years
-  useEffect(() => {
-    setSelectedSections((prev) => {
-      const filtered = prev.filter((sec) => availableSectionsForSelection.includes(sec));
-      return filtered.length === prev.length ? prev : filtered;
-    });
-  }, [selectedDeptId, selectedYears, audienceOptions]);
+  const validSelectedSections = selectedSections.filter((sec) => availableSectionsForSelection.includes(sec));
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto animate-fade-in font-ibm-sans pb-12">
@@ -764,7 +760,7 @@ const AssessmentForm = ({ targetCollege }) => {
                       ) : (
                         <div className="flex flex-wrap gap-2">
                           {availableSectionsForSelection.map((sec) => {
-                            const checked = selectedSections.includes(sec);
+                            const checked = validSelectedSections.includes(sec);
                             return (
                               <button
                                 key={sec}

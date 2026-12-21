@@ -29,12 +29,14 @@ const AdminDashboardPage = () => {
 
   const isSuperAdmin = user?.role === 'super_admin';
 
+  const tenantKind = user?.tenantKind;
+
   const fetchCampusRankings = useCallback(
     (params) => adminService.getRankings(params),
     []
   );
 
-  const loadDashboardData = async () => {
+  const loadDashboardData = useCallback(async () => {
     setLoading(true);
     try {
       const [statsRes, emailsRes, seatsRes] = await Promise.all([
@@ -45,18 +47,35 @@ const AdminDashboardPage = () => {
       setSeats(seatsRes?.data?.data || null);
       setStats(statsRes.data.data);
       setRecentEmails(emailsRes.data.data.authorizedEmails || []);
-    } catch (err) {
+    } catch {
       toast.error('Failed to load dashboard metrics.');
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    if (user?.tenantKind !== 'micro_hub' && (!isSuperAdmin || viewMode === 'campus')) {
-      loadDashboardData();
-    }
-  }, [viewMode, isSuperAdmin]);
+    if (tenantKind === 'micro_hub' || (isSuperAdmin && viewMode !== 'campus')) return undefined;
+    let cancelled = false;
+    (async () => {
+      try {
+        const [statsRes, emailsRes, seatsRes] = await Promise.all([
+          adminService.getStats(),
+          adminService.getAuthorizedEmails({ limit: 5 }),
+          adminService.getSeats().catch(() => null),
+        ]);
+        if (cancelled) return;
+        setSeats(seatsRes?.data?.data || null);
+        setStats(statsRes.data.data);
+        setRecentEmails(emailsRes.data.data.authorizedEmails || []);
+      } catch {
+        if (!cancelled) toast.error('Failed to load dashboard metrics.');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [tenantKind, viewMode, isSuperAdmin]);
 
   if (!isSuperAdmin && user?.tenantKind === 'micro_hub') return user.hubManagement ? <TeacherDashboardPage /> : <MicroHubPage />;
 

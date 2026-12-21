@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
   BookOpen, Users, Plus, ChevronRight,
-  Terminal, RefreshCw, ClipboardCheck, ArrowUpRight, Shield, UserPlus
+  Terminal, RefreshCw, ClipboardCheck, ArrowUpRight, UserPlus
 } from 'lucide-react';
 import { useAuth } from '@/auth/hooks/useAuth';
 import { teacherService } from '@/teacher/services/teacherService';
@@ -36,7 +36,7 @@ const TeacherDashboardPage = () => {
       const aList = aRes.data?.data?.assessments || [];
       setAssessments(aList);
       setTotalAssessments(aRes.data?.data?.pagination?.total ?? aList.length);
-    } catch (err) {
+    } catch {
       toast.error('Failed to load dashboard data.');
     } finally {
       setLoading(false);
@@ -44,20 +44,48 @@ const TeacherDashboardPage = () => {
   };
 
   useEffect(() => {
-    loadData();
+    let cancelled = false;
+    (async () => {
+      try {
+        const [qRes, sRes, aRes] = await Promise.all([
+          teacherService.getMyQuestions({ limit: 10 }),
+          teacherService.getStudents({ limit: 1 }),
+          teacherService.getMyAssessments({ limit: 50 }),
+        ]);
+        if (cancelled) return;
+        const qList = qRes.data?.data?.questions || [];
+        setQuestions(qList);
+        setTotalQuestions(qRes.data?.data?.pagination?.total ?? qList.length);
+        setStudentCount(sRes.data?.data?.pagination?.total || 0);
+
+        const aList = aRes.data?.data?.assessments || [];
+        setAssessments(aList);
+        setTotalAssessments(aRes.data?.data?.pagination?.total ?? aList.length);
+      } catch {
+        if (!cancelled) toast.error('Failed to load dashboard data.');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
   }, []);
 
   const publishedCount = questions.filter((q) => q.status === 'published').length;
 
-  const now = new Date();
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNowMs(Date.now()), 60000);
+    return () => clearInterval(id);
+  }, []);
+
   const liveAssessments = assessments.filter((a) => {
-    const start = new Date(a.startTime);
-    const end = new Date(a.endTime);
-    return a.status !== 'archived' && now >= start && now <= end;
+    const start = new Date(a.startTime).getTime();
+    const end = new Date(a.endTime).getTime();
+    return a.status !== 'archived' && nowMs >= start && nowMs <= end;
   });
   const upcomingAssessments = assessments.filter((a) => {
-    const start = new Date(a.startTime);
-    return a.status !== 'archived' && now < start;
+    const start = new Date(a.startTime).getTime();
+    return a.status !== 'archived' && nowMs < start;
   });
 
   return (

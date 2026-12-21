@@ -34,7 +34,25 @@ export default function NotificationsPage() {
     }
   }, [role, unreadOnly]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const data = await notificationApi.list(role, { limit: 20, unreadOnly: unreadOnly || undefined });
+        if (!cancelled) {
+          setItems(data.items || []);
+          setCursor(data.nextCursor);
+          setUnread(data.unreadCount ?? 0);
+          setError(false);
+        }
+      } catch {
+        if (!cancelled) setError(true);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [role, unreadOnly]);
 
   const loadMore = async () => {
     if (!cursor) return;

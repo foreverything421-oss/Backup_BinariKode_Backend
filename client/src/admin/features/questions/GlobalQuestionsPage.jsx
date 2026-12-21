@@ -10,13 +10,12 @@ export default function GlobalQuestionsPage() {
   const [search, setSearch] = useState('');
   const [items, setItems] = useState([]);
   const [pagination, setPagination] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(() => user?.role === 'super_admin');
   const sentinel = useRef(null);
   // Pages are appended as the admin scrolls; a new search starts again from page 1
   useEffect(() => {
     if (user?.role !== 'super_admin') return undefined;
     let cancelled = false;
-    setLoading(true);
     const timer = setTimeout(() => api.get('/platform/global-questions', { params: { page, limit: 50, search: search.trim() || undefined } })
       .then(({ data }) => { if (cancelled) return; setItems(previous => (page === 1 ? data.data.questions : [...previous, ...data.data.questions])); setPagination(data.data.pagination); })
       .catch(() => { if (!cancelled) toast.error('Could not load global questions.'); })
@@ -26,7 +25,7 @@ export default function GlobalQuestionsPage() {
   useEffect(() => {
     const node = sentinel.current;
     if (!node || loading || !pagination || page >= pagination.totalPages) return undefined;
-    const observer = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) setPage(current => current + 1); }, { rootMargin: '400px' });
+    const observer = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { setLoading(true); setPage(current => current + 1); } }, { rootMargin: '400px' });
     observer.observe(node);
     return () => observer.disconnect();
   }, [loading, pagination, page, items.length]);
@@ -35,7 +34,7 @@ export default function GlobalQuestionsPage() {
     <div className="flex items-center justify-between"><h2 className="text-2xl font-bold">Global Question Bank</h2>
       <div className="flex gap-2"><Link className="btn-secondary" to="/admin/questions">Institution Questions</Link>
         <Link className="btn-primary" to="/admin/global-questions/new">Create global question</Link></div></div>
-    <input className="input w-full max-w-md" placeholder="Search by title, slug or question ID" value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} />
+    <input className="input w-full max-w-md" placeholder="Search by title, slug or question ID" value={search} onChange={event => { setLoading(true); setSearch(event.target.value); setPage(1); }} />
     {items.map(question => <div className="card p-4 flex justify-between items-center" key={question.masterQuestionId}>
       <div><p className="font-semibold">{question.title}</p><p className="text-xs">{question.masterQuestionId} · v{question.version} · {question.status} · {question.publicationState} · {question.accessClass} · {question.provenance?.reviewStatus || 'provenance pending'}</p>
         <p className="text-xs text-stone-500">{[question.kind, question.difficulty, question.learning?.level, question.learning?.primaryTopicId, question.learning?.pool, question.sourceType].filter(Boolean).join(' · ')}</p></div>

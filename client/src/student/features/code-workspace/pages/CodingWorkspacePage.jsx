@@ -10,7 +10,7 @@ import {
   Sun, Moon
 } from 'lucide-react';
 import { studentService } from '@/student/services/studentService';
-import { useTheme } from '@/shared/context/ThemeContext';
+import { useTheme } from '@/shared/hooks/useTheme';
 import { LogoBadge } from '@/shared/components/Logo';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/auth/hooks/useAuth';
@@ -80,14 +80,14 @@ const CodingWorkspacePage = () => {
         } catch { /* ignore corrupt storage */ }
         const initialCases = Array.isArray(saved) && saved.length ? saved.slice(0, MAX_TEST_CASES) : casesFromExamples(q.examples);
         setTestCases(initialCases.length ? initialCases : [{ input: '', expectedOutput: '' }]);
-      } catch (err) {
+      } catch {
         toast.error('Failed to load coding challenge.');
       } finally {
         setLoading(false);
       }
     };
     fetchQuestion();
-  }, [id]);
+  }, [id, draftKey]);
 
   // Autosave the editor (debounced) once the question has loaded
   useEffect(() => {

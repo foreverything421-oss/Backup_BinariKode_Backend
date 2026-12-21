@@ -47,12 +47,18 @@ const ProblemList = ({ tab }) => {
   const [selectedTag, setSelectedTag] = useState(initialTag);
   const [companies, setCompanies] = useState([]);
   const [companySearch, setCompanySearch] = useState('');
-  const [selectedCompanies, setSelectedCompanies] = useState(tab === 'all' ? (searchParams.get('companies') || '').split(',').filter(Boolean) : []);
+  const companiesParam = searchParams.get('companies') || '';
+  const [selectedCompanies, setSelectedCompanies] = useState(() => (tab === 'all' ? companiesParam.split(',').filter(Boolean) : []));
+  const [prevCompaniesSync, setPrevCompaniesSync] = useState(`${tab}:${companiesParam}`);
   const source = tab === 'faculty' ? 'faculty' : '';   // Faculty Questions: institution-scoped; All Problems: everything accessible
 
-  useEffect(() => {
-    if (tab === 'all') setSelectedCompanies((searchParams.get('companies') || '').split(',').filter(Boolean));
-  }, [tab, searchParams]);
+  const companiesSyncKey = `${tab}:${companiesParam}`;
+  if (companiesSyncKey !== prevCompaniesSync) {
+    setPrevCompaniesSync(companiesSyncKey);
+    if (tab === 'all') {
+      setSelectedCompanies(companiesParam.split(',').filter(Boolean));
+    }
+  }
 
   useEffect(() => {
     if (tab !== 'all') return;
@@ -65,12 +71,14 @@ const ProblemList = ({ tab }) => {
   const isFetchingRef = useRef(false);
 
   // Sync state if URL searchParams change externally (e.g. back/forward navigation)
-  useEffect(() => {
-    const urlTag = searchParams.get('tag') || '';
+  const urlTag = searchParams.get('tag') || '';
+  const [prevUrlTag, setPrevUrlTag] = useState(urlTag);
+  if (urlTag !== prevUrlTag) {
+    setPrevUrlTag(urlTag);
     if (urlTag !== selectedTag) {
       setSelectedTag(urlTag);
     }
-  }, [searchParams]);
+  }
 
   const handleTagChange = (newTag) => {
     setSelectedTag(newTag);

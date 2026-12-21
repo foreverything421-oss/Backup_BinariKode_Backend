@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import {
-  Building2, Users, Shield, Plus, Search, Filter, Ban,
-  CheckCircle2, RefreshCw, Key, ChevronRight, AlertTriangle,
-  Globe, Clock, Terminal, ShieldAlert, Trash2, RotateCcw, AlertOctagon,
+  Building2, Users, Plus, Search, Ban,
+  CheckCircle2, RefreshCw, Key, AlertTriangle,
+  Globe, Clock, Terminal, Trash2, RotateCcw, AlertOctagon,
   Activity, TrendingUp, FileText
 } from 'lucide-react';
 import platformService from '@/admin/services/platformService';
@@ -16,8 +16,6 @@ import { TableRowsSkeleton } from '@/shared/components/DashboardSkeletons';
 import toast from 'react-hot-toast';
 
 export const SuperAdminDashboardHub = ({ onSwitchToCampusView }) => {
-  const navigate = useNavigate();
-
   // Active organizations list & platform overview
   const [colleges, setColleges] = useState([]);
   const [readinessKey, setReadinessKey] = useState(0);
@@ -61,7 +59,7 @@ export const SuperAdminDashboardHub = ({ onSwitchToCampusView }) => {
       ]);
       setColleges(collegesRes.data.colleges || []);
       setOverview(overviewRes.data.overview || null);
-    } catch (err) {
+    } catch {
       toast.error('Failed to load platform organizations data.');
     } finally {
       setLoading(false);
@@ -75,7 +73,7 @@ export const SuperAdminDashboardHub = ({ onSwitchToCampusView }) => {
         search: search || undefined,
       });
       setRecycleBinColleges(res.data.colleges || []);
-    } catch (err) {
+    } catch {
       toast.error('Failed to load recycle bin records.');
     } finally {
       setRecycleLoading(false);
@@ -94,10 +92,41 @@ export const SuperAdminDashboardHub = ({ onSwitchToCampusView }) => {
   };
 
   useEffect(() => {
-    loadData();
+    let cancelled = false;
+    (async () => {
+      try {
+        const [collegesRes, overviewRes] = await Promise.all([
+          platformService.getOrganizations({
+            status: statusFilter || undefined,
+            planCode: planFilter || undefined,
+            limit: 50,
+          }),
+          platformService.getOverview(),
+        ]);
+        if (cancelled) return;
+        setColleges(collegesRes.data.colleges || []);
+        setOverview(overviewRes.data.overview || null);
+      } catch {
+        if (!cancelled) toast.error('Failed to load platform organizations data.');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+
     if (activeTab === 'recycle_bin') {
-      loadRecycleBin();
+      (async () => {
+        try {
+          const res = await platformService.getRecycleBin({});
+          if (!cancelled) setRecycleBinColleges(res.data.colleges || []);
+        } catch {
+          if (!cancelled) toast.error('Failed to load recycle bin records.');
+        } finally {
+          if (!cancelled) setRecycleLoading(false);
+        }
+      })();
     }
+
+    return () => { cancelled = true; };
   }, [statusFilter, planFilter, activeTab]);
 
   // Keep Online Now & overview counts updated live without manual page refresh
@@ -195,7 +224,7 @@ export const SuperAdminDashboardHub = ({ onSwitchToCampusView }) => {
 
     setActionLoading(true);
     try {
-      const res = await platformService.impersonateOrganization(impersonateTarget._id, {
+      await platformService.impersonateOrganization(impersonateTarget._id, {
         reason: impersonateReason.trim(),
       });
       toast.success(`Support session opened for ${impersonateTarget.name}!`);
