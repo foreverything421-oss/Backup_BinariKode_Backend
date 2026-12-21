@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   FileCheck, Plus, Search, Calendar, Clock, Users,
   BarChart2, RefreshCw, Edit, Trash2, ArrowUpRight,
-  GraduationCap, UserCheck, Building2
+  GraduationCap, UserCheck, Building2, Play
 } from 'lucide-react';
 import teacherService from '@/teacher/services/teacherService';
 import { useAuth } from '@/auth/hooks/useAuth';
@@ -77,6 +77,16 @@ const TeacherAssessmentListPage = () => {
       setPagination((prev) => ({ ...prev, total: Math.max(0, prev.total - 1) }));
     } catch {
       toast.error('Failed to archive assessment.');
+    }
+  };
+
+  const handleStartNow = async (id, title) => {
+    try {
+      await teacherService.startAssessmentNow(id);
+      toast.success(`"${title}" started now!`);
+      fetchAssessments(1, false);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to start assessment.');
     }
   };
 
@@ -286,12 +296,25 @@ const TeacherAssessmentListPage = () => {
                   )}
                 </div>
 
-                <Link
-                  to={`/teacher/tests/${test._id}/results`}
-                  className="btn-secondary btn-sm inline-flex items-center gap-1 text-xs font-semibold"
-                >
-                  Results & Audit <ArrowUpRight size={13} />
-                </Link>
+                <div className="flex items-center gap-1.5">
+                  {(user?.role === 'hod' || test.teacherId?._id === user?._id) &&
+                    (test.liveStatus === 'upcoming' || test.liveStatus === 'draft' || (test.startMode === 'manual' && !test.manualStartedAt)) && (
+                      <button
+                        type="button"
+                        onClick={() => handleStartNow(test._id, test.title)}
+                        className="btn-primary btn-sm inline-flex items-center gap-1 text-xs font-semibold cursor-pointer"
+                        title="Start assessment immediately"
+                      >
+                        <Play size={12} /> Start Now
+                      </button>
+                    )}
+                  <Link
+                    to={`/teacher/tests/${test._id}/results`}
+                    className="btn-secondary btn-sm inline-flex items-center gap-1 text-xs font-semibold"
+                  >
+                    Results & Audit <ArrowUpRight size={13} />
+                  </Link>
+                </div>
               </div>
             </div>
           ))}

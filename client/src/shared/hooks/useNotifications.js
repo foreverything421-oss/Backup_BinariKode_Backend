@@ -65,6 +65,7 @@ export function useNotifications() {
             const shown = document.hidden && showNative({ id: n._id, title: n.title, body: n.body, link: n.link });
             if (!shown) toast(n.title, { icon: '🔔' });
           });
+          window.dispatchEvent(new CustomEvent('binarikode:notifications-updated', { detail: fresh }));
         } catch { /* alerts are best-effort */ }
       }
     } catch { /* polling failures are silent; next tick retries */ }

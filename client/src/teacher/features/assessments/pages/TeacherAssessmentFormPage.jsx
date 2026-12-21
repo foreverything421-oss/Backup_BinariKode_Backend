@@ -61,17 +61,39 @@ const AssessmentForm = ({ targetCollege }) => {
   const [description, setDescription] = useState('');
   const [startTime, setStartTime] = useState('');
   const [endTime, setEndTime] = useState('');
+  const [startMode, setStartMode] = useState('auto'); // 'auto' | 'manual'
+  const [allowLateRegistration, setAllowLateRegistration] = useState(false);
   const [durationMinutes, setDurationMinutes] = useState(60);
   const [legacyQuestions, setLegacyQuestions] = useState([]);
+  const [rounds, setRounds] = useState(null);
+  const [activeRoundIdx, setActiveRoundIdx] = useState(0);
   const [examSections, setExamSections] = useState(null);
   const [activeSectionId, setActiveSectionId] = useState(null);
-  const activeSection = examSections?.find((section) => section.id === activeSectionId);
-  const selectedQuestions = examSections ? (activeSection?.type === 'programming' ? activeSection.questions : []) : legacyQuestions;
+  const currentSections = rounds ? (rounds[activeRoundIdx]?.sections || []) : examSections;
+  const setCurrentSections = (updater) => {
+    if (rounds) {
+      setRounds((prev) => prev.map((r, idx) => {
+        if (idx !== activeRoundIdx) return r;
+        const next = typeof updater === 'function' ? updater(r.sections || []) : updater;
+        return { ...r, sections: next };
+      }));
+    } else {
+      setExamSections(updater);
+    }
+  };
+  const activeSection = currentSections?.find((section) => section.id === activeSectionId);
+  const activeSectionType = activeSection?.type || 'programming';
+  const activeSectionTypeRef = useRef(activeSectionType);
+  useEffect(() => {
+    activeSectionTypeRef.current = activeSectionType;
+  }, [activeSectionType]);
+  const selectedQuestions = currentSections ? (activeSection?.type === 'programming' ? activeSection.questions : []) : legacyQuestions;
   const setSelectedQuestions = (value) => {
-    if (!examSections) return setLegacyQuestions(value);
-    setExamSections((previous) => previous.map((section) => section.id === activeSectionId && section.type === 'programming'
+    if (!currentSections) return setLegacyQuestions(value);
+    setCurrentSections((previous) => previous.map((section) => section.id === activeSectionId && section.type === 'programming'
       ? { ...section, questions: typeof value === 'function' ? value(section.questions) : value } : section));
   }; // [{ questionId, points }]
+  const [revealFailedTestCase, setRevealFailedTestCase] = useState(false);
   const [proctoringConfig, setProctoringConfig] = useState({
     maxWarnings: 2,
     forceFullscreen: true,
@@ -100,6 +122,7 @@ const AssessmentForm = ({ targetCollege }) => {
         const qRes = await teacherService.getMyQuestions({
           scope: 'all',
           forAssessment: 'true',
+          kind: activeSectionTypeRef.current === 'mcq' ? 'mcq' : undefined,
           page,
           limit: PICKER_PAGE_SIZE,
           search: searchQuery.trim() || undefined,
@@ -157,7 +180,7 @@ const AssessmentForm = ({ targetCollege }) => {
       fetchQuestionsList({ page: 1, append: false });
     }, 250);
     return () => clearTimeout(timer);
-  }, [fetchQuestionsList]);
+  }, [fetchQuestionsList, activeSectionType]);
 
   const hasMoreQuestions = questionPagination.page < questionPagination.totalPages;
 
@@ -205,13 +228,24 @@ const AssessmentForm = ({ targetCollege }) => {
         if (isEditing) {
           const testRes = await teacherService.getAssessment(id);
           const t = testRes.data.data.assessment;
-          if (t.sections?.length) { setExamSections(t.sections); setActiveSectionId(t.sections[0].id); }
+          if (t.rounds?.length) {
+            setRounds(t.rounds);
+            setActiveRoundIdx(0);
+            setExamSections(t.rounds[0].sections || []);
+            setActiveSectionId(t.rounds[0].sections?.[0]?.id || null);
+          } else if (t.sections?.length) {
+            setExamSections(t.sections);
+            setActiveSectionId(t.sections[0].id);
+          }
           setAssessmentStatus(t.status || 'published');
           setResultsVisibility(t.resultsVisibility || 'after_end');
+          setRevealFailedTestCase(Boolean(t.revealFailedTestCase));
           setTitle(t.title || '');
           setDescription(t.description || '');
           setStartTime(t.startTime ? toLocalDateTime(new Date(t.startTime)) : '');
           setEndTime(t.endTime ? toLocalDateTime(new Date(t.endTime)) : '');
+          setStartMode(t.startMode === 'manual' ? 'manual' : 'auto');
+          setAllowLateRegistration(Boolean(t.registration?.allowLateRegistration));
           setDurationMinutes(t.durationMinutes || 60);
           setLegacyQuestions(
             t.questions?.map((q) => ({
@@ -271,6 +305,8 @@ const AssessmentForm = ({ targetCollege }) => {
                   setSelectedQuestionDetails(draft.selectedQuestionDetails);
                 }
                 if (draft.resultsVisibility) setResultsVisibility(draft.resultsVisibility);
+                if (draft.revealFailedTestCase !== undefined) setRevealFailedTestCase(Boolean(draft.revealFailedTestCase));
+                if (draft.allowLateRegistration !== undefined) setAllowLateRegistration(Boolean(draft.allowLateRegistration));
                 if (draft.proctoringConfig) setProctoringConfig(draft.proctoringConfig);
                 if (draft.audienceMode) setAudienceMode(draft.audienceMode);
                 if (draft.selectedDeptId) setSelectedDeptId(draft.selectedDeptId);
@@ -312,6 +348,8 @@ const AssessmentForm = ({ targetCollege }) => {
       endTime,
       durationMinutes,
       resultsVisibility,
+      revealFailedTestCase,
+      allowLateRegistration,
       selectedQuestions: legacyQuestions,
       examSections,
       selectedQuestionDetails,
@@ -332,6 +370,8 @@ const AssessmentForm = ({ targetCollege }) => {
     durationMinutes,
     legacyQuestions,
     resultsVisibility,
+    revealFailedTestCase,
+    allowLateRegistration,
     examSections,
     selectedQuestionDetails,
     proctoringConfig,
@@ -394,7 +434,50 @@ const AssessmentForm = ({ targetCollege }) => {
       }));
     }
 
-    if (examSections?.some((section) => section.id !== activeSectionId && section.type === 'programming' && section.questions.some((item) => item.questionId === qId))) {
+    if (activeSection?.type === 'mcq') {
+      const promptText = targetQ.mcq?.prompt || targetQ.description || targetQ.title || '';
+      const rawOptions = Array.isArray(targetQ.mcq?.options) ? targetQ.mcq.options : [];
+      if (!promptText.trim() || rawOptions.length < 2) {
+        toast.error('This MCQ does not have valid options.');
+        return;
+      }
+      setCurrentSections((previous) =>
+        previous.map((section) => {
+          if (section.id !== activeSectionId || section.type !== 'mcq') return section;
+          const exists = section.questions.some((item) => item.sourceQuestionId === qId || item.id === qId);
+          if (exists) {
+            return { ...section, questions: section.questions.filter((item) => item.sourceQuestionId !== qId && item.id !== qId) };
+          }
+          const idMap = new Map();
+          const mappedOptions = rawOptions.map((opt) => {
+            const nextId = crypto.randomUUID();
+            idMap.set(opt.id, nextId);
+            return { id: nextId, text: opt.text };
+          });
+          const mappedCorrect = (Array.isArray(targetQ.mcq?.correctOptionIds) ? targetQ.mcq.correctOptionIds : [])
+            .map((oldId) => idMap.get(oldId))
+            .filter(Boolean);
+          return {
+            ...section,
+            questions: [
+              ...section.questions,
+              {
+                id: crypto.randomUUID(),
+                sourceQuestionId: qId,
+                text: promptText,
+                points: 20,
+                answerMode: targetQ.mcq?.multipleCorrect ? 'multiple' : 'single',
+                options: mappedOptions,
+                correctOptionIds: mappedCorrect,
+              },
+            ],
+          };
+        })
+      );
+      return;
+    }
+
+    if (currentSections?.some((section) => section.id !== activeSectionId && section.type === 'programming' && section.questions.some((item) => item.questionId === qId))) {
       toast.error('This question is already selected in another section.'); return;
     }
     setSelectedQuestions((prev) => {
@@ -432,9 +515,19 @@ const AssessmentForm = ({ targetCollege }) => {
       toast.error('End time must be after start time.');
       return;
     }
-    if (examSections) {
-      for (const section of examSections) {
-        if (!section.title.trim() || !section.questions.length) { toast.error('Every section needs a title and at least one question.'); return; }
+    const sectionsToValidate = rounds
+      ? rounds.flatMap((r) => (r.sections || []).map((s) => ({ ...s, _roundNumber: r.roundNumber })))
+      : examSections;
+    if (sectionsToValidate) {
+      for (const section of sectionsToValidate) {
+        if (!section.title.trim() || !section.questions.length) {
+          toast.error(
+            section._roundNumber
+              ? `Round ${section._roundNumber} (${section.title || 'Section'}) needs a title and at least one question.`
+              : 'Every section needs a title and at least one question.'
+          );
+          return;
+        }
         if (section.type === 'mcq' && section.questions.some((question) =>
           !question.text.trim() || !Number.isInteger(question.points) || question.points < 1 || question.points > 10000 ||
           question.options.some((option) => !option.text.trim()) ||
@@ -444,7 +537,7 @@ const AssessmentForm = ({ targetCollege }) => {
         }
       }
     }
-    if (!examSections && selectedQuestions.length === 0) {
+    if (!sectionsToValidate && selectedQuestions.length === 0) {
       toast.error('Please select at least 1 coding challenge for this assessment.');
       return;
     }
@@ -477,11 +570,19 @@ const AssessmentForm = ({ targetCollege }) => {
       description,
       startTime: new Date(startTime).toISOString(),
       endTime: new Date(endTime).toISOString(),
+      startMode,
       durationMinutes: parseInt(durationMinutes, 10),
-      ...(examSections ? { sections: examSections, status: targetStatus } : { questions: selectedQuestions }),
+      ...(rounds
+        ? { rounds, status: targetStatus }
+        : examSections
+          ? { sections: examSections, status: targetStatus }
+          : { questions: selectedQuestions }),
       audience,
+      registration: { allowLateRegistration },
       proctoringConfig,
       resultsVisibility,
+      revealFailedTestCase,
+      allowLateRegistration,
     };
 
     try {
@@ -491,7 +592,7 @@ const AssessmentForm = ({ targetCollege }) => {
       } else {
         await teacherService.createAssessment(payload);
         sessionStorage.removeItem(DRAFT_KEY);
-        toast.success(examSections && targetStatus === 'draft' ? 'Assessment draft saved.' : 'Assessment scheduled successfully.');
+        toast.success((rounds || examSections) && targetStatus === 'draft' ? 'Assessment draft saved.' : 'Assessment scheduled successfully.');
       }
       navigate(user?.role === 'super_admin' ? '/admin/assessments' : '/teacher/tests');
     } catch (err) {
@@ -633,21 +734,64 @@ const AssessmentForm = ({ targetCollege }) => {
             </div>
 
             <div className="form-group">
-              <label className="label">Duration (Minutes) *</label>
+              <label className="label">
+                {rounds ? 'Total Duration (All Rounds)' : 'Duration (Minutes) *'}
+              </label>
               <input
                 type="number"
                 min={5}
-                max={360}
+                max={3600}
                 required
-                value={durationMinutes}
+                disabled={Boolean(rounds)}
+                value={
+                  rounds
+                    ? rounds.reduce((sum, r) => sum + (Number(r.durationMinutes) || Number(durationMinutes) || 60), 0)
+                    : durationMinutes
+                }
                 onChange={(e) => setDurationMinutes(e.target.value)}
-                className="input font-ibm-mono text-xs"
+                className="input font-ibm-mono text-xs disabled:opacity-70"
               />
               <span className="text-[11px] text-stone-400 dark:text-stone-500 mt-0.5">
-                Allotted timer once student begins (e.g. 60 mins)
+                {rounds
+                  ? 'Auto-calculated sum of all round durations'
+                  : 'Allotted timer once student begins (e.g. 60 mins)'}
               </span>
             </div>
           </div>
+
+          <label className="mt-2 p-3 rounded-lg border border-[#e0dbce] dark:border-[#292524] bg-[#f6f4ee]/50 dark:bg-[#1c1917]/50 flex items-start gap-3 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={startMode === 'auto'}
+              onChange={(e) => setStartMode(e.target.checked ? 'auto' : 'manual')}
+              className="mt-0.5 h-4 w-4 accent-amber-600 rounded cursor-pointer"
+            />
+            <div>
+              <span className="text-xs font-bold text-stone-900 dark:text-stone-100 block">
+                Auto-start at scheduled start time
+              </span>
+              <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
+                When checked, students can enter automatically at Start Date &amp; Time. Uncheck to start manually using the &quot;Start Now&quot; button.
+              </p>
+            </div>
+          </label>
+
+          <label className="mt-2 p-3 rounded-lg border border-[#e0dbce] dark:border-[#292524] bg-[#f6f4ee]/50 dark:bg-[#1c1917]/50 flex items-start gap-3 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={allowLateRegistration}
+              onChange={(e) => setAllowLateRegistration(e.target.checked)}
+              className="mt-0.5 h-4 w-4 accent-amber-600 rounded cursor-pointer"
+            />
+            <div>
+              <span className="text-xs font-bold text-stone-900 dark:text-stone-100 block">
+                Allow students to register anytime (even after scheduled start time)
+              </span>
+              <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
+                Students can register for this assessment at any point before End Date &amp; Time.
+              </p>
+            </div>
+          </label>
         </div>
 
         {/* Target Audience & Eligibility */}
@@ -869,13 +1013,238 @@ const AssessmentForm = ({ targetCollege }) => {
               </div>
             </label>
 
-            <p className="text-xs text-stone-500 dark:text-stone-400">
-              Hidden evaluation cases stay protected in every assessment. Students receive public sample feedback and sanitized verdicts.
-            </p>
+            {/* Reveal First Failed Hidden Test Case */}
+            <label className="p-3.5 rounded-lg border border-[#e0dbce] dark:border-[#292524] bg-[#f6f4ee]/50 dark:bg-[#1c1917]/50 flex items-start gap-3 cursor-pointer select-none md:col-span-2">
+              <input
+                type="checkbox"
+                checked={revealFailedTestCase}
+                onChange={(e) => setRevealFailedTestCase(e.target.checked)}
+                className="mt-1 h-4 w-4 accent-amber-600 rounded cursor-pointer"
+              />
+              <div>
+                <span className="text-xs font-bold text-stone-900 dark:text-stone-100 block">
+                  Reveal First Failed Hidden Test Case
+                </span>
+                <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5 leading-relaxed">
+                  When enabled, if a student&apos;s submission fails a hidden test case, the first failing case&apos;s input, expected output, and actual output are shown for debugging.
+                </p>
+              </div>
+            </label>
           </div>
         </div>
 
-        {!examSections && <div className="card space-y-3">
+        {/* Multi-Round Configuration */}
+        <div className="card space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e0dbce] dark:border-[#292524] pb-2">
+            <div>
+              <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100">Assessment Rounds</h3>
+              <p className="text-xs text-stone-500">
+                Optional: split this assessment into multiple elimination rounds with per-round questions and top-N qualification.
+              </p>
+            </div>
+            {!rounds ? (
+              <button
+                type="button"
+                className="btn-secondary btn-sm cursor-pointer"
+                onClick={() => {
+                  const baseSections = examSections?.length
+                    ? examSections.map((s) => ({ ...s }))
+                    : [{ ...newSection('programming', 1), questions: legacyQuestions }];
+                  setRounds([
+                    {
+                      roundNumber: 1,
+                      title: 'Round 1',
+                      durationMinutes: Number(durationMinutes) || 60,
+                      qualifyFromPrevious: null,
+                      sections: baseSections,
+                      qualifiedStudentIds: [],
+                      status: 'active',
+                      startMode: 'auto',
+                      startTime: null,
+                    },
+                  ]);
+                  setActiveRoundIdx(0);
+                  setActiveSectionId(baseSections[0]?.id || null);
+                }}
+              >
+                + Enable Rounds
+              </button>
+            ) : (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={rounds.length >= 10}
+                  className="btn-secondary btn-sm cursor-pointer"
+                  onClick={() => {
+                    const nextNum = rounds.length + 1;
+                    const sec = newSection('programming', 1);
+                    setRounds((prev) => [
+                      ...prev,
+                      {
+                        roundNumber: nextNum,
+                        title: `Round ${nextNum}`,
+                        durationMinutes: Number(durationMinutes) || 60,
+                        qualifyFromPrevious: 10,
+                        sections: [sec],
+                        qualifiedStudentIds: [],
+                        status: 'pending',
+                        startMode: 'auto',
+                        startTime: null,
+                      },
+                    ]);
+                    setActiveRoundIdx(rounds.length);
+                    setActiveSectionId(sec.id);
+                  }}
+                >
+                  + Add Round
+                </button>
+                <button
+                  type="button"
+                  className="btn-secondary btn-sm text-red-600 cursor-pointer"
+                  onClick={() => {
+                    setExamSections(rounds[0]?.sections || null);
+                    setActiveSectionId(rounds[0]?.sections?.[0]?.id || null);
+                    setRounds(null);
+                    setActiveRoundIdx(0);
+                  }}
+                >
+                  Disable Rounds
+                </button>
+              </div>
+            )}
+          </div>
+
+          {rounds && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap gap-2">
+                {rounds.map((r, idx) => (
+                  <button
+                    key={r.roundNumber}
+                    type="button"
+                    onClick={() => {
+                      setActiveRoundIdx(idx);
+                      setActiveSectionId(r.sections?.[0]?.id || null);
+                    }}
+                    className={`${activeRoundIdx === idx ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'} cursor-pointer`}
+                  >
+                    Round {r.roundNumber}: {r.title}
+                  </button>
+                ))}
+              </div>
+
+              {rounds[activeRoundIdx] && (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 p-3.5 rounded-lg bg-stone-50 dark:bg-stone-900/40 border border-[#e0dbce] dark:border-[#292524]">
+                  <label className="text-xs font-semibold block">
+                    Round Title
+                    <input
+                      type="text"
+                      className="input w-full mt-1 text-xs"
+                      value={rounds[activeRoundIdx].title}
+                      onChange={(e) =>
+                        setRounds((prev) =>
+                          prev.map((r, idx) => (idx === activeRoundIdx ? { ...r, title: e.target.value } : r))
+                        )
+                      }
+                    />
+                  </label>
+                  <label className="text-xs font-semibold block">
+                    Round Duration (mins, optional)
+                    <input
+                      type="number"
+                      min={5}
+                      max={360}
+                      placeholder={String(durationMinutes)}
+                      className="input w-full mt-1 text-xs font-ibm-mono"
+                      value={rounds[activeRoundIdx].durationMinutes ?? ''}
+                      onChange={(e) =>
+                        setRounds((prev) =>
+                          prev.map((r, idx) =>
+                            idx === activeRoundIdx
+                              ? { ...r, durationMinutes: e.target.value === '' ? null : Number(e.target.value) }
+                              : r
+                          )
+                        )
+                      }
+                    />
+                  </label>
+                  {activeRoundIdx > 0 && (
+                    <label className="text-xs font-semibold block">
+                      Qualify Top N from Round {activeRoundIdx}
+                      <input
+                        type="number"
+                        min={1}
+                        max={10000}
+                        className="input w-full mt-1 text-xs font-ibm-mono"
+                        value={rounds[activeRoundIdx].qualifyFromPrevious ?? ''}
+                        onChange={(e) =>
+                          setRounds((prev) =>
+                            prev.map((r, idx) =>
+                              idx === activeRoundIdx
+                                ? {
+                                    ...r,
+                                    qualifyFromPrevious: e.target.value === '' ? null : Number(e.target.value),
+                                  }
+                                : r
+                            )
+                          )
+                        }
+                      />
+                    </label>
+                  )}
+
+                  <div className="md:col-span-3 flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#e0dbce]/70 dark:border-[#292524]">
+                    <label className="flex items-center gap-2 text-xs font-semibold cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={(rounds[activeRoundIdx].startMode || 'auto') === 'auto'}
+                        onChange={(e) =>
+                          setRounds((prev) =>
+                            prev.map((r, idx) =>
+                              idx === activeRoundIdx
+                                ? { ...r, startMode: e.target.checked ? 'auto' : 'manual' }
+                                : r
+                            )
+                          )
+                        }
+                        className="h-4 w-4 accent-amber-600 rounded cursor-pointer"
+                      />
+                      <span>Auto-start this round (uncheck for manual &quot;Start Round Now&quot;)</span>
+                    </label>
+
+                    {(rounds[activeRoundIdx].startMode || 'auto') === 'auto' && (
+                      <label className="flex items-center gap-2 text-xs font-semibold">
+                        <span className="text-stone-500">Round Start Time (optional):</span>
+                        <input
+                          type="datetime-local"
+                          className="input text-xs py-1 px-2 font-ibm-mono w-auto"
+                          value={
+                            rounds[activeRoundIdx].startTime
+                              ? toLocalDateTime(new Date(rounds[activeRoundIdx].startTime))
+                              : ''
+                          }
+                          onChange={(e) =>
+                            setRounds((prev) =>
+                              prev.map((r, idx) =>
+                                idx === activeRoundIdx
+                                  ? {
+                                      ...r,
+                                      startTime: e.target.value ? new Date(e.target.value).toISOString() : null,
+                                    }
+                                  : r
+                              )
+                            )
+                          }
+                        />
+                      </label>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {!currentSections && <div className="card space-y-3">
           <h3 className="font-bold">Organize this assessment into sections</h3>
           <p className="text-sm text-stone-500">Choose MCQ or programming for each section. Your selected programming questions will be preserved.</p>
           {['mcq', 'programming'].map((type) => <button key={type} type="button" className="btn-secondary btn-sm mr-2" onClick={() => {
@@ -889,18 +1258,21 @@ const AssessmentForm = ({ targetCollege }) => {
             setExamSections(sections); setActiveSectionId(first.id);
           }}>Start with {type === 'mcq' ? 'MCQ' : 'Programming'}</button>)}
         </div>}
-        {examSections && <AssessmentSectionBuilder sections={examSections} activeId={activeSectionId} onChange={setExamSections} onSelect={setActiveSectionId} />}
-        {(!examSections || activeSection?.type === 'programming') && <>
+        {currentSections && <AssessmentSectionBuilder sections={currentSections} activeId={activeSectionId} onChange={setCurrentSections} onSelect={setActiveSectionId} />}
         {/* Question Pool Selector */}
         <div className="card space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#e0dbce] dark:border-[#292524] pb-2">
             <div>
               <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">
                 <BookOpen size={16} className="text-amber-700 dark:text-amber-400" />
-                Select Questions ({selectedQuestions.length} selected)
+                {activeSection?.type === 'mcq'
+                  ? `Select Platform MCQs (${activeSection.questions.length} in section)`
+                  : `Select Questions (${selectedQuestions.length} selected)`}
               </h3>
               <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
-                Choose challenges authored across your department &amp; college faculty.
+                {activeSection?.type === 'mcq'
+                  ? 'Pick verified MCQs from the platform bank to add into the active MCQ section.'
+                  : 'Choose challenges authored across your department & college faculty.'}
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -1098,7 +1470,9 @@ const AssessmentForm = ({ targetCollege }) => {
           ) : (
             <div ref={pickerScrollRef} className="space-y-2 max-h-96 overflow-y-auto pr-1">
               {availableQuestions.map((q) => {
-                const isSelected = selectedQuestions.some((item) => item.questionId === q._id);
+                const isSelected = activeSection?.type === 'mcq'
+                  ? (activeSection.questions || []).some((item) => item.sourceQuestionId === q._id || item.id === q._id)
+                  : selectedQuestions.some((item) => item.questionId === q._id);
                 const currentItem = selectedQuestions.find((item) => item.questionId === q._id);
                 const isMyQuestion =
                   (q.createdBy?._id || q.createdBy)?.toString() === user?._id?.toString();
@@ -1181,8 +1555,7 @@ const AssessmentForm = ({ targetCollege }) => {
           )}
         </div>
 
-        </>}
-        {examSections && <div className="card space-y-3">
+        {currentSections && <div className="card space-y-3">
           <label className="block">Result release
             <select aria-label="Result release" className="input mt-2" value={resultsVisibility} onChange={(event) => setResultsVisibility(event.target.value)}>
               <option value="after_end">After the assessment window ends</option>
@@ -1192,7 +1565,12 @@ const AssessmentForm = ({ targetCollege }) => {
           </label>
           <p className="text-sm text-stone-500">To release private results later, edit this assessment and choose immediately after submission.</p>
           <div className="text-sm space-y-1" aria-label="Assessment summary">
-            {examSections.map((section) => <p key={section.id}>{section.title}: {section.questions.length} {section.type === 'mcq' ? 'MCQ' : 'programming'} questions · {section.questions.reduce((sum, question) => sum + (Number(question.points) || 0), 0)} marks</p>)}
+            {(rounds ? rounds.flatMap((r) => (r.sections || []).map((s) => ({ ...s, _roundNumber: r.roundNumber }))) : currentSections).map((section) => (
+              <p key={`${section._roundNumber || 's'}-${section.id}`}>
+                {section._roundNumber ? `Round ${section._roundNumber} · ` : ''}
+                {section.title}: {section.questions.length} {section.type === 'mcq' ? 'MCQ' : 'programming'} questions · {section.questions.reduce((sum, question) => sum + (Number(question.points) || 0), 0)} marks
+              </p>
+            ))}
           </div>
         </div>}
         {/* Submit Actions */}
@@ -1206,8 +1584,8 @@ const AssessmentForm = ({ targetCollege }) => {
           >
             Cancel
           </Link>
-          {examSections && isEditing && assessmentStatus !== 'published' && <button type="submit" value="draft" disabled={loading} className="btn-secondary btn-sm">Save Draft</button>}
-          {examSections && !isEditing && <button type="submit" value="draft" disabled={loading} className="btn-secondary btn-sm">Save Draft</button>}
+          {currentSections && isEditing && assessmentStatus !== 'published' && <button type="submit" value="draft" disabled={loading} className="btn-secondary btn-sm">Save Draft</button>}
+          {currentSections && !isEditing && <button type="submit" value="draft" disabled={loading} className="btn-secondary btn-sm">Save Draft</button>}
           <button
             type="submit"
             value="published"

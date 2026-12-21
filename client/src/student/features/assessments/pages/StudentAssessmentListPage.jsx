@@ -15,6 +15,12 @@ const StudentAssessmentListPage = () => {
   const [activeTab, setActiveTab] = useState('live'); // live, upcoming, past
   const [registeringId, setRegisteringId] = useState(null);
   const [selectedLeaderboardTest, setSelectedLeaderboardTest] = useState(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNowMs(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, []);
 
   const fetchAssessments = useCallback(async () => {
     setLoading(true);
@@ -34,6 +40,22 @@ const StudentAssessmentListPage = () => {
 
   useEffect(() => {
     let cancelled = false;
+    const silentRefresh = async () => {
+      try {
+        const res = await studentService.getAssessments();
+        if (cancelled) return;
+        const next = res.data.data || { live: [], upcoming: [], past: [] };
+        setData(next);
+        setActiveTab((prev) => {
+          if (prev === 'live' && next.live.length === 0 && next.upcoming.length > 0) return 'upcoming';
+          if (prev === 'upcoming' && next.live.length > 0 && next.upcoming.length === 0) return 'live';
+          return prev;
+        });
+      } catch {
+        // Silent background refresh
+      }
+    };
+
     (async () => {
       try {
         const res = await studentService.getAssessments();
@@ -48,7 +70,23 @@ const StudentAssessmentListPage = () => {
         if (!cancelled) setLoading(false);
       }
     })();
-    return () => { cancelled = true; };
+
+    const onNotification = () => { void silentRefresh(); };
+    const onVisible = () => { if (!document.hidden) void silentRefresh(); };
+    window.addEventListener('binarikode:notifications-updated', onNotification);
+    window.addEventListener('focus', onVisible);
+    document.addEventListener('visibilitychange', onVisible);
+    const pollId = setInterval(() => {
+      if (!document.hidden) void silentRefresh();
+    }, 15000);
+
+    return () => {
+      cancelled = true;
+      clearInterval(pollId);
+      window.removeEventListener('binarikode:notifications-updated', onNotification);
+      window.removeEventListener('focus', onVisible);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, []);
 
   const handleRegister = async (testId) => {
@@ -140,7 +178,11 @@ const StudentAssessmentListPage = () => {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {currentList.map((test) => {
-            const hasStarted = test.sessionStatus === 'in_progress';
+            const activeRound = Array.isArray(test.rounds) && test.rounds.length > 0
+              ? test.rounds.find((r) => r.status === 'active' && r.isQualified && (!r.sessionStatus || r.sessionStatus === 'in_progress'))
+              : null;
+            const notExpired = !test.sessionExpiresAt || new Date(test.sessionExpiresAt).getTime() > nowMs;
+            const hasStarted = notExpired && (activeRound ? activeRound.sessionStatus === 'in_progress' : test.sessionStatus === 'in_progress');
             const isCompleted =
               test.sessionStatus && test.sessionStatus !== 'in_progress';
 
@@ -179,6 +221,11 @@ const StudentAssessmentListPage = () => {
                       <Clock size={13} /> {test.durationMinutes} mins
                     </span>
                   </div>
+                  {test.startMode === 'manual' && !test.manualStartedAt && (
+                    <div className="mb-2 inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-ibm-mono font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20">
+                      <Clock size={11} /> Waiting for instructor to start
+                    </div>
+                  )}
 
                   <h3 className="text-base font-bold text-stone-900 dark:text-stone-100 line-clamp-1">
                     {test.title}
@@ -229,9 +276,28 @@ const StudentAssessmentListPage = () => {
                         <Award size={13} className="text-stone-400" /> Structure:
                       </span>
                       <span className="text-stone-900 dark:text-stone-200">
+                        {test.rounds?.length ? `${test.rounds.length} Rounds • ` : ''}
                         {test.questionCount} Questions • {test.totalPoints} pts
                       </span>
                     </div>
+
+                    {Array.isArray(test.rounds) && test.rounds.length > 0 && (
+                      <div className="pt-1.5 space-y-1">
+                        {test.rounds.map((r) => (
+                          <div
+                            key={r.roundNumber}
+                            className="flex items-center justify-between px-2 py-1 rounded bg-stone-50 dark:bg-stone-900/50 border border-[#e0dbce]/70 dark:border-[#292524] text-[11px]"
+                          >
+                            <span className="truncate font-semibold text-stone-800 dark:text-stone-200">
+                              R{r.roundNumber}: {r.title}
+                            </span>
+                            <span className="text-stone-500 shrink-0 ml-2">
+                              {r.questionCount} Qs • {r.durationMinutes}m
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
 
                     <div className="flex items-center justify-between text-stone-600 dark:text-stone-400">
                       <span className="flex items-center gap-1.5">
@@ -274,7 +340,7 @@ const StudentAssessmentListPage = () => {
                     {activeTab === 'live' ? (
                       hasStarted ? (
                         <Link
-                          to={`/student/tests/${test._id}/take`}
+                          to={`/student/tests/${test._id}/take${activeRound ? `?roundNumber=${activeRound.roundNumber}` : ''}`}
                           className="btn-primary btn-sm w-full flex items-center justify-center gap-1.5 font-bold"
                         >
                           <Play size={14} /> Resume Assessment

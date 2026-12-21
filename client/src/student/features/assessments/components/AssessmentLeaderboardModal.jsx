@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import {
   Trophy, Award, Clock, CheckCircle2,
-  RefreshCw, X, ShieldAlert, User
+  RefreshCw, X, ShieldAlert, User, Lock
 } from 'lucide-react';
 import studentService from '@/student/services/studentService';
 import toast from 'react-hot-toast';
@@ -9,15 +9,23 @@ import toast from 'react-hot-toast';
 const AssessmentLeaderboardModal = ({ isOpen, onClose, assessmentId, assessmentTitle }) => {
   const [loading, setLoading] = useState(true);
   const [leaderboardData, setLeaderboardData] = useState(null);
+  const [unpublishedMsg, setUnpublishedMsg] = useState(null);
+  const [selectedRound, setSelectedRound] = useState('all'); // 'all' | number
 
   const fetchLeaderboard = async () => {
     if (!assessmentId) return;
     setLoading(true);
+    setUnpublishedMsg(null);
     try {
       const res = await studentService.getAssessmentLeaderboard(assessmentId);
       setLeaderboardData(res.data.data);
-    } catch {
-      toast.error('Failed to load assessment leaderboard.');
+    } catch (err) {
+      if (err?.response?.status === 403) {
+        setLeaderboardData(null);
+        setUnpublishedMsg(err.response?.data?.message || 'Results have not been published by the instructor yet.');
+      } else {
+        toast.error('Failed to load assessment leaderboard.');
+      }
     } finally {
       setLoading(false);
     }
@@ -29,9 +37,19 @@ const AssessmentLeaderboardModal = ({ isOpen, onClose, assessmentId, assessmentT
     (async () => {
       try {
         const res = await studentService.getAssessmentLeaderboard(assessmentId);
-        if (!cancelled) setLeaderboardData(res.data.data);
-      } catch {
-        if (!cancelled) toast.error('Failed to load assessment leaderboard.');
+        if (!cancelled) {
+          setUnpublishedMsg(null);
+          setLeaderboardData(res.data.data);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          if (err?.response?.status === 403) {
+            setLeaderboardData(null);
+            setUnpublishedMsg(err.response?.data?.message || 'Results have not been published by the instructor yet.');
+          } else {
+            toast.error('Failed to load assessment leaderboard.');
+          }
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -51,7 +69,12 @@ const AssessmentLeaderboardModal = ({ isOpen, onClose, assessmentId, assessmentT
     return `${s}s`;
   };
 
-  const list = leaderboardData?.leaderboard || [];
+  const rounds = leaderboardData?.rounds || [];
+  const rawList = leaderboardData?.leaderboard || [];
+  const list = (rounds.length > 1 && selectedRound !== 'all'
+    ? rawList.filter((e) => (e.roundNumber || 1) === Number(selectedRound))
+    : rawList
+  ).map((e, idx) => ({ ...e, rank: idx + 1 }));
   const top1 = list[0];
   const top2 = list[1];
   const top3 = list[2];
@@ -100,10 +123,47 @@ const AssessmentLeaderboardModal = ({ isOpen, onClose, assessmentId, assessmentT
 
         {/* Content Area */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
+          {rounds.length > 1 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-ibm-mono text-stone-500 uppercase">Round:</span>
+              <button
+                type="button"
+                onClick={() => setSelectedRound('all')}
+                className={`${selectedRound === 'all' ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'} cursor-pointer`}
+              >
+                All Rounds ({rawList.length})
+              </button>
+              {rounds.map((r) => {
+                const count = rawList.filter((e) => (e.roundNumber || 1) === r.roundNumber).length;
+                return (
+                  <button
+                    key={r.roundNumber}
+                    type="button"
+                    onClick={() => setSelectedRound(r.roundNumber)}
+                    className={`${selectedRound === r.roundNumber ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'} cursor-pointer`}
+                  >
+                    Round {r.roundNumber}: {r.title} ({count})
+                  </button>
+                );
+              })}
+            </div>
+          )}
           {loading ? (
             <div className="py-20 text-center text-stone-500 font-ibm-mono text-xs">
               <div className="spinner w-8 h-8 mx-auto mb-2 border-stone-300 dark:border-stone-700 border-t-amber-600 dark:border-t-amber-500" />
               Calculating real-time standings and test-case scores...
+            </div>
+          ) : unpublishedMsg ? (
+            <div className="py-16 text-center space-y-3">
+              <div className="w-14 h-14 rounded-full mx-auto flex items-center justify-center bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                <Lock size={26} />
+              </div>
+              <h4 className="text-sm font-bold text-stone-800 dark:text-stone-200">
+                Results Not Published Yet
+              </h4>
+              <p className="text-xs text-stone-500 max-w-sm mx-auto font-ibm-mono">
+                {unpublishedMsg}
+              </p>
             </div>
           ) : list.length === 0 ? (
             <div className="py-16 text-center space-y-3">

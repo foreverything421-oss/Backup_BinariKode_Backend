@@ -67,10 +67,63 @@ const StudentAssessmentLobbyPage = () => {
 
   const startMs = assessment?.startTime ? new Date(assessment.startTime).getTime() : 0;
   const endMs = assessment?.endTime ? new Date(assessment.endTime).getTime() : 0;
-  const isUpcoming = Boolean(assessment && nowMs < startMs);
+  const activeRound = Array.isArray(assessment?.rounds) && assessment.rounds.length > 0
+    ? assessment.rounds.find((r) => r.status === 'active' && r.isQualified && (!r.sessionStatus || r.sessionStatus === 'in_progress')) ||
+      assessment.rounds.find((r) => r.status === 'active') ||
+      assessment.rounds[0]
+    : null;
+  const waitingRoundManualStart = Boolean(activeRound && activeRound.startMode === 'manual' && !activeRound.manualStartedAt);
+  const roundStartMs = activeRound?.startTime ? new Date(activeRound.startTime).getTime() : 0;
+  const waitingRoundScheduled = Boolean(activeRound && (activeRound.startMode || 'auto') === 'auto' && roundStartMs > nowMs);
+  const waitingManualStart = Boolean((assessment?.startMode === 'manual' && !assessment?.manualStartedAt) || waitingRoundManualStart);
+  const effectiveStartMs = Math.max(startMs, roundStartMs);
+  const isRoundBlocked = Boolean(activeRound && (!activeRound.isQualified || activeRound.status === 'pending'));
+  const isUpcoming = Boolean(assessment && (waitingManualStart || waitingRoundScheduled || nowMs < effectiveStartMs));
   const isEnded = Boolean(assessment && nowMs > endMs);
-  const isInProgress = assessment?.sessionStatus === 'in_progress';
-  const isCompleted = Boolean(assessment?.sessionStatus && assessment.sessionStatus !== 'in_progress');
+
+  const hasAssessment = Boolean(assessment);
+  const hasPendingRounds = Array.isArray(assessment?.rounds) && assessment.rounds.some((r) => r.status === 'pending');
+
+  // Auto-refresh lobby every 2s while waiting for instructor/round (5s otherwise) and immediately on notifications/focus
+  useEffect(() => {
+    if (!hasAssessment || (isEnded && !hasPendingRounds)) return undefined;
+    let cancelled = false;
+    const intervalMs = (waitingManualStart || isRoundBlocked) ? 2000 : 5000;
+    const poll = async () => {
+      if (document.hidden) return;
+      try {
+        const res = await studentService.getAssessments();
+        if (cancelled) return;
+        const allTests = [
+          ...(res.data.data?.live || []),
+          ...(res.data.data?.upcoming || []),
+          ...(res.data.data?.past || []),
+        ];
+        const found = allTests.find((t) => t._id === id);
+        if (found) setAssessment(found);
+      } catch {
+        // silent background poll
+      }
+    };
+    const onVisible = () => { if (!document.hidden) void poll(); };
+    const timer = setInterval(poll, intervalMs);
+    window.addEventListener('focus', onVisible);
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('binarikode:notifications-updated', poll);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      window.removeEventListener('focus', onVisible);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('binarikode:notifications-updated', poll);
+    };
+  }, [id, hasAssessment, isEnded, hasPendingRounds, waitingManualStart, isRoundBlocked]);
+  const isInProgress = activeRound
+    ? activeRound.sessionStatus === 'in_progress'
+    : assessment?.sessionStatus === 'in_progress';
+  const isCompleted = activeRound
+    ? Boolean(activeRound.sessionStatus && activeRound.sessionStatus !== 'in_progress') && !assessment.rounds.some((r) => r.status === 'active' && r.isQualified && !r.sessionStatus)
+    : Boolean(assessment?.sessionStatus && assessment.sessionStatus !== 'in_progress');
 
   const handleRegister = async () => {
     if (!assessment) return;
@@ -87,6 +140,10 @@ const StudentAssessmentLobbyPage = () => {
   };
 
   const handleStartExam = async () => {
+    if (assessment?.startMode === 'manual' && !assessment?.manualStartedAt) {
+      toast.error('Waiting for the instructor to start this assessment.');
+      return;
+    }
     if (Date.now() < startMs) {
       toast.error('Assessment has not started yet.');
       return;
@@ -108,10 +165,11 @@ const StudentAssessmentLobbyPage = () => {
       }
 
       // 2. Initialize session on backend
-      await studentService.startAssessment(id);
+      const roundNum = activeRound?.roundNumber;
+      await studentService.startAssessment(id, roundNum);
 
       // 3. Navigate into dedicated exam room
-      navigate(`/student/tests/${id}/take`);
+      navigate(`/student/tests/${id}/take${roundNum ? `?roundNumber=${roundNum}` : ''}`);
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to initialize exam workspace.');
       setLaunching(false);
@@ -225,6 +283,56 @@ const StudentAssessmentLobbyPage = () => {
           </div>
         </div>
 
+        {/* Multi-Round Breakdown */}
+        {Array.isArray(assessment.rounds) && assessment.rounds.length > 0 && (
+          <div className="space-y-2.5">
+            <h3 className="text-xs font-bold font-ibm-mono uppercase tracking-wider text-stone-700 dark:text-stone-300">
+              Assessment Rounds ({assessment.rounds.length})
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {assessment.rounds.map((r) => {
+                const isActiveTarget = activeRound?.roundNumber === r.roundNumber;
+                const statusLabel = r.sessionStatus && r.sessionStatus !== 'in_progress'
+                  ? 'Completed'
+                  : r.status === 'pending'
+                    ? 'Pending'
+                    : !r.isQualified
+                      ? 'Not Qualified'
+                      : r.sessionStatus === 'in_progress'
+                        ? 'In Progress'
+                        : 'Open';
+                return (
+                  <div
+                    key={r.roundNumber}
+                    className={`p-3 rounded-lg border text-xs font-ibm-mono space-y-1 ${
+                      isActiveTarget
+                        ? 'border-amber-500/60 bg-amber-50/50 dark:bg-amber-950/20'
+                        : 'border-[#e0dbce] dark:border-[#292524] bg-[#f6f4ee]/40 dark:bg-[#1c1917]/40'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-stone-900 dark:text-stone-100">
+                        Round {r.roundNumber}: {r.title}
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded text-[10px] uppercase bg-stone-200/80 dark:bg-stone-800 text-stone-700 dark:text-stone-300">
+                        {statusLabel}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-stone-500 dark:text-stone-400 flex flex-wrap gap-x-3">
+                      <span>{r.durationMinutes} mins</span>
+                      <span>{r.questionCount} Questions</span>
+                      <span>{r.totalPoints} pts</span>
+                      {r.roundNumber > 1 && r.qualifyFromPrevious && (
+                        <span>Top {r.qualifyFromPrevious} qualify</span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {/* Schedule Window Strip */}
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-lg border border-[#e0dbce] dark:border-[#292524] bg-[#f6f4ee]/40 dark:bg-[#1c1917]/40 text-xs font-ibm-mono">
           <span className="flex items-center gap-1.5 text-stone-600 dark:text-stone-400">
@@ -298,7 +406,11 @@ const StudentAssessmentLobbyPage = () => {
             <>
               <div className="flex items-center gap-2 text-xs text-stone-500 font-ibm-mono">
                 <Clock size={14} className="text-amber-600" />
-                <span>Entry opens automatically when the countdown finishes</span>
+                <span>
+                  {waitingManualStart
+                    ? 'Waiting for the instructor to click Start Now'
+                    : 'Entry opens automatically when the countdown finishes'}
+                </span>
               </div>
 
               <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto justify-end">
@@ -321,20 +433,26 @@ const StudentAssessmentLobbyPage = () => {
                   type="button"
                   disabled
                   className="btn-primary btn-lg w-full sm:w-auto flex items-center justify-center gap-2 font-ibm-mono font-bold opacity-80 cursor-not-allowed"
-                  title="Assessment cannot start before its scheduled start time"
+                  title={waitingManualStart ? 'Waiting for instructor to start' : 'Assessment cannot start before its scheduled start time'}
                 >
                   <Clock size={18} />
-                  Starts in {formatStartCountdown(startMs - nowMs)}
+                  {waitingManualStart ? 'Waiting for Instructor' : `Starts in ${formatStartCountdown(effectiveStartMs - nowMs)}`}
                 </button>
               </div>
             </>
+          ) : isRoundBlocked ? (
+            <div className="w-full text-center text-xs font-ibm-mono text-amber-700 dark:text-amber-400 py-2">
+              {activeRound?.status === 'pending'
+                ? `Round ${activeRound.roundNumber} has not been opened by the instructor yet.`
+                : `You did not qualify for Round ${activeRound?.roundNumber}.`}
+            </div>
           ) : isInProgress ? (
             <>
               <span className="text-xs text-emerald-600 dark:text-emerald-400 font-ibm-mono font-semibold">
                 Your session is currently active
               </span>
               <Link
-                to={`/student/tests/${id}/take`}
+                to={`/student/tests/${id}/take${activeRound?.roundNumber ? `?roundNumber=${activeRound.roundNumber}` : ''}`}
                 className="btn-primary btn-lg w-full sm:w-auto flex items-center justify-center gap-2 font-bold glow-amber"
               >
                 <Play size={18} />

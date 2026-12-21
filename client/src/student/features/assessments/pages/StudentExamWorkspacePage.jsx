@@ -2,7 +2,7 @@ import ConsoleResizeHandle from '@/shared/components/ConsoleResizeHandle';
 import TestCasePanel, { TestCaseRunResults, FailedTestCaseCard } from '@/shared/components/TestCasePanel';
 import { casesFromExamples, addCase, MAX_TEST_CASES } from '@/shared/components/testCaseUtils';
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import Editor from '@monaco-editor/react';
 import {
   Terminal, Clock, Play, Send, CheckCircle2,
@@ -68,6 +68,8 @@ const McqPrompt = ({ text }) => (
 
 const StudentExamWorkspacePage = ({ adapter = null } = {}) => {
   const params = useParams();
+  const [searchParams] = useSearchParams();
+  const roundNumberParam = searchParams.get('roundNumber');
   const id = adapter?.id ?? params.id;
   const svc = adapter?.service || studentService;   // learning assessments reuse this room through an adapter
   const svcRef = useRef(svc);
@@ -248,9 +250,11 @@ const StudentExamWorkspacePage = ({ adapter = null } = {}) => {
 
   // 3. Initialize Session & Load Drafts
   useEffect(() => {
+    let cancelled = false;
     const initWorkspace = async () => {
       try {
-        const res = await svcRef.current.startAssessment(id);
+        const res = await svcRef.current.startAssessment(id, roundNumberParam);
+        if (cancelled) return;
         const rawData = res.data.data;
         const data = { ...rawData, questions: workspaceQuestions(rawData) };
         const restoredAnswers = Object.fromEntries((data.mcqAnswers || []).map((answer) => [answer.questionId, answer.selectedOptionIds]));
@@ -321,15 +325,18 @@ const StudentExamWorkspacePage = ({ adapter = null } = {}) => {
           }
         }
       } catch (err) {
-        toast.error(err.response?.data?.message || 'Failed to initialize exam workspace.');
-        navigate(exitPathRef.current);
+        if (!cancelled) {
+          toast.error(err.response?.data?.message || 'Failed to initialize exam workspace.');
+          navigate(exitPathRef.current);
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
     initWorkspace();
-  }, [id, navigate]);
+    return () => { cancelled = true; };
+  }, [id, navigate, roundNumberParam]);
 
   // 4. Drift-Free Server-Anchored Timer Loop
   useEffect(() => {

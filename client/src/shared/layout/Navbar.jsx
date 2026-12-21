@@ -5,7 +5,7 @@ import { useAuth } from '@/auth/hooks/useAuth';
 
 const getPageTitle = (pathname) => {
   const segments = pathname.split('/').filter(Boolean);
-  if (segments.length === 1) return 'Dashboard';
+  if (segments.length <= 1) return 'Dashboard';
   const last = segments[segments.length - 1];
   return last.charAt(0).toUpperCase() + last.slice(1).replace(/-/g, ' ');
 };

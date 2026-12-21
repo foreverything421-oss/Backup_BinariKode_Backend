@@ -17,7 +17,7 @@ export const studentService = {
   // Assessments
   getAssessments: (params) => api.get('/student/assessments', { params }),
   registerAssessment: (id) => api.post(`/student/assessments/${id}/register`),
-  startAssessment: (id) => api.post(`/student/assessments/${id}/start`),
+  startAssessment: (id, roundNumber) => api.post(`/student/assessments/${id}/start`, roundNumber ? { roundNumber: Number(roundNumber) } : {}),
   autosaveDraft: (id, data) => api.put(`/student/assessments/${id}/autosave`, data),
   runAssessmentQuestion: (id, questionId, data) =>
     api.post(`/student/assessments/${id}/questions/${questionId}/run`, data),

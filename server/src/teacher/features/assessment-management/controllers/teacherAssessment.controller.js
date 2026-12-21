@@ -68,6 +68,16 @@ const unterminateStudentSession = asyncHandler(async (req, res) => {
   return res.status(200).json(new ApiResponse(200, result, result.message));
 });
 
+const startAssessmentNow = asyncHandler(async (req, res) => {
+  const assessment = await assessmentService.startAssessmentNow(req.user, req.params.id);
+  return res.status(200).json(new ApiResponse(200, withoutSnapshots(assessment), 'Assessment started now.'));
+});
+
+const advanceRound = asyncHandler(async (req, res) => {
+  const result = await assessmentService.advanceRound(req.user, req.params.id, req.params.roundNumber, req.body);
+  return res.status(200).json(new ApiResponse(200, result, 'Round updated successfully.'));
+});
+
 module.exports = {
   getAudienceOptions,
   createAssessment,
@@ -77,4 +87,6 @@ module.exports = {
   deleteAssessment,
   getAssessmentResults,
   unterminateStudentSession,
+  startAssessmentNow,
+  advanceRound,
 };

@@ -18,6 +18,8 @@ const TeacherAssessmentResultsPage = () => {
   const [loading, setLoading] = useState(true);
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [viewMode, setViewMode] = useState('submissions'); // 'submissions' | 'leaderboard'
+  const [selectedRound, setSelectedRound] = useState('all'); // 'all' | number
+  const [releasingResults, setReleasingResults] = useState(false);
   const [unterminatingId, setUnterminatingId] = useState(null);
   const [searchInput, setSearchInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
@@ -27,6 +29,25 @@ const TeacherAssessmentResultsPage = () => {
     const timer = setInterval(() => setNowMs(Date.now()), 30000);
     return () => clearInterval(timer);
   }, []);
+
+  // Live silent auto-refresh every 5s while viewing Results & Proctor Audit
+  useEffect(() => {
+    let cancelled = false;
+    const poll = async () => {
+      if (document.hidden || selectedStudent) return;
+      try {
+        const res = await teacherService.getAssessmentResults(id);
+        if (!cancelled && res.data?.data) setData(res.data.data);
+      } catch {
+        // silent background poll
+      }
+    };
+    const timer = setInterval(poll, 5000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [id, selectedStudent]);
 
   const fetchResults = useCallback(async () => {
     setLoading(true);
@@ -76,13 +97,6 @@ const TeacherAssessmentResultsPage = () => {
   }
 
   const { assessment, results = [] } = data;
-  const totalSubmissions = results.length;
-  const terminatedCount = results.filter((r) => r.status === 'terminated_proctor').length;
-  const avgScore =
-    totalSubmissions > 0
-      ? Math.round(results.reduce((sum, r) => sum + (r.totalScore || 0), 0) / totalSubmissions)
-      : 0;
-
   const getStatusBadge = (status) => {
     switch (status) {
       case 'terminated_proctor':
@@ -117,10 +131,11 @@ const TeacherAssessmentResultsPage = () => {
   };
 
   const isHod = user?.role === 'hod';
+  const isOrgAdmin = ['college_admin', 'admin', 'super_admin'].includes(user?.role);
   const isCreatingTeacher =
     user?.role === 'teacher' &&
     String(assessment.teacherId?._id || assessment.teacherId) === String(user?._id);
-  const canUnterminateRole = isHod || isCreatingTeacher;
+  const canUnterminateRole = isHod || isOrgAdmin || isCreatingTeacher;
   const isDuringExam =
     Boolean(assessment.startTime && assessment.endTime) &&
     nowMs >= new Date(assessment.startTime).getTime() &&
@@ -139,8 +154,33 @@ const TeacherAssessmentResultsPage = () => {
     }
   };
 
+  const handleReleaseResults = async () => {
+    setReleasingResults(true);
+    try {
+      await teacherService.updateAssessment(id, { resultsVisibility: 'immediate' });
+      toast.success('Results released! Students can now view their scores.');
+      await fetchResults();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to release results.');
+    } finally {
+      setReleasingResults(false);
+    }
+  };
+
+  const hasRounds = Array.isArray(assessment.rounds) && assessment.rounds.length > 1;
+  const roundFilteredResults = hasRounds && selectedRound !== 'all'
+    ? results.filter((r) => (r.roundNumber || 1) === Number(selectedRound))
+    : results;
+
+  const totalSubmissions = roundFilteredResults.length;
+  const terminatedCount = roundFilteredResults.filter((r) => r.status === 'terminated_proctor').length;
+  const avgScore =
+    totalSubmissions > 0
+      ? Math.round(roundFilteredResults.reduce((sum, r) => sum + (r.totalScore || 0), 0) / totalSubmissions)
+      : 0;
+
   // Sort leaderboard list (evaluated/finished sessions only): totalScore DESC, timeTakenSeconds ASC, submittedAt ASC
-  const leaderboardList = results
+  const leaderboardList = roundFilteredResults
     .filter((r) => r.status !== 'in_progress')
     .sort((a, b) => {
       if ((b.totalScore || 0) !== (a.totalScore || 0)) {
@@ -165,7 +205,7 @@ const TeacherAssessmentResultsPage = () => {
     return name.includes(activeSearch) || email.includes(activeSearch) || roll.includes(activeSearch);
   };
 
-  const filteredResults = results.filter(matchesStudentSearch);
+  const filteredResults = roundFilteredResults.filter(matchesStudentSearch);
   const filteredLeaderboard = leaderboardList
     .map((entry, idx) => ({ ...entry, displayRank: idx + 1 }))
     .filter(matchesStudentSearch);
@@ -211,37 +251,219 @@ const TeacherAssessmentResultsPage = () => {
           </div>
         </div>
 
-        <button
-          onClick={fetchResults}
-          className="btn-secondary btn-sm flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
-        >
-          <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          {assessment.resultsVisibility === 'manual' ? (
+            <button
+              type="button"
+              disabled={releasingResults}
+              onClick={handleReleaseResults}
+              className="btn-primary btn-sm flex items-center gap-1.5 cursor-pointer"
+            >
+              <CheckCircle2 size={14} />
+              {releasingResults ? 'Releasing...' : 'Release Results Now'}
+            </button>
+          ) : assessment.resultsVisibility === 'immediate' ? (
+            <span className="px-2.5 py-1 rounded-lg text-[11px] font-ibm-mono font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
+              Results Public
+            </span>
+          ) : null}
+          <button
+            onClick={fetchResults}
+            className="btn-secondary btn-sm flex items-center gap-1.5 cursor-pointer"
+          >
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
+          </button>
+        </div>
       </div>
+
+      {Array.isArray(assessment.rounds) && assessment.rounds.length > 1 && (
+        <div className="card p-4 space-y-3 border-l-4 border-l-amber-500">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-xs font-extrabold uppercase tracking-wider text-stone-900 dark:text-stone-100 flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+                Round Progression
+              </p>
+              <p className="text-[11px] text-stone-500 mt-0.5">
+                Advance top-scoring students from the previous round to unlock the next round.
+              </p>
+            </div>
+            <span className="text-[11px] font-ibm-mono font-semibold text-amber-700 dark:text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2.5 py-1 rounded-full">
+              {assessment.rounds.filter((r) => {
+                if (r.status === 'completed') return true;
+                if (r.status !== 'active') return false;
+                const ended = assessment.endTime && nowMs > new Date(assessment.endTime).getTime();
+                const laterStarted = assessment.rounds.some((other) => other.roundNumber > r.roundNumber && other.status !== 'pending');
+                return Boolean(ended || laterStarted);
+              }).length} / {assessment.rounds.length} Completed
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {assessment.rounds.map((r) => {
+              const roundCount = results.filter((item) => (item.roundNumber || 1) === r.roundNumber).length;
+              const ended = Boolean(assessment.endTime && nowMs > new Date(assessment.endTime).getTime());
+              const laterStarted = assessment.rounds.some((other) => other.roundNumber > r.roundNumber && other.status !== 'pending');
+              const displayStatus = r.status === 'active' && (ended || laterStarted) ? 'completed' : r.status;
+              const isRoundActive = displayStatus === 'active';
+              const isRoundCompleted = displayStatus === 'completed';
+              const cardTheme = isRoundActive
+                ? 'border-amber-500/60 bg-amber-500/10 ring-1 ring-amber-500/20'
+                : isRoundCompleted
+                ? 'border-emerald-500/40 bg-emerald-500/5'
+                : 'border-[#e0dbce] dark:border-[#292524] bg-stone-50/50 dark:bg-stone-900/40';
+              const pillTheme = isRoundActive
+                ? 'bg-amber-500 text-white'
+                : isRoundCompleted
+                ? 'bg-emerald-600 text-white'
+                : 'bg-stone-200 dark:bg-stone-800 text-stone-600 dark:text-stone-400';
+              const statusTheme = isRoundActive
+                ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30'
+                : isRoundCompleted
+                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                : 'bg-stone-200/70 dark:bg-stone-800 text-stone-600 dark:text-stone-400 border-stone-300 dark:border-stone-700';
+
+              return (
+                <div key={r.roundNumber} className={`rounded-xl border p-3.5 space-y-2.5 transition-all ${cardTheme}`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className={`px-2 py-0.5 rounded-md text-[11px] font-ibm-mono font-extrabold ${pillTheme}`}>
+                        R{r.roundNumber}
+                      </span>
+                      <span className="text-xs font-bold text-stone-900 dark:text-stone-100 truncate">
+                        {r.title}
+                      </span>
+                    </div>
+                    <span className={`text-[10px] font-ibm-mono font-bold uppercase px-2 py-0.5 rounded-full border ${statusTheme}`}>
+                      {displayStatus}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-ibm-mono text-stone-500 dark:text-stone-400">
+                    <span>{r.durationMinutes || 60}m</span>
+                    <span>•</span>
+                    <span>{roundCount} submission{roundCount === 1 ? '' : 's'}</span>
+                    {r.roundNumber > 1 && (
+                      <>
+                        <span>•</span>
+                        <span className="text-sky-700 dark:text-sky-400 font-semibold">Top {r.qualifyFromPrevious || 10} qualify</span>
+                      </>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-stone-200/70 dark:border-stone-800/70">
+                    {r.roundNumber > 1 && r.status !== 'active' && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            const res = await teacherService.advanceRound(id, r.roundNumber, {});
+                            toast.success(`Round ${r.roundNumber} opened for ${res.data?.data?.qualifiedCount ?? 0} qualified students.`);
+                            await fetchResults();
+                          } catch (err) {
+                            toast.error(err.response?.data?.message || 'Failed to advance round.');
+                          }
+                        }}
+                        className="btn-primary btn-sm text-[11px] py-1 px-2.5 cursor-pointer"
+                      >
+                        Open (Top {r.qualifyFromPrevious || 10})
+                      </button>
+                    )}
+                    {r.status === 'active' && r.startMode === 'manual' && !r.manualStartedAt && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await teacherService.advanceRound(id, r.roundNumber, { startNow: true });
+                            toast.success(`Round ${r.roundNumber} started!`);
+                            await fetchResults();
+                          } catch (err) {
+                            toast.error(err.response?.data?.message || 'Failed to start round.');
+                          }
+                        }}
+                        className="btn-primary btn-sm text-[11px] py-1 px-2.5 cursor-pointer"
+                      >
+                        Start Round Now
+                      </button>
+                    )}
+                    {r.resultsReleased ? (
+                      <span className="px-2 py-0.5 rounded-md text-[10px] font-ibm-mono font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30">
+                        ✓ Public
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await teacherService.advanceRound(id, r.roundNumber, { releaseResults: true });
+                            toast.success(`Round ${r.roundNumber} results released!`);
+                            await fetchResults();
+                          } catch (err) {
+                            toast.error(err.response?.data?.message || 'Failed to release round results.');
+                          }
+                        }}
+                        className="btn-secondary btn-sm text-[11px] py-1 px-2.5 cursor-pointer"
+                      >
+                        Release Results
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {hasRounds && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-ibm-mono text-stone-500 uppercase">Filter Round:</span>
+          <button
+            type="button"
+            onClick={() => setSelectedRound('all')}
+            className={`${selectedRound === 'all' ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'} cursor-pointer`}
+          >
+            All Rounds ({results.length})
+          </button>
+          {assessment.rounds.map((r) => {
+            const count = results.filter((item) => (item.roundNumber || 1) === r.roundNumber).length;
+            return (
+              <button
+                key={r.roundNumber}
+                type="button"
+                onClick={() => setSelectedRound(r.roundNumber)}
+                className={`${selectedRound === r.roundNumber ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'} cursor-pointer`}
+              >
+                Round {r.roundNumber}: {r.title} ({count})
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* Metrics Row */}
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-        <div className="stat-card">
+        <div className="stat-card border-l-4 border-l-sky-500">
           <span className="stat-label">Submissions</span>
-          <div className="stat-value">{totalSubmissions}</div>
+          <div className="stat-value text-sky-700 dark:text-sky-400">{totalSubmissions}</div>
           <p className="text-xs text-stone-500 font-ibm-mono">Enrolled test participants</p>
         </div>
 
-        <div className="stat-card">
+        <div className="stat-card border-l-4 border-l-amber-500">
           <span className="stat-label">Average Score</span>
           <div className="stat-value text-amber-700 dark:text-amber-400">{avgScore} pts</div>
           <p className="text-xs text-stone-500 font-ibm-mono">Class average performance</p>
         </div>
 
-        <div className="stat-card">
+        <div className="stat-card border-l-4 border-l-rose-500">
           <span className="stat-label">Proctoring Terminations</span>
           <div className="stat-value text-rose-700 dark:text-rose-400">{terminatedCount}</div>
           <p className="text-xs text-stone-500 font-ibm-mono">Exceeded 2 warning limit</p>
         </div>
 
-        <div className="stat-card">
+        <div className="stat-card border-l-4 border-l-emerald-500">
           <span className="stat-label">Question Pool</span>
-          <div className="stat-value">{assessment.sections?.reduce((sum, section) => sum + section.questions.length, 0) || assessment.questions?.length || 0}</div>
+          <div className="stat-value text-emerald-700 dark:text-emerald-400">{assessment.sections?.reduce((sum, section) => sum + section.questions.length, 0) || assessment.questions?.length || 0}</div>
           <p className="text-xs text-stone-500 font-ibm-mono">Challenges in assessment</p>
         </div>
       </div>
@@ -550,7 +772,7 @@ const TeacherAssessmentResultsPage = () => {
                           >
                             <Eye size={13} /> Inspect Audit
                           </button>
-                          {canUnterminateRole && isDuringExam && r.status === 'terminated_proctor' && (
+                          {canUnterminateRole && isDuringExam && (r.status === 'terminated_proctor' || (r.status === 'in_progress' && (r.warningCount || 0) > (assessment.proctoringConfig?.maxWarnings ?? 2))) && (
                             <button
                               type="button"
                               disabled={unterminatingId === r.sessionId}

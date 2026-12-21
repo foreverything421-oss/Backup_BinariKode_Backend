@@ -24,6 +24,8 @@ export const teacherService = {
   updateAssessment: (id, data) => api.put(`/teacher/assessments/${id}`, data),
   deleteAssessment: (id) => api.delete(`/teacher/assessments/${id}`),
   getAssessmentResults: (id) => api.get(`/teacher/assessments/${id}/results`),
+  startAssessmentNow: (id) => api.post(`/teacher/assessments/${id}/start-now`),
+  advanceRound: (id, roundNumber, data) => api.post(`/teacher/assessments/${id}/rounds/${roundNumber}/advance`, data),
   unterminateSession: (assessmentId, sessionId) =>
     api.post(`/teacher/assessments/${assessmentId}/sessions/${sessionId}/unterminate`),
   // Department & Faculty Management (HOD)
@@ -49,6 +51,26 @@ export const teacherService = {
     api.post('/department/students/import', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
     }),
+
+  // Micro Hub (Small Organisation) Management — mirrors HOD department interface
+  getMicroHubDashboard: () => api.get('/micro-hub/dashboard'),
+  getMicroHubOverview: () => api.get('/micro-hub'),
+  getMicroHubTeachers: () => api.get('/micro-hub/teachers'),
+  getMicroHubInvitations: (role) =>
+    api.get('/micro-hub/invitations', { params: { role, status: 'invited' } }),
+  inviteMicroHubMember: (email, role) =>
+    api.post('/micro-hub/invitations', { email, role, requireOtp: true }),
+  revokeMicroHubInvitation: (id) => api.delete(`/micro-hub/invitations/${id}`),
+  resendMicroHubInvitation: (id) => api.post(`/micro-hub/invitations/${id}/resend`),
+  importMicroHubTeachersCsv: (formData) =>
+    api.post('/micro-hub/teachers/import', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }),
+  importMicroHubStudentsCsv: (formData) =>
+    api.post('/micro-hub/students/import', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }),
+  updateMicroHubStudent: (id, data) => api.patch(`/micro-hub/students/${id}`, data),
 };
 
 export default teacherService;
