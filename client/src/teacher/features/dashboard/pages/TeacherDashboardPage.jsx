@@ -6,10 +6,11 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/auth/hooks/useAuth';
 import { teacherService } from '@/teacher/services/teacherService';
+import AdminDashboardPage from '@/admin/features/dashboard/pages/AdminDashboardPage';
 import { StatValueSkeleton, TableRowsSkeleton } from '@/shared/components/DashboardSkeletons';
 import toast from 'react-hot-toast';
 
-const TeacherDashboardPage = () => {
+const TeacherDashboardInner = () => {
   const { user } = useAuth();
   const flatTeam = user?.hubManagement === true;
   const isManager = user?.role === 'hod' || (flatTeam && user?.role === 'college_admin');
@@ -364,4 +365,10 @@ const TeacherDashboardPage = () => {
   );
 };
 
-export default TeacherDashboardPage;
+export default function TeacherDashboardPage() {
+  const { user } = useAuth();
+  if (user?.hubManagement && ['college_admin', 'admin'].includes(user?.role)) {
+    return <AdminDashboardPage />;
+  }
+  return <TeacherDashboardInner />;
+}

@@ -1,4 +1,3 @@
-import StudentAssessmentListPage from '../../assessments/pages/StudentAssessmentListPage';
 import { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { TableRowsSkeleton, CardGridSkeleton } from '@/shared/components/DashboardSkeletons';
@@ -870,6 +869,5 @@ const CollegeStudentDashboardPage = () => {
 };
 
 export default function StudentDashboardPage() {
-  const { user } = useAuth();
-  return user?.tenantKind === 'micro_hub' ? <StudentAssessmentListPage /> : <CollegeStudentDashboardPage />;
+  return <CollegeStudentDashboardPage />;
 }

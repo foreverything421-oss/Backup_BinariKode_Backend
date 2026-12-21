@@ -85,7 +85,7 @@ const Sidebar = ({ open = false, onClose = () => {}, collapsed = false, onCollap
     { to: '/admin', icon: LayoutDashboard, label: 'Dashboard', exact: true },
     { to: '/teacher/tests', icon: FileCheck, label: 'Assessments' },
     { to: '/teacher/questions', icon: BookOpen, label: 'Questions' },
-  ] : (NAV_ITEMS[user?.role] || []).filter((item) => user?.tenantKind !== 'micro_hub' || !['/student/questions', '/student/practice', '/student/solve-later'].includes(item.to));
+  ] : (NAV_ITEMS[user?.role] || []);
 
   const isActive = (to, exact) =>
     exact ? location.pathname === to : location.pathname.startsWith(to) || (to === '/student/practice' && location.pathname.startsWith('/student/questions'));

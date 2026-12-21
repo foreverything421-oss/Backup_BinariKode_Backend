@@ -1,4 +1,3 @@
-import MicroHubPage from '@/admin/features/micro-hub/MicroHubPage';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Users, Search, RefreshCw, Terminal,
@@ -25,7 +24,8 @@ const formatOnlineAgo = (iso) => {
 
 function CollegeTeacherStudentsPage() {
   const { user } = useAuth();
-  const isHod = user?.role === 'hod';
+  const isMicroHub = Boolean(user?.hubManagement);
+  const isHod = user?.role === 'hod' || (isMicroHub && user?.role === 'college_admin');
 
   const [activeTab, setActiveTab] = useState('enrolled'); // 'enrolled' | 'pending'
   const [students, setStudents] = useState([]);
@@ -88,7 +88,9 @@ function CollegeTeacherStudentsPage() {
         section: editForm.section.trim().toUpperCase() || null,
         isActive: editForm.isActive,
       };
-      const res = await teacherService.updateDepartmentStudent(editingStudent._id, payload);
+      const res = isMicroHub
+        ? await teacherService.updateMicroHubStudent(editingStudent._id, payload)
+        : await teacherService.updateDepartmentStudent(editingStudent._id, payload);
       const updated = res.data?.data;
       setStudents((prev) =>
         prev.map((s) => (s._id === editingStudent._id ? { ...s, ...payload, ...updated } : s))
@@ -137,18 +139,28 @@ function CollegeTeacherStudentsPage() {
     if (!isHod) return;
     setInvitesLoading(true);
     try {
-      const [invRes, deptRes] = await Promise.all([
-        teacherService.getDepartmentStudentInvitations().catch(() => ({ data: { data: [] } })),
-        teacherService.getDepartmentOverview().catch(() => ({ data: { data: {} } })),
-      ]);
-      setInvitations(invRes.data?.data || []);
-      setDepartmentData(deptRes.data?.data?.department || null);
+      if (isMicroHub) {
+        const [invRes, hubRes] = await Promise.all([
+          teacherService.getMicroHubInvitations('student').catch(() => ({ data: { data: { items: [] } } })),
+          teacherService.getMicroHubOverview().catch(() => ({ data: { data: {} } })),
+        ]);
+        setInvitations(invRes.data?.data?.items || []);
+        const hub = hubRes.data?.data;
+        setDepartmentData(hub?._id ? hub : null);
+      } else {
+        const [invRes, deptRes] = await Promise.all([
+          teacherService.getDepartmentStudentInvitations().catch(() => ({ data: { data: [] } })),
+          teacherService.getDepartmentOverview().catch(() => ({ data: { data: {} } })),
+        ]);
+        setInvitations(invRes.data?.data || []);
+        setDepartmentData(deptRes.data?.data?.department || null);
+      }
     } catch {
       // Non-fatal
     } finally {
       setInvitesLoading(false);
     }
-  }, [isHod]);
+  }, [isHod, isMicroHub]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -191,13 +203,24 @@ function CollegeTeacherStudentsPage() {
     let cancelled = false;
     (async () => {
       try {
-        const [invRes, deptRes] = await Promise.all([
-          teacherService.getDepartmentStudentInvitations().catch(() => ({ data: { data: [] } })),
-          teacherService.getDepartmentOverview().catch(() => ({ data: { data: {} } })),
-        ]);
-        if (cancelled) return;
-        setInvitations(invRes.data?.data || []);
-        setDepartmentData(deptRes.data?.data?.department || null);
+        if (isMicroHub) {
+          const [invRes, hubRes] = await Promise.all([
+            teacherService.getMicroHubInvitations('student').catch(() => ({ data: { data: { items: [] } } })),
+            teacherService.getMicroHubOverview().catch(() => ({ data: { data: {} } })),
+          ]);
+          if (cancelled) return;
+          setInvitations(invRes.data?.data?.items || []);
+          const hub = hubRes.data?.data;
+          setDepartmentData(hub?._id ? hub : null);
+        } else {
+          const [invRes, deptRes] = await Promise.all([
+            teacherService.getDepartmentStudentInvitations().catch(() => ({ data: { data: [] } })),
+            teacherService.getDepartmentOverview().catch(() => ({ data: { data: {} } })),
+          ]);
+          if (cancelled) return;
+          setInvitations(invRes.data?.data || []);
+          setDepartmentData(deptRes.data?.data?.department || null);
+        }
       } catch {
         // Non-fatal
       } finally {
@@ -205,7 +228,7 @@ function CollegeTeacherStudentsPage() {
       }
     })();
     return () => { cancelled = true; };
-  }, [isHod]);
+  }, [isHod, isMicroHub]);
 
   const handleSendSingleInvite = async (e) => {
     e.preventDefault();
@@ -218,9 +241,9 @@ function CollegeTeacherStudentsPage() {
     setIsInviting(true);
     setInviteError('');
     try {
-      const res = await teacherService.inviteStudent({
-        email: cleanEmail,
-      });
+      const res = isMicroHub
+        ? await teacherService.inviteMicroHubMember(cleanEmail, 'student')
+        : await teacherService.inviteStudent({ email: cleanEmail });
 
       toast.success(res.data?.message || `Student ${cleanEmail} authorized for registration.`);
       setInviteEmail('');
@@ -236,7 +259,9 @@ function CollegeTeacherStudentsPage() {
   const handleResend = async (id, email) => {
     setActionLoading((prev) => ({ ...prev, [id]: 'resending' }));
     try {
-      const res = await teacherService.resendStudentInvitation(id);
+      const res = isMicroHub
+        ? await teacherService.resendMicroHubInvitation(id)
+        : await teacherService.resendStudentInvitation(id);
       toast.success(res.data?.message || `Invitation re-sent to ${email}`);
       fetchInvitations();
     } catch (err) {
@@ -253,7 +278,11 @@ function CollegeTeacherStudentsPage() {
 
     setActionLoading((prev) => ({ ...prev, [id]: 'revoking' }));
     try {
-      await teacherService.revokeStudentInvitation(id);
+      if (isMicroHub) {
+        await teacherService.revokeMicroHubInvitation(id);
+      } else {
+        await teacherService.revokeStudentInvitation(id);
+      }
       toast.success(`Invitation for ${email} revoked.`);
       fetchInvitations();
     } catch (err) {
@@ -831,9 +860,13 @@ function CollegeTeacherStudentsPage() {
         <BulkImportModal
           isOpen={isBulkModalOpen}
           onClose={() => setIsBulkModalOpen(false)}
-          title="Bulk Import Department Students"
+          title={isMicroHub ? 'Bulk Import Organisation Students' : 'Bulk Import Department Students'}
           type="students"
-          onUpload={(formData) => teacherService.importStudentsCsv(formData)}
+          onUpload={(formData) =>
+            isMicroHub
+              ? teacherService.importMicroHubStudentsCsv(formData)
+              : teacherService.importStudentsCsv(formData)
+          }
           onSuccess={() => {
             fetchEnrolledStudents(1, false);
             fetchInvitations();
@@ -964,6 +997,5 @@ function CollegeTeacherStudentsPage() {
 }
 
 export default function TeacherStudentsPage() {
-  const { user } = useAuth();
-  return user?.hubManagement ? <MicroHubPage /> : <CollegeTeacherStudentsPage />;
+  return <CollegeTeacherStudentsPage />;
 }

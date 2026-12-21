@@ -1,7 +1,22 @@
 const router = require('express').Router();
+const multer = require('multer');
 const asyncHandler = require('../../shared/utils/asyncHandler');
 const ApiError = require('../../shared/utils/ApiError');
 const ApiResponse = require('../../shared/utils/ApiResponse');
+const { bulkImportLimiter, inviteEmailLimiter } = require('../../shared/middleware/rateLimiter');
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    if (file.mimetype === 'text/csv' || file.mimetype === 'application/vnd.ms-excel' || file.originalname.toLowerCase().endsWith('.csv')) {
+      cb(null, true);
+    } else {
+      cb(new Error('Only CSV files are allowed.'));
+    }
+  },
+});
+
 router.use(require('../../shared/middleware/authenticate'), require('../../shared/middleware/authorize')('college_admin', 'teacher'));
 router.get('/', asyncHandler(async (req, res) => {
   if (req.tenant?.kind !== 'micro_hub') throw new ApiError(404, 'Micro Hub not found.');
@@ -10,11 +25,19 @@ router.get('/', asyncHandler(async (req, res) => {
 const service = require('../services/microHub.service');
 const { body } = require('express-validator');
 const validate = require('../../shared/middleware/validate');
+router.get('/dashboard', asyncHandler(async (req, res) => {
+  if (req.tenant?.kind !== 'micro_hub') throw new ApiError(404, 'Micro Hub not found.');
+  res.json(new ApiResponse(200, await service.getDashboard(req.user, req.tenant._id)));
+}));
 router.get('/invitations', asyncHandler(async (req, res) => {
   if (req.tenant?.kind !== 'micro_hub') throw new ApiError(404, 'Micro Hub not found.');
-  res.json(new ApiResponse(200, await service.listInvitations(req.user, req.tenant._id, req.query.page)));
+  res.json(new ApiResponse(200, await service.listInvitations(req.user, req.tenant._id, req.query.page, { role: req.query.role, status: req.query.status })));
 }));
-router.post('/invitations', body('email').isEmail().normalizeEmail(), validate, asyncHandler(async (req, res) => {
+router.get('/teachers', asyncHandler(async (req, res) => {
+  if (req.tenant?.kind !== 'micro_hub') throw new ApiError(404, 'Micro Hub not found.');
+  res.json(new ApiResponse(200, await service.listTeachers(req.user, req.tenant._id)));
+}));
+router.post('/invitations', inviteEmailLimiter, body('email').isEmail().normalizeEmail(), validate, asyncHandler(async (req, res) => {
   if (req.tenant?.kind !== 'micro_hub') throw new ApiError(404, 'Micro Hub not found.');
   res.status(201).json(new ApiResponse(201, await service.invite(req.user, req.tenant._id, req.body)));
 }));
@@ -38,5 +61,27 @@ router.post('/invitations/batch', require('../../shared/middleware/rateLimiter')
 router.patch('/invitations/:id', asyncHandler(async (req, res) => {
   if (req.tenant?.kind !== 'micro_hub') throw new ApiError(404, 'Micro Hub not found.');
   res.json(new ApiResponse(200, await service.updateInvitation(req.user, req.tenant._id, req.params.id, req.body)));
+}));
+router.delete('/invitations/:id', asyncHandler(async (req, res) => {
+  if (req.tenant?.kind !== 'micro_hub') throw new ApiError(404, 'Micro Hub not found.');
+  res.json(new ApiResponse(200, await service.revokeInvitation(req.user, req.tenant._id, req.params.id)));
+}));
+router.post('/invitations/:id/resend', inviteEmailLimiter, asyncHandler(async (req, res) => {
+  if (req.tenant?.kind !== 'micro_hub') throw new ApiError(404, 'Micro Hub not found.');
+  res.json(new ApiResponse(200, await service.resendInvitation(req.user, req.tenant._id, req.params.id)));
+}));
+router.post('/teachers/import', bulkImportLimiter, upload.single('file'), asyncHandler(async (req, res) => {
+  if (req.tenant?.kind !== 'micro_hub') throw new ApiError(404, 'Micro Hub not found.');
+  const result = await service.importCsv(req.user, req.tenant._id, 'teacher', req.file?.buffer);
+  res.json(new ApiResponse(200, result, `Teacher bulk import completed: ${result.inserted} invitation(s) dispatched.`));
+}));
+router.post('/students/import', bulkImportLimiter, upload.single('file'), asyncHandler(async (req, res) => {
+  if (req.tenant?.kind !== 'micro_hub') throw new ApiError(404, 'Micro Hub not found.');
+  const result = await service.importCsv(req.user, req.tenant._id, 'student', req.file?.buffer);
+  res.json(new ApiResponse(200, result, `Student bulk import completed: ${result.inserted} invitation(s) dispatched.`));
+}));
+router.patch('/students/:id', asyncHandler(async (req, res) => {
+  if (req.tenant?.kind !== 'micro_hub') throw new ApiError(404, 'Micro Hub not found.');
+  res.json(new ApiResponse(200, await service.updateStudent(req.user, req.tenant._id, req.params.id, req.body)));
 }));
 module.exports = router;

@@ -1,4 +1,3 @@
-import MicroHubPage from '@/admin/features/micro-hub/MicroHubPage';
 import { useState, useEffect, useCallback } from 'react';
 import {
   Users, Mail, UserPlus, RefreshCw, Trash2, CheckCircle2,
@@ -10,6 +9,8 @@ import BulkImportModal from '@/shared/components/BulkImportModal';
 import toast from 'react-hot-toast';
 
 function CollegeDepartmentFacultyPage() {
+  const { user } = useAuth();
+  const isMicroHub = Boolean(user?.hubManagement);
   const [activeTab, setActiveTab] = useState('active'); // 'active' | 'pending'
   const [loading, setLoading] = useState(true);
   const [departmentData, setDepartmentData] = useState(null);
@@ -30,35 +31,60 @@ function CollegeDepartmentFacultyPage() {
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
-      const [overviewRes, teachersRes, invitationsRes] = await Promise.all([
-        teacherService.getDepartmentOverview().catch(() => ({ data: { data: {} } })),
-        teacherService.getDepartmentTeachers().catch(() => ({ data: { data: [] } })),
-        teacherService.getDepartmentInvitations().catch(() => ({ data: { data: [] } })),
-      ]);
-
-      setDepartmentData(overviewRes.data?.data?.department || null);
-      setTeachers(teachersRes.data?.data || []);
-      setInvitations(invitationsRes.data?.data || []);
-    } catch {
-      toast.error('Failed to load department faculty data.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
+      if (isMicroHub) {
+        const [overviewRes, teachersRes, invitationsRes] = await Promise.all([
+          teacherService.getMicroHubOverview().catch(() => ({ data: { data: {} } })),
+          teacherService.getMicroHubTeachers().catch(() => ({ data: { data: [] } })),
+          teacherService.getMicroHubInvitations('teacher').catch(() => ({ data: { data: { items: [] } } })),
+        ]);
+        const hub = overviewRes.data?.data;
+        setDepartmentData(hub?._id ? hub : null);
+        setTeachers(teachersRes.data?.data || []);
+        setInvitations(invitationsRes.data?.data?.items || []);
+      } else {
         const [overviewRes, teachersRes, invitationsRes] = await Promise.all([
           teacherService.getDepartmentOverview().catch(() => ({ data: { data: {} } })),
           teacherService.getDepartmentTeachers().catch(() => ({ data: { data: [] } })),
           teacherService.getDepartmentInvitations().catch(() => ({ data: { data: [] } })),
         ]);
-        if (cancelled) return;
+
         setDepartmentData(overviewRes.data?.data?.department || null);
         setTeachers(teachersRes.data?.data || []);
         setInvitations(invitationsRes.data?.data || []);
+      }
+    } catch {
+      toast.error('Failed to load department faculty data.');
+    } finally {
+      setLoading(false);
+    }
+  }, [isMicroHub]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        if (isMicroHub) {
+          const [overviewRes, teachersRes, invitationsRes] = await Promise.all([
+            teacherService.getMicroHubOverview().catch(() => ({ data: { data: {} } })),
+            teacherService.getMicroHubTeachers().catch(() => ({ data: { data: [] } })),
+            teacherService.getMicroHubInvitations('teacher').catch(() => ({ data: { data: { items: [] } } })),
+          ]);
+          if (cancelled) return;
+          const hub = overviewRes.data?.data;
+          setDepartmentData(hub?._id ? hub : null);
+          setTeachers(teachersRes.data?.data || []);
+          setInvitations(invitationsRes.data?.data?.items || []);
+        } else {
+          const [overviewRes, teachersRes, invitationsRes] = await Promise.all([
+            teacherService.getDepartmentOverview().catch(() => ({ data: { data: {} } })),
+            teacherService.getDepartmentTeachers().catch(() => ({ data: { data: [] } })),
+            teacherService.getDepartmentInvitations().catch(() => ({ data: { data: [] } })),
+          ]);
+          if (cancelled) return;
+          setDepartmentData(overviewRes.data?.data?.department || null);
+          setTeachers(teachersRes.data?.data || []);
+          setInvitations(invitationsRes.data?.data || []);
+        }
       } catch {
         if (!cancelled) toast.error('Failed to load department faculty data.');
       } finally {
@@ -66,7 +92,7 @@ function CollegeDepartmentFacultyPage() {
       }
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [isMicroHub]);
 
   const handleSendInvite = async (e) => {
     e.preventDefault();
@@ -79,7 +105,9 @@ function CollegeDepartmentFacultyPage() {
     setIsInviting(true);
     setInviteError('');
     try {
-      const res = await teacherService.inviteTeacher(cleanEmail);
+      const res = isMicroHub
+        ? await teacherService.inviteMicroHubMember(cleanEmail, 'teacher')
+        : await teacherService.inviteTeacher(cleanEmail);
       toast.success(res.data?.message || `Invitation dispatched to ${cleanEmail}`);
       setInviteEmail('');
       setIsInviteModalOpen(false);
@@ -94,7 +122,9 @@ function CollegeDepartmentFacultyPage() {
   const handleResend = async (id, email) => {
     setActionLoading((prev) => ({ ...prev, [id]: 'resending' }));
     try {
-      const res = await teacherService.resendInvitation(id);
+      const res = isMicroHub
+        ? await teacherService.resendMicroHubInvitation(id)
+        : await teacherService.resendInvitation(id);
       toast.success(res.data?.message || `Invitation re-dispatched to ${email}`);
       fetchData();
     } catch (err) {
@@ -111,7 +141,11 @@ function CollegeDepartmentFacultyPage() {
 
     setActionLoading((prev) => ({ ...prev, [id]: 'revoking' }));
     try {
-      await teacherService.revokeInvitation(id);
+      if (isMicroHub) {
+        await teacherService.revokeMicroHubInvitation(id);
+      } else {
+        await teacherService.revokeInvitation(id);
+      }
       toast.success(`Invitation for ${email} revoked.`);
       fetchData();
     } catch (err) {
@@ -561,9 +595,13 @@ function CollegeDepartmentFacultyPage() {
       <BulkImportModal
         isOpen={isBulkModalOpen}
         onClose={() => setIsBulkModalOpen(false)}
-        title="Bulk Import Department Teachers"
+        title={isMicroHub ? 'Bulk Import Organisation Teachers' : 'Bulk Import Department Teachers'}
         type="teachers"
-        onUpload={(formData) => teacherService.importTeachersCsv(formData)}
+        onUpload={(formData) =>
+          isMicroHub
+            ? teacherService.importMicroHubTeachersCsv(formData)
+            : teacherService.importTeachersCsv(formData)
+        }
         onSuccess={() => fetchData()}
       />
     </div>
@@ -571,6 +609,5 @@ function CollegeDepartmentFacultyPage() {
 }
 
 export default function DepartmentFacultyPage() {
-  const { user } = useAuth();
-  return user?.hubManagement ? <MicroHubPage initialRole={user.role === 'teacher' ? 'student' : 'teacher'} /> : <CollegeDepartmentFacultyPage />;
+  return <CollegeDepartmentFacultyPage />;
 }

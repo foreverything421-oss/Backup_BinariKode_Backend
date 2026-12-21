@@ -1,12 +1,12 @@
-import TeacherDashboardPage from '@/teacher/features/dashboard/pages/TeacherDashboardPage';
 import MicroHubPage from '../../micro-hub/MicroHubPage';
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Shield, Users, Upload, GraduationCap, UserCheck,
-  ChevronRight, ArrowUpRight, Terminal, RefreshCw, Building2
+  ChevronRight, ArrowUpRight, Terminal, RefreshCw, Building2, ClipboardCheck
 } from 'lucide-react';
 import { adminService } from '@/admin/services/adminService';
+import { teacherService } from '@/teacher/services/teacherService';
 import { useAuth } from '@/auth/hooks/useAuth';
 import SuperAdminDashboardHub from '../../organizations/pages/SuperAdminDashboardHub';
 import { StatValueSkeleton, TableRowsSkeleton } from '@/shared/components/DashboardSkeletons';
@@ -28,46 +28,63 @@ const AdminDashboardPage = () => {
   const [loading, setLoading] = useState(true);
 
   const isSuperAdmin = user?.role === 'super_admin';
-
   const tenantKind = user?.tenantKind;
+  const isMicroHubAdmin = !isSuperAdmin && tenantKind === 'micro_hub' && user?.hubManagement === true;
 
   const fetchCampusRankings = useCallback(
-    (params) => adminService.getRankings(params),
-    []
+    (params) => (isMicroHubAdmin ? teacherService.getStudentRankings(params) : adminService.getRankings(params)),
+    [isMicroHubAdmin]
   );
 
   const loadDashboardData = useCallback(async () => {
     setLoading(true);
     try {
-      const [statsRes, emailsRes, seatsRes] = await Promise.all([
-        adminService.getStats(),
-        adminService.getAuthorizedEmails({ limit: 5 }),
-        adminService.getSeats().catch(() => null),
-      ]);
-      setSeats(seatsRes?.data?.data || null);
-      setStats(statsRes.data.data);
-      setRecentEmails(emailsRes.data.data.authorizedEmails || []);
-    } catch {
-      toast.error('Failed to load dashboard metrics.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (tenantKind === 'micro_hub' || (isSuperAdmin && viewMode !== 'campus')) return undefined;
-    let cancelled = false;
-    (async () => {
-      try {
+      if (isMicroHubAdmin) {
+        const res = await teacherService.getMicroHubDashboard();
+        const data = res.data?.data || {};
+        setSeats(data.seats || null);
+        setStats(data.stats || { totalAuthorized: 0, activeAuthorized: 0, totalUsers: 0, totalStudents: 0, totalTeachers: 0 });
+        setRecentEmails(data.recentEmails || []);
+      } else {
         const [statsRes, emailsRes, seatsRes] = await Promise.all([
           adminService.getStats(),
           adminService.getAuthorizedEmails({ limit: 5 }),
           adminService.getSeats().catch(() => null),
         ]);
-        if (cancelled) return;
         setSeats(seatsRes?.data?.data || null);
         setStats(statsRes.data.data);
         setRecentEmails(emailsRes.data.data.authorizedEmails || []);
+      }
+    } catch {
+      toast.error('Failed to load dashboard metrics.');
+    } finally {
+      setLoading(false);
+    }
+  }, [isMicroHubAdmin]);
+
+  useEffect(() => {
+    if ((tenantKind === 'micro_hub' && !isMicroHubAdmin) || (isSuperAdmin && viewMode !== 'campus')) return undefined;
+    let cancelled = false;
+    (async () => {
+      try {
+        if (isMicroHubAdmin) {
+          const res = await teacherService.getMicroHubDashboard();
+          if (cancelled) return;
+          const data = res.data?.data || {};
+          setSeats(data.seats || null);
+          setStats(data.stats || { totalAuthorized: 0, activeAuthorized: 0, totalUsers: 0, totalStudents: 0, totalTeachers: 0 });
+          setRecentEmails(data.recentEmails || []);
+        } else {
+          const [statsRes, emailsRes, seatsRes] = await Promise.all([
+            adminService.getStats(),
+            adminService.getAuthorizedEmails({ limit: 5 }),
+            adminService.getSeats().catch(() => null),
+          ]);
+          if (cancelled) return;
+          setSeats(seatsRes?.data?.data || null);
+          setStats(statsRes.data.data);
+          setRecentEmails(emailsRes.data.data.authorizedEmails || []);
+        }
       } catch {
         if (!cancelled) toast.error('Failed to load dashboard metrics.');
       } finally {
@@ -75,9 +92,9 @@ const AdminDashboardPage = () => {
       }
     })();
     return () => { cancelled = true; };
-  }, [tenantKind, viewMode, isSuperAdmin]);
+  }, [tenantKind, isMicroHubAdmin, viewMode, isSuperAdmin]);
 
-  if (!isSuperAdmin && user?.tenantKind === 'micro_hub') return user.hubManagement ? <TeacherDashboardPage /> : <MicroHubPage />;
+  if (!isSuperAdmin && user?.tenantKind === 'micro_hub' && !user?.hubManagement) return <MicroHubPage />;
 
   // If Super Admin and not manually toggled to campus view, show the Multi-Tenant Organizations Hub
   if (isSuperAdmin && viewMode !== 'campus') {
@@ -112,16 +129,31 @@ const AdminDashboardPage = () => {
             Admin Overview
           </h2>
           <p className="text-stone-600 dark:text-stone-400 text-sm mt-0.5">
-            Campus enrollment governance, allowlist permissions, and account activation metrics.
+            {isMicroHubAdmin
+              ? 'Organisation enrollment governance, team permissions, and account activation metrics.'
+              : 'Campus enrollment governance, allowlist permissions, and account activation metrics.'}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
-          <Link to="/admin/emails" className="btn-primary btn-sm">
-            <Shield size={14} /> Manage Allowlist
-          </Link>
-          <Link to="/admin/users" className="btn-secondary btn-sm">
-            <Users size={14} /> View Users
-          </Link>
+          {isMicroHubAdmin ? (
+            <>
+              <Link to="/teacher/faculty" className="btn-primary btn-sm">
+                <Shield size={14} /> Manage Faculty
+              </Link>
+              <Link to="/teacher/students" className="btn-secondary btn-sm">
+                <Users size={14} /> Manage Students
+              </Link>
+            </>
+          ) : (
+            <>
+              <Link to="/admin/emails" className="btn-primary btn-sm">
+                <Shield size={14} /> Manage Allowlist
+              </Link>
+              <Link to="/admin/users" className="btn-secondary btn-sm">
+                <Users size={14} /> View Users
+              </Link>
+            </>
+          )}
           <button
             onClick={loadDashboardData}
             className="btn-secondary btn-sm cursor-pointer"
@@ -235,7 +267,7 @@ const AdminDashboardPage = () => {
           <h3 className="text-base font-bold text-stone-900 dark:text-stone-100">Administrative Actions</h3>
 
           <Link
-            to="/admin/emails"
+            to={isMicroHubAdmin ? '/teacher/students' : '/admin/emails'}
             className="card p-4 hover:border-amber-600/50 hover:shadow-sm transition-all flex items-center justify-between group"
           >
             <div className="flex items-center gap-3.5">
@@ -246,14 +278,16 @@ const AdminDashboardPage = () => {
                 <p className="text-sm font-bold text-stone-900 dark:text-stone-100 group-hover:text-amber-800 dark:group-hover:text-amber-400 transition-colors">
                   Bulk CSV Import
                 </p>
-                <p className="text-xs text-stone-500 dark:text-stone-400">Upload spreadsheet of email IDs</p>
+                <p className="text-xs text-stone-500 dark:text-stone-400">
+                  {isMicroHubAdmin ? 'Import students or teachers via CSV' : 'Upload spreadsheet of email IDs'}
+                </p>
               </div>
             </div>
             <ChevronRight size={18} className="text-stone-400 group-hover:text-stone-700 dark:group-hover:text-stone-200 transition-transform group-hover:translate-x-0.5" />
           </Link>
 
           <Link
-            to="/admin/emails"
+            to={isMicroHubAdmin ? '/teacher/faculty' : '/admin/emails'}
             className="card p-4 hover:border-amber-600/50 hover:shadow-sm transition-all flex items-center justify-between group"
           >
             <div className="flex items-center gap-3.5">
@@ -262,27 +296,31 @@ const AdminDashboardPage = () => {
               </div>
               <div>
                 <p className="text-sm font-bold text-stone-900 dark:text-stone-100 group-hover:text-amber-800 dark:group-hover:text-amber-400 transition-colors">
-                  Authorize Email
+                  {isMicroHubAdmin ? 'Teachers & Co-admins' : 'Authorize Email'}
                 </p>
-                <p className="text-xs text-stone-500 dark:text-stone-400">Add faculty or student manually</p>
+                <p className="text-xs text-stone-500 dark:text-stone-400">
+                  {isMicroHubAdmin ? 'Invite & manage teaching staff' : 'Add faculty or student manually'}
+                </p>
               </div>
             </div>
             <ChevronRight size={18} className="text-stone-400 group-hover:text-stone-700 dark:group-hover:text-stone-200 transition-transform group-hover:translate-x-0.5" />
           </Link>
 
           <Link
-            to="/admin/users"
+            to={isMicroHubAdmin ? '/teacher/assessments' : '/admin/users'}
             className="card p-4 hover:border-amber-600/50 hover:shadow-sm transition-all flex items-center justify-between group"
           >
             <div className="flex items-center gap-3.5">
               <div className="w-10 h-10 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800/50 text-emerald-700 dark:text-emerald-400 flex items-center justify-center flex-shrink-0">
-                <Users size={18} />
+                {isMicroHubAdmin ? <ClipboardCheck size={18} /> : <Users size={18} />}
               </div>
               <div>
                 <p className="text-sm font-bold text-stone-900 dark:text-stone-100 group-hover:text-amber-800 dark:group-hover:text-amber-400 transition-colors">
-                  User Directory
+                  {isMicroHubAdmin ? 'Assessments & Exams' : 'User Directory'}
                 </p>
-                <p className="text-xs text-stone-500 dark:text-stone-400">Review all registered accounts</p>
+                <p className="text-xs text-stone-500 dark:text-stone-400">
+                  {isMicroHubAdmin ? 'Schedule & monitor proctored tests' : 'Review all registered accounts'}
+                </p>
               </div>
             </div>
             <ChevronRight size={18} className="text-stone-400 group-hover:text-stone-700 dark:group-hover:text-stone-200 transition-transform group-hover:translate-x-0.5" />
@@ -297,7 +335,7 @@ const AdminDashboardPage = () => {
               <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">Most recent accounts approved for registration</p>
             </div>
             <Link
-              to="/admin/emails"
+              to={isMicroHubAdmin ? '/teacher/students' : '/admin/emails'}
               className="text-xs text-amber-700 dark:text-amber-400 hover:text-amber-800 dark:hover:text-amber-300 font-semibold font-ibm-mono inline-flex items-center gap-1 group"
             >
               View all <ArrowUpRight size={14} className="group-hover:translate-x-0.5 transition-transform" />
@@ -364,9 +402,13 @@ const AdminDashboardPage = () => {
       <div className="card p-5">
         <StudentRankingsPanel
           fetchRankings={fetchCampusRankings}
-          showDepartmentSummary={true}
-          title="Campus & Department Rankings"
-          subtitle="Click any department card to inspect its students alongside their Department Rank and College Rank."
+          showDepartmentSummary={!isMicroHubAdmin}
+          title={isMicroHubAdmin ? 'Organisation Student Rankings' : 'Campus & Department Rankings'}
+          subtitle={
+            isMicroHubAdmin
+              ? 'Student rankings across assessments and practice in your organisation.'
+              : 'Click any department card to inspect its students alongside their Department Rank and College Rank.'
+          }
         />
       </div>
     </div>
