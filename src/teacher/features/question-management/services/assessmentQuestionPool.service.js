@@ -17,6 +17,26 @@ async function list(user, params = {}) {
     const safe = escapeRegExp(params.search);
     if (safe) optional.$or = [{ title: new RegExp(safe, 'i') }, { tags: new RegExp(safe, 'i') }];
   }
+  if (params.kind === 'mcq') {
+    const mcqMatch = {
+      kind: 'mcq',
+      status: 'published',
+      publicationState: practiceStateFilter(),
+      ...optional,
+    };
+    const [mcqResult] = await runAsPlatform(() => MasterQuestion.aggregate([
+      { $match: mcqMatch },
+      { $project: { title: 1, description: 1, difficulty: 1, tags: 1, mcq: 1, status: 1, createdAt: 1,
+        masterQuestionId: 1, source: { $literal: 'global' } } },
+      { $sort: { createdAt: -1, _id: -1 } },
+      { $facet: { rows: [{ $skip: (page - 1) * limit }, { $limit: limit }],
+        total: [{ $count: 'count' }] } },
+    ]));
+    const total = mcqResult?.total?.[0]?.count || 0;
+    return { questions: mcqResult?.rows || [], pagination: { page, limit, total,
+      totalPages: Math.max(1, Math.ceil(total / limit)) } };
+  }
+
   const globalMatch = { kind: 'programming', status: 'published', publicationState: practiceStateFilter(),
     accessClass: 'public_practice', ...optional };
   const tenantMatch = { collegeId, status: 'published', ...optional };

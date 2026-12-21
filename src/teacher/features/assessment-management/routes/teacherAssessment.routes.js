@@ -10,6 +10,8 @@ router.get('/assessments/:id', assessmentController.getAssessmentById);
 router.put('/assessments/:id', assessmentController.updateAssessment);
 router.delete('/assessments/:id', assessmentController.deleteAssessment);
 router.get('/assessments/:id/results', assessmentController.getAssessmentResults);
-router.post('/assessments/:id/sessions/:sessionId/unterminate', authorize('teacher'), assessmentController.unterminateStudentSession);
+router.post('/assessments/:id/start-now', assessmentController.startAssessmentNow);
+router.post('/assessments/:id/rounds/:roundNumber/advance', assessmentController.advanceRound);
+router.post('/assessments/:id/sessions/:sessionId/unterminate', authorize('teacher', 'admin'), assessmentController.unterminateStudentSession);
 
 module.exports = router;

@@ -98,6 +98,11 @@ const assessmentSessionSchema = new mongoose.Schema(
       ref: 'User',
       required: true,
     },
+    roundNumber: {
+      type: Number,
+      default: 1,
+      min: 1,
+    },
     startedAt: {
       type: Date,
       default: Date.now,
@@ -169,8 +174,8 @@ const assessmentSessionSchema = new mongoose.Schema(
   }
 );
 
-// Indexes: one session per student per assessment per college
-assessmentSessionSchema.index({ collegeId: 1, assessmentId: 1, studentId: 1 }, { unique: true });
+// Indexes: one session per student per assessment round per college
+assessmentSessionSchema.index({ collegeId: 1, assessmentId: 1, studentId: 1, roundNumber: 1 }, { unique: true });
 assessmentSessionSchema.index({ collegeId: 1, assessmentId: 1, status: 1 });
 assessmentSessionSchema.index({ collegeId: 1, assessmentId: 1, totalScore: -1, submittedAt: 1 });
 assessmentSessionSchema.index({ collegeId: 1, studentId: 1, createdAt: -1 });
@@ -179,4 +184,22 @@ assessmentSessionSchema.index({ evaluatedAt: 1, status: 1, expiresAt: 1 });
 // Apply multi-tenant isolation plugin
 assessmentSessionSchema.plugin(tenantScopePlugin);
 
-module.exports = mongoose.model('AssessmentSession', assessmentSessionSchema);
+const AssessmentSession = mongoose.model('AssessmentSession', assessmentSessionSchema);
+
+// Ensure legacy 3-field unique index (without roundNumber) is replaced by the 4-field per-round index
+const ensurePerRoundIndex = () => {
+  AssessmentSession.collection
+    .dropIndex('collegeId_1_assessmentId_1_studentId_1')
+    .catch(() => {})
+    .finally(() => {
+      AssessmentSession.syncIndexes().catch(() => {});
+    });
+};
+
+if (mongoose.connection.readyState === 1) {
+  ensurePerRoundIndex();
+} else {
+  mongoose.connection.once('connected', ensurePerRoundIndex);
+}
+
+module.exports = AssessmentSession;

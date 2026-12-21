@@ -106,9 +106,14 @@ const gradeMcqSections = (sections, answers) => {
       score: gradeMcq(question, selected.get(question.id) || []), maxScore: question.points })));
 };
 
-const sectionResultsVisible = (assessment, now = new Date()) =>
-  !assessment.sections || assessment.resultsVisibility === 'immediate' ||
-  (assessment.resultsVisibility !== 'manual' && now >= new Date(assessment.endTime));
+const sectionResultsVisible = (assessment, now = new Date(), roundNumber = null) => {
+  if (roundNumber !== null && Array.isArray(assessment.rounds) && assessment.rounds.length > 0) {
+    const r = assessment.rounds.find((item) => item.roundNumber === Number(roundNumber));
+    if (r?.resultsReleased) return true;
+  }
+  return !assessment.sections || assessment.resultsVisibility === 'immediate' ||
+    (assessment.resultsVisibility !== 'manual' && now >= new Date(assessment.endTime));
+};
 
 const studentSectionResult = (assessment, result) => {
   if (sectionResultsVisible(assessment)) return result;
@@ -126,5 +131,57 @@ const sectionScores = (sections, codingResults, mcqResults) => {
   }));
 };
 
-module.exports = { normalizeSections, studentSections, gradeMcq, validateMcqAnswers, gradeMcqSections,
+const normalizeRounds = (input) => {
+  if (!Array.isArray(input) || input.length < 1 || input.length > 10) {
+    fail('An assessment requires 1 to 10 rounds.');
+  }
+  return input.map((round, index) => {
+    if (!round || typeof round !== 'object') fail('Invalid round.');
+    const roundNumber = index + 1;
+    const title = text(round.title || `Round ${roundNumber}`, 150, 'round title');
+    const durationMinutes =
+      round.durationMinutes === null || round.durationMinutes === undefined || round.durationMinutes === ''
+        ? null
+        : Number(round.durationMinutes);
+    if (durationMinutes !== null && (!Number.isSafeInteger(durationMinutes) || durationMinutes < 5 || durationMinutes > 360)) {
+      fail('Round duration must be between 5 and 360 minutes.');
+    }
+    const qualifyFromPrevious =
+      roundNumber === 1 || round.qualifyFromPrevious === null || round.qualifyFromPrevious === undefined || round.qualifyFromPrevious === ''
+        ? null
+        : Number(round.qualifyFromPrevious);
+    if (qualifyFromPrevious !== null && (!Number.isSafeInteger(qualifyFromPrevious) || qualifyFromPrevious < 1 || qualifyFromPrevious > 10000)) {
+      fail('Qualifying student count must be an integer between 1 and 10000.');
+    }
+    const qualifiedStudentIds = Array.isArray(round.qualifiedStudentIds)
+      ? round.qualifiedStudentIds.filter((v) => typeof v === 'string' && /^[a-f0-9]{24}$/i.test(v))
+      : [];
+    const status = ['pending', 'active', 'completed'].includes(round.status)
+      ? round.status
+      : (roundNumber === 1 ? 'active' : 'pending');
+    const startMode = round.startMode === 'manual' ? 'manual' : 'auto';
+    let startTime = null;
+    if (round.startTime) {
+      const parsedStart = new Date(round.startTime);
+      if (isNaN(parsedStart.getTime())) fail(`Invalid start time for Round ${roundNumber}.`);
+      startTime = parsedStart;
+    }
+    const manualStartedAt = round.manualStartedAt ? new Date(round.manualStartedAt) : null;
+    return {
+      roundNumber,
+      title,
+      durationMinutes,
+      sections: normalizeSections(round.sections),
+      qualifyFromPrevious,
+      qualifiedStudentIds,
+      status,
+      startMode,
+      startTime,
+      manualStartedAt: manualStartedAt && !isNaN(manualStartedAt.getTime()) ? manualStartedAt : null,
+      resultsReleased: Boolean(round.resultsReleased),
+    };
+  });
+};
+
+module.exports = { normalizeSections, normalizeRounds, studentSections, gradeMcq, validateMcqAnswers, gradeMcqSections,
   sectionResultsVisible, studentSectionResult, sectionScores };

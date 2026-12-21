@@ -24,6 +24,40 @@ const sectionSchema = new mongoose.Schema({
   questions: { type: [sectionQuestionSchema], default: [] },
 }, { _id: false });
 
+const roundSchema = new mongoose.Schema({
+  roundNumber: { type: Number, required: true, min: 1, max: 20 },
+  title: { type: String, required: true, maxlength: 150 },
+  durationMinutes: { type: Number, min: 5, max: 360, default: null },
+  sections: { type: [sectionSchema], default: [] },
+  qualifyFromPrevious: { type: Number, min: 1, default: null },
+  qualifiedStudentIds: {
+    type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+    default: [],
+  },
+  status: {
+    type: String,
+    enum: ['pending', 'active', 'completed'],
+    default: 'pending',
+  },
+  startMode: {
+    type: String,
+    enum: ['auto', 'manual'],
+    default: 'auto',
+  },
+  startTime: {
+    type: Date,
+    default: null,
+  },
+  manualStartedAt: {
+    type: Date,
+    default: null,
+  },
+  resultsReleased: {
+    type: Boolean,
+    default: false,
+  },
+}, { _id: false });
+
 const assessmentQuestionSchema = new mongoose.Schema(
   {
     questionId: {
@@ -153,6 +187,10 @@ const registrationConfigSchema = new mongoose.Schema(
       default: null,
       min: 1,
     },
+    allowLateRegistration: {
+      type: Boolean,
+      default: false,
+    },
   },
   { _id: false }
 );
@@ -204,11 +242,20 @@ const assessmentSchema = new mongoose.Schema(
       type: Date,
       required: [true, 'End date and time is required'],
     },
+    startMode: {
+      type: String,
+      enum: ['auto', 'manual'],
+      default: 'auto',
+    },
+    manualStartedAt: {
+      type: Date,
+      default: null,
+    },
     durationMinutes: {
       type: Number,
       required: [true, 'Test duration in minutes is required'],
       min: [5, 'Duration must be at least 5 minutes'],
-      max: [360, 'Duration cannot exceed 360 minutes (6 hours)'],
+      max: [3600, 'Duration cannot exceed 3600 minutes'],
     },
     questions: {
       type: [assessmentQuestionSchema],
@@ -233,6 +280,10 @@ const assessmentSchema = new mongoose.Schema(
         },
         message: 'Invalid assessment sections.',
       },
+    },
+    rounds: {
+      type: [roundSchema],
+      default: undefined,
     },
     questionSnapshots: {
       type: [questionSnapshotSchema],

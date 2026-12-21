@@ -53,6 +53,7 @@ const submitAndEvaluateCodeInScope = async (
     language = 'java',
     questionOverride = null,
     collegeSettings = {},
+    revealFailedTestCase = false,
   }
 ) => {
   if (typeof sourceCode !== 'string' || !sourceCode.trim()) {
@@ -198,7 +199,19 @@ const submitAndEvaluateCodeInScope = async (
           testResults.push(firstFailedTest);
         } else if (isPublicSample(tc)) testResults.push(entry);
       } else if (!matched && !protectedFailure) {
-        protectedFailure = { passed: false, isHidden: true, status, error };
+        protectedFailure = revealFailedTestCase
+          ? revealTestCaseResult({
+              testCaseIndex: i + 1,
+              passed: false,
+              isHidden: true,
+              status,
+              executionTimeMs: result.executionTimeMs,
+              input: tc.input,
+              expectedOutput: tc.expectedOutput,
+              actualOutput: result.stdout || '',
+              error,
+            })
+          : { passed: false, isHidden: true, status, error };
       }
       if ([SUBMISSION_STATUS.COMPILE_ERROR, SUBMISSION_STATUS.RUNTIME_ERROR, SUBMISSION_STATUS.TIME_LIMIT_EXCEEDED].includes(status)) {
         stoppedOnFailure = true;

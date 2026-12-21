@@ -18,17 +18,27 @@ const withSessionMutation = async (studentId, assessmentId, callback) => {
   let claimed = false;
   let heartbeat;
   try {
+    const targetSession =
+      (await AssessmentSession.findOne({ assessmentId, studentId, status: SESSION_STATUS.IN_PROGRESS })
+        .sort({ roundNumber: -1 })
+        .select('_id')
+        .lean()) ||
+      (await AssessmentSession.findOne({ assessmentId, studentId })
+        .sort({ roundNumber: -1 })
+        .select('_id')
+        .lean());
+    if (!targetSession) throw new ApiError(404, 'Assessment session not found.');
+
     const result = await AssessmentSession.updateOne({
-      assessmentId, studentId,
+      _id: targetSession._id,
       $or: [{ mutationLockUntil: null }, { mutationLockUntil: { $lte: new Date() } }],
     }, { $set: { mutationToken, mutationLockUntil: new Date(Date.now() + 300000) } });
     if (!result.matchedCount) {
-      if (!await AssessmentSession.exists({ assessmentId, studentId })) throw new ApiError(404, 'Assessment session not found.');
       throw new ApiError(409, 'An answer save or submission is being processed. Please retry.');
     }
     claimed = true;
     heartbeat = setInterval(() => {
-      AssessmentSession.updateOne({ assessmentId, studentId, mutationToken }, {
+      AssessmentSession.updateOne({ _id: targetSession._id, mutationToken }, {
         $set: { mutationLockUntil: new Date(Date.now() + 300000) },
       }).catch(() => {});
     }, 30000);
@@ -112,6 +122,11 @@ const {
   buildStudentAssessmentFilter,
 } = require('../../../../shared/policies/assessmentPolicy');
 
+const findLatestSession = async (filter) => {
+  const q = AssessmentSession.findOne(filter);
+  return typeof q?.sort === 'function' ? q.sort({ roundNumber: -1 }) : q;
+};
+
 const listStudentAssessments = async (studentOrId, queryParams = {}) => {
   const studentId = studentOrId._id || studentOrId;
   const student = typeof studentOrId === 'object' && studentOrId._id ? studentOrId : null;
@@ -124,7 +139,7 @@ const listStudentAssessments = async (studentOrId, queryParams = {}) => {
 
     const assessments = await Assessment.find(filter)
       .select(
-        'title description startTime endTime durationMinutes teacherId createdBy questions.points questionSnapshots.points sections.questions.points resultsVisibility proctoringConfig registration registeredStudents audience'
+        'title description startTime endTime startMode manualStartedAt durationMinutes teacherId createdBy questions.points questionSnapshots.points sections.questions.points rounds.roundNumber rounds.title rounds.durationMinutes rounds.qualifyFromPrevious rounds.qualifiedStudentIds rounds.status rounds.startMode rounds.startTime rounds.manualStartedAt rounds.resultsReleased rounds.sections.type rounds.sections.title rounds.sections.questions.points resultsVisibility proctoringConfig registration registeredStudents audience'
       )
       .populate('teacherId', 'fullName email')
       .populate('createdBy', 'fullName email')
@@ -136,8 +151,12 @@ const listStudentAssessments = async (studentOrId, queryParams = {}) => {
       AssessmentRegistration.find({ studentId, status: 'registered' }).select('assessmentId').lean(),
     ]);
 
-    const sessionMap = new Map();
-    sessions.forEach((s) => sessionMap.set(s.assessmentId.toString(), s));
+    const sessionsByAssessment = new Map();
+    sessions.forEach((s) => {
+      const aId = s.assessmentId.toString();
+      if (!sessionsByAssessment.has(aId)) sessionsByAssessment.set(aId, new Map());
+      sessionsByAssessment.get(aId).set(s.roundNumber || 1, s);
+    });
 
     const registeredAssessmentIds = new Set(registrations.map((r) => r.assessmentId.toString()));
 
@@ -157,7 +176,7 @@ const listStudentAssessments = async (studentOrId, queryParams = {}) => {
         registeredAssessmentIds.has(test._id.toString()) ||
         test.registeredStudents?.some((r) => r.studentId.toString() === studentId.toString());
 
-      const session = sessionMap.get(test._id.toString());
+      const roundSessions = sessionsByAssessment.get(test._id.toString()) || new Map();
       const start = new Date(test.startTime);
       const end = new Date(test.endTime);
 
@@ -170,36 +189,94 @@ const listStudentAssessments = async (studentOrId, queryParams = {}) => {
         test.createdBy?.email ||
         null;
 
+      const waitingManualStart = test.startMode === 'manual' && !test.manualStartedAt;
+      const roundsSummary = Array.isArray(test.rounds) && test.rounds.length > 0
+        ? test.rounds.map((r) => {
+            const rs = roundSessions.get(r.roundNumber);
+            const qCount = (r.sections || []).reduce((sum, sec) => sum + (sec.questions?.length || 0), 0);
+            const qPts = (r.sections || []).reduce(
+              (sum, sec) => sum + (sec.questions || []).reduce((p, q) => p + (q.points || 0), 0),
+              0
+            );
+            return {
+              roundNumber: r.roundNumber,
+              title: r.title,
+              durationMinutes: r.durationMinutes || test.durationMinutes,
+              qualifyFromPrevious: r.qualifyFromPrevious ?? null,
+              status: r.status,
+              startMode: r.startMode || 'auto',
+              startTime: r.startTime || null,
+              manualStartedAt: r.manualStartedAt || null,
+              questionCount: qCount,
+              totalPoints: qPts,
+              isQualified: r.roundNumber === 1 || (r.qualifiedStudentIds || []).some((id) => String(id) === String(studentId)),
+              sessionStatus: rs?.status || null,
+            };
+          })
+        : undefined;
+
+      const activeRoundItem = roundsSummary
+        ? roundsSummary.find((r) => r.status === 'active' && r.isQualified && (!r.sessionStatus || r.sessionStatus === SESSION_STATUS.IN_PROGRESS)) ||
+          roundsSummary.find((r) => r.status === 'active') ||
+          roundsSummary[0]
+        : null;
+      const session = activeRoundItem
+        ? roundSessions.get(activeRoundItem.roundNumber)
+        : roundSessions.get(1);
+
+      const totalQuestionCount = roundsSummary
+        ? roundsSummary.reduce((sum, r) => sum + r.questionCount, 0)
+        : test.sections?.reduce((sum, section) => sum + section.questions.length, 0) ||
+          test.questionSnapshots?.length ||
+          test.questions?.length ||
+          0;
+      const totalPointsCount = roundsSummary
+        ? roundsSummary.reduce((sum, r) => sum + r.totalPoints, 0)
+        : test.sections?.reduce((sum, section) => sum + section.questions.reduce((points, question) => points + question.points, 0), 0) ||
+          test.questionSnapshots?.reduce((sum, q) => sum + (q.points || 100), 0) ||
+          test.questions?.reduce((sum, q) => sum + (q.points || 100), 0) ||
+          0;
+
       const testItem = {
         _id: test._id,
         title: test.title,
         description: test.description,
         startTime: test.startTime,
         endTime: test.endTime,
+        startMode: test.startMode || 'auto',
+        manualStartedAt: test.manualStartedAt || null,
         durationMinutes: test.durationMinutes,
         teacherId: test.teacherId?._id || test.teacherId,
         teacherName,
         teacherEmail,
         createdBy: test.createdBy?._id || test.createdBy,
         creatorName: teacherName,
-        questionCount: test.sections?.reduce((sum, section) => sum + section.questions.length, 0) || test.questionSnapshots?.length || test.questions?.length || 0,
-        totalPoints:
-          test.sections?.reduce((sum, section) => sum + section.questions.reduce((points, question) => points + question.points, 0), 0) ||
-          test.questionSnapshots?.reduce((sum, q) => sum + (q.points || 100), 0) ||
-          test.questions?.reduce((sum, q) => sum + (q.points || 100), 0) ||
-          0,
+        questionCount: totalQuestionCount,
+        totalPoints: totalPointsCount,
+        rounds: roundsSummary,
         proctoringConfig: test.proctoringConfig,
         registration: test.registration,
         isRegistered: Boolean(isRegistered),
         sessionStatus: session?.status || null,
         sessionStartedAt: session?.startedAt || null,
         sessionExpiresAt: session?.expiresAt || null,
-        finalScore: sectionResultsVisible(test) ? session?.totalScore ?? null : null,
+        finalScore: sectionResultsVisible(test, now, activeRoundItem?.roundNumber) ? session?.totalScore ?? null : null,
         maxScore: session?.maxScore ?? null,
       };
 
-      if (session && session.status !== SESSION_STATUS.IN_PROGRESS) {
+      const hasPendingOrActiveFutureRound = Boolean(
+        roundsSummary &&
+          roundsSummary.some(
+            (r) =>
+              (r.status === 'active' && r.isQualified && (!r.sessionStatus || r.sessionStatus === SESSION_STATUS.IN_PROGRESS)) ||
+              r.status === 'pending'
+          )
+      );
+
+      if (session && session.status !== SESSION_STATUS.IN_PROGRESS && !hasPendingOrActiveFutureRound) {
         categorized.past.push(testItem);
+      } else if (waitingManualStart) {
+        categorized.upcoming.push(testItem);
       } else if (now >= start && now <= end) {
         categorized.live.push(testItem);
       } else if (now < start) {
@@ -238,7 +315,9 @@ const registerForAssessment = async (userOrId, assessmentId) => {
     throw new ApiError(400, 'Registration is closed as the test window has passed.');
   }
 
-  if (now > new Date(assessment.startTime)) {
+  const waitingManualStart =
+    assessment.startMode === 'manual' && !assessment.manualStartedAt;
+  if (now > new Date(assessment.startTime) && !assessment.registration?.allowLateRegistration && !waitingManualStart) {
     throw new ApiError(400, 'Registration is closed because the test has already started.');
   }
 
@@ -299,7 +378,7 @@ const registerForAssessment = async (userOrId, assessmentId) => {
   };
 };
 
-const startAssessment = async (studentId, assessmentId, user) => {
+const startAssessment = async (studentId, assessmentId, user, requestedRoundNumber = null) => {
   // Cache published assessment metadata so 500 concurrent starts share 1 DB read
   const examCacheKey = `cache:assessment:exam:${assessmentId}`;
   const assessment = await cacheService.remember(examCacheKey, 5, async () => {
@@ -330,6 +409,10 @@ const startAssessment = async (studentId, assessmentId, user) => {
   const start = new Date(assessment.startTime);
   const end = new Date(assessment.endTime);
 
+  if (assessment.startMode === 'manual' && !assessment.manualStartedAt) {
+    throw new ApiError(403, 'This assessment will begin when the instructor clicks Start.');
+  }
+
   if (now < start) {
     throw new ApiError(400, `Assessment has not started yet. Starts at ${start.toLocaleString()}.`);
   }
@@ -337,6 +420,36 @@ const startAssessment = async (studentId, assessmentId, user) => {
   if (now > end) {
     throw new ApiError(400, 'Assessment time window has closed.');
   }
+
+  const hasRounds = Array.isArray(assessment.rounds) && assessment.rounds.length > 0;
+  const activeRound = hasRounds
+    ? (requestedRoundNumber
+        ? assessment.rounds.find((r) => r.roundNumber === Number(requestedRoundNumber))
+        : assessment.rounds.find((r) => r.status === 'active') || assessment.rounds[0])
+    : null;
+  if (hasRounds && !activeRound) {
+    throw new ApiError(404, 'Requested assessment round not found.');
+  }
+  if (activeRound) {
+    if (activeRound.roundNumber > 1) {
+      if (activeRound.status === 'pending') {
+        throw new ApiError(403, `Round ${activeRound.roundNumber} has not been opened by the instructor yet.`);
+      }
+      const isQualified = (activeRound.qualifiedStudentIds || []).some((id) => String(id) === String(studentId));
+      if (!isQualified) {
+        throw new ApiError(403, `You did not qualify for Round ${activeRound.roundNumber}.`);
+      }
+    }
+    if (activeRound.startMode === 'manual' && !activeRound.manualStartedAt) {
+      throw new ApiError(403, `Round ${activeRound.roundNumber} will begin when the instructor clicks Start.`);
+    }
+    if (activeRound.startMode === 'auto' && activeRound.startTime && now < new Date(activeRound.startTime)) {
+      throw new ApiError(400, `Round ${activeRound.roundNumber} starts at ${new Date(activeRound.startTime).toLocaleString()}.`);
+    }
+  }
+  const activeRoundNumber = activeRound ? activeRound.roundNumber : 1;
+  const effectiveSections = activeRound ? activeRound.sections : assessment.sections;
+  const effectiveDuration = activeRound?.durationMinutes || assessment.durationMinutes;
 
   // Ensure student is registered (atomic upsert instead of mutating shared Assessment document)
   const isRegistered = Boolean(
@@ -413,13 +526,23 @@ const startAssessment = async (studentId, assessmentId, user) => {
         };
       });
 
-  // Guard session creation with a per-student lock so double-clicks cannot race E11000
-  const startLockKey = `lock:assessment:start:${assessmentId}:${studentId}`;
-  const startLockToken = await cacheService.acquireLock(startLockKey, 15);
-  if (!startLockToken) throw new ApiError(409, 'Assessment is starting. Please retry.');
-  let session;
+  // Check existing session first; only acquire creation lock if no session exists yet
+  let session = await AssessmentSession.findOne({ assessmentId, studentId, roundNumber: activeRoundNumber });
+  let startLockKey = null;
+  let startLockToken = null;
+  if (!session) {
+    startLockKey = `lock:assessment:start:${assessmentId}:${studentId}:${activeRoundNumber}`;
+    startLockToken = await cacheService.acquireLock(startLockKey, 15);
+    if (!startLockToken) {
+      await new Promise((r) => setTimeout(r, 250));
+      session = await AssessmentSession.findOne({ assessmentId, studentId, roundNumber: activeRoundNumber });
+      if (!session) throw new ApiError(409, 'Assessment is starting. Please retry.');
+    }
+  }
   try {
-    session = await AssessmentSession.findOne({ assessmentId, studentId });
+    if (!session) {
+      session = await AssessmentSession.findOne({ assessmentId, studentId, roundNumber: activeRoundNumber });
+    }
 
     if (session) {
       if (session.status !== SESSION_STATUS.IN_PROGRESS) {
@@ -441,7 +564,7 @@ const startAssessment = async (studentId, assessmentId, user) => {
       }
     } else {
       // Create new session
-      const durationMs = assessment.durationMinutes * 60 * 1000;
+      const durationMs = effectiveDuration * 60 * 1000;
       const expiresAt = new Date(Math.min(now.getTime() + durationMs, end.getTime()));
 
       // Prepare initial drafts
@@ -453,11 +576,12 @@ const startAssessment = async (studentId, assessmentId, user) => {
       }));
 
       const maxScore = questionList.reduce((sum, item) => sum + (item.points || 50), 0) +
-        (assessment.sections || []).filter((section) => section.type === 'mcq').reduce((sum, section) => sum + section.questions.reduce((points, question) => points + question.points, 0), 0);
+        (effectiveSections || []).filter((section) => section.type === 'mcq').reduce((sum, section) => sum + section.questions.reduce((points, question) => points + question.points, 0), 0);
 
       session = await AssessmentSession.create({
         assessmentId,
         studentId,
+        roundNumber: activeRoundNumber,
         startedAt: now,
         expiresAt,
         status: SESSION_STATUS.IN_PROGRESS,
@@ -468,7 +592,9 @@ const startAssessment = async (studentId, assessmentId, user) => {
       });
     }
   } finally {
-    await cacheService.releaseLock(startLockKey, startLockToken);
+    if (startLockKey && startLockToken) {
+      await cacheService.releaseLock(startLockKey, startLockToken);
+    }
   }
 
   await mergeBufferedDrafts(assessmentId, studentId, session);
@@ -522,8 +648,10 @@ const startAssessment = async (studentId, assessmentId, user) => {
     warningCount: session.warningCount,
     maxWarnings: assessment.proctoringConfig?.maxWarnings ?? 2,
     proctoringConfig: assessment.proctoringConfig,
-    revealFailedTestCase: false,
-    sections: assessment.sections ? studentSections(assessment.sections) : undefined,
+    revealFailedTestCase: Boolean(assessment.revealFailedTestCase),
+    sections: effectiveSections ? studentSections(effectiveSections) : undefined,
+    roundNumber: activeRoundNumber,
+    roundTitle: activeRound?.title || null,
     mcqAnswers: session.mcqAnswers || [],
     questions: questionsPayload,
     questionSubmissions: (sectionResultsVisible(assessment) ? session.submissions || [] : []).map((sub) => ({
@@ -577,7 +705,7 @@ const runAssessmentQuestionSample = async (
   questionId,
   { sourceCode, language = 'java', customInput = '', customMode = false, testCases }
 ) => {
-  const session = await AssessmentSession.findOne({ assessmentId, studentId });
+  const session = await findLatestSession({ assessmentId, studentId });
   if (!session) {
     throw new ApiError(404, 'Active assessment session not found.');
   }
@@ -618,7 +746,7 @@ const evaluateAssessmentQuestionCode = async (
     throw new ApiError(400, 'Source code cannot be empty.');
   }
 
-  const session = await AssessmentSession.findOne({ assessmentId, studentId });
+  const session = await findLatestSession({ assessmentId, studentId });
   if (!session) {
     throw new ApiError(404, 'Active assessment session not found.');
   }
@@ -657,12 +785,12 @@ const evaluateAssessmentQuestionCode = async (
     });
   }
 
-  // Evaluate against all test cases (hidden I/O is stripped by submitAndEvaluateCode)
+  // Evaluate against all test cases (hidden I/O is stripped unless revealFailedTestCase is enabled)
   const evalRes = await submitAndEvaluateCode(questionId, user, {
     sourceCode,
     language,
     questionOverride: targetQuestion,
-    // Teacher opt-in: show the first failing hidden case (input / expected / output) to the student
+    revealFailedTestCase: Boolean(assessment.revealFailedTestCase),
   });
 
   const maxQuestionPoints =
@@ -720,14 +848,20 @@ const submitAssessmentQuestionCode = (studentId, assessmentId, questionId, user,
 
 const autosaveDraftUnlocked = async (studentId, assessmentId, { questionId, code, language, selectedOptionIds }, mutationToken) => {
   if (selectedOptionIds !== undefined) {
-    const assessment = await Assessment.findById(assessmentId).select('sections').lean();
+    const [assessment, session] = await Promise.all([
+      Assessment.findById(assessmentId).select('sections rounds').lean(),
+      findLatestSession({ assessmentId, studentId }),
+    ]);
     if (!assessment) throw new ApiError(404, 'Assessment not found.');
-    const [answer] = validateMcqAnswers(assessment.sections, [{ questionId, selectedOptionIds }]);
-    const session = await AssessmentSession.findOne({ assessmentId, studentId });
     if (!session) throw new ApiError(404, 'Assessment session not found.');
     if (session.status !== SESSION_STATUS.IN_PROGRESS || Date.now() >= new Date(session.expiresAt).getTime()) {
       throw new ApiError(403, 'Cannot save answers after the session ends.');
     }
+    const activeRound = Array.isArray(assessment.rounds)
+      ? assessment.rounds.find((r) => r.roundNumber === (session.roundNumber || 1))
+      : null;
+    const effectiveSections = activeRound ? activeRound.sections : assessment.sections;
+    const [answer] = validateMcqAnswers(effectiveSections, [{ questionId, selectedOptionIds }]);
     // Conditional update prevents a concurrent termination from accepting a late answer.
     const answers = (session.mcqAnswers || []).filter((item) => item.questionId !== questionId);
     answers.push({ ...answer, lastSavedAt: new Date() });
@@ -742,15 +876,20 @@ const autosaveDraftUnlocked = async (studentId, assessmentId, { questionId, code
     throw new ApiError(400, 'questionId is required.');
   }
 
-  const assessment = await Assessment.findById(assessmentId).select('questions questionSnapshots.questionId').lean();
-  if (!assessment || !(assessment.questions || []).some((question) => String(question.questionId) === String(questionId))) {
+  const assessment = await Assessment.findById(assessmentId).select('questions questionSnapshots.questionId rounds.sections').lean();
+  const hasQuestion =
+    (assessment?.questions || []).some((question) => String(question.questionId) === String(questionId)) ||
+    (assessment?.rounds || []).some((r) =>
+      (r.sections || []).some((s) => s.type === 'programming' && (s.questions || []).some((q) => String(q.questionId) === String(questionId)))
+    );
+  if (!assessment || !hasQuestion) {
     throw new ApiError(400, 'Question does not belong to this assessment.');
   }
 
   // Buffer in Redis when connected and flush to MongoDB at most every 30s per student
   if (isRedisConnected()) {
     try {
-      const sessionMeta = await AssessmentSession.findOne({ assessmentId, studentId })
+      const sessionMeta = await AssessmentSession.findOne({ assessmentId, studentId }).sort({ roundNumber: -1 })
         .select('status expiresAt')
         .lean();
       if (!sessionMeta) {
@@ -787,7 +926,7 @@ const autosaveDraftUnlocked = async (studentId, assessmentId, { questionId, code
       // Flush to MongoDB once every 30s (throttle key)
       const shouldFlush = await redis.set(draftSyncKey(assessmentId, studentId), '1', 'EX', 30, 'NX');
       if (shouldFlush === 'OK') {
-        const sessionDoc = await AssessmentSession.findOne({ assessmentId, studentId });
+        const sessionDoc = await AssessmentSession.findOne({ assessmentId, studentId }).sort({ roundNumber: -1 });
         if (sessionDoc && sessionDoc.status === SESSION_STATUS.IN_PROGRESS) {
           await mergeBufferedDrafts(assessmentId, studentId, sessionDoc);
           sessionDoc.$where = { mutationToken };
@@ -801,7 +940,7 @@ const autosaveDraftUnlocked = async (studentId, assessmentId, { questionId, code
     }
   }
 
-  const session = await AssessmentSession.findOne({ assessmentId, studentId });
+  const session = await findLatestSession({ assessmentId, studentId });
   if (!session) {
     throw new ApiError(404, 'Active assessment session not found.');
   }
@@ -864,7 +1003,7 @@ const recordViolationUnlocked = async (studentId, assessmentId, { type }, mutati
     { returnDocument: 'after' }
   );
   if (!session) {
-    const finished = await AssessmentSession.findOne({ assessmentId, studentId }).select('status warningCount').lean();
+    const finished = await AssessmentSession.findOne({ assessmentId, studentId }).sort({ roundNumber: -1 }).select('status warningCount').lean();
     if (!finished) {
       throw new ApiError(404, 'Session not found.');
     }
@@ -929,7 +1068,7 @@ const submitAssessment = (studentId, assessmentId, user, payload) =>
   });
 
 const evaluateAndSubmitAssessment = async (studentId, assessmentId, user, { finalCodes, reason, finalMcqAnswers }, mutationToken) => {
-  const session = await AssessmentSession.findOne({ assessmentId, studentId });
+  const session = await findLatestSession({ assessmentId, studentId });
   if (!session) {
     throw new ApiError(404, 'Assessment session not found.');
   }
@@ -1010,8 +1149,13 @@ const evaluateAndSubmitAssessment = async (studentId, assessmentId, user, { fina
     });
   }
 
+  const activeRound = Array.isArray(assessment.rounds)
+    ? assessment.rounds.find((r) => r.roundNumber === (session.roundNumber || 1))
+    : null;
+  const effectiveSections = activeRound ? activeRound.sections : assessment.sections;
+
   if (finalMcqAnswers !== undefined && session.status === SESSION_STATUS.IN_PROGRESS && now.getTime() <= expiresAtMs) {
-    const answers = validateMcqAnswers(assessment.sections, finalMcqAnswers);
+    const answers = validateMcqAnswers(effectiveSections, finalMcqAnswers);
     const merged = new Map((session.mcqAnswers || []).map((answer) => [answer.questionId, answer]));
     answers.forEach((answer) => merged.set(answer.questionId, { ...answer, lastSavedAt: now }));
     session.mcqAnswers = [...merged.values()];
@@ -1042,8 +1186,16 @@ const evaluateAndSubmitAssessment = async (studentId, assessmentId, user, { fina
   let totalScore = 0;
   const submissionsList = [];
 
+  const roundProgIds = activeRound
+    ? new Set(
+        (activeRound.sections || [])
+          .filter((s) => s.type === 'programming')
+          .flatMap((s) => s.questions.map((q) => String(q.questionId)))
+      )
+    : null;
+
   const hasSnapshots = assessment.questionSnapshots && assessment.questionSnapshots.length > 0;
-  const questionsToEvaluate = hasSnapshots
+  const allQuestions = hasSnapshots
     ? assessment.questionSnapshots.map((s) => ({
         ...(s.frozenContent || {}),
         questionId: s.questionId,
@@ -1056,6 +1208,9 @@ const evaluateAndSubmitAssessment = async (studentId, assessmentId, user, { fina
         questionId: item.questionId?._id || item.questionId,
         points: item.points,
       }));
+  const questionsToEvaluate = roundProgIds
+    ? allQuestions.filter((q) => roundProgIds.has(String(q.questionId)))
+    : allQuestions;
 
   // Questions are judged concurrently (each judge run is independent), so submit time no longer grows with the question count
   const evaluated = await Promise.all(questionsToEvaluate.map(async (q) => {
@@ -1124,7 +1279,7 @@ const evaluateAndSubmitAssessment = async (studentId, assessmentId, user, { fina
 
 
   session.submissions = submissionsList;
-  session.mcqResults = gradeMcqSections(assessment.sections, session.mcqAnswers || []);
+  session.mcqResults = gradeMcqSections(effectiveSections, session.mcqAnswers || []);
   session.totalScore = totalScore + session.mcqResults.reduce((sum, result) => sum + result.score, 0);
   session.maxScore = questionsToEvaluate.reduce(
     (sum, item) => sum + (item.points || DIFFICULTY_POINTS[item.difficulty] || 50),
@@ -1134,15 +1289,36 @@ const evaluateAndSubmitAssessment = async (studentId, assessmentId, user, { fina
   session.maxScore += session.mcqResults.reduce((sum, result) => sum + result.maxScore, 0);
 
   session.evaluatedAt = new Date();
-  session.$where = { mutationToken };
-  await session.save();
+  const savedSession = await AssessmentSession.findOneAndUpdate(
+    { _id: session._id, mutationToken },
+    {
+      $set: {
+        drafts: session.drafts,
+        mcqAnswers: session.mcqAnswers,
+        mcqResults: session.mcqResults,
+        status: session.status,
+        terminationReason: session.terminationReason,
+        submittedAt: session.submittedAt,
+        submissions: session.submissions,
+        totalScore: session.totalScore,
+        maxScore: session.maxScore,
+        evaluatedAt: session.evaluatedAt,
+      },
+    },
+    { returnDocument: 'after' }
+  );
+  if (!savedSession) {
+    throw new ApiError(409, 'Submission could not be finalized due to a concurrent update. Please retry.');
+  }
   clearBufferedDrafts(assessmentId, studentId).catch(() => {});
 
-  // Invalidate leaderboard cache, results cache, and student dashboard so next request sees latest state
-  cacheService.del(`cache:assessment:${assessmentId}:leaderboard`).catch(() => {});
-  cacheService.del(`cache:assessment:${assessmentId}:results`).catch(() => {});
-  cacheService.delPattern(`cache:student:assessments:*:${session.studentId}`).catch(() => {});
-  cacheService.delPattern(`cache:student:dash:*${session.studentId}*`).catch(() => {});
+  // Invalidate leaderboard cache, results cache, and student assessments list before returning
+  await Promise.all([
+    cacheService.del(`cache:assessment:${assessmentId}:leaderboard`),
+    cacheService.del(`cache:assessment:${assessmentId}:results`),
+    cacheService.delPattern(`cache:student:assessments:*:${session.studentId}`),
+    cacheService.delPattern(`cache:student:dash:*${session.studentId}*`),
+  ]).catch(() => {});
 
   return {
     message: 'Assessment submitted successfully.',
@@ -1162,22 +1338,25 @@ const getAssessmentLeaderboard = async (assessmentId, userOrId) => {
 
   // Enforce resultsVisibility & student eligibility outside cache
   const visibilityDoc = await Assessment.findById(assessmentId)
-    .select('collegeId resultsVisibility endTime audience departmentId')
+    .select('collegeId resultsVisibility endTime audience departmentId rounds.roundNumber rounds.resultsReleased')
     .lean();
   if (!visibilityDoc) {
     throw new ApiError(404, 'Assessment not found.');
   }
 
+  const anyRoundReleased = Array.isArray(visibilityDoc.rounds) && visibilityDoc.rounds.some((r) => r.resultsReleased);
   if (caller && caller.role === 'student') {
     if (!isStudentEligibleForAssessment(visibilityDoc, caller)) {
       throw new ApiError(403, 'You do not have permission to view this leaderboard.');
     }
     const vis = visibilityDoc.resultsVisibility || RESULTS_VISIBILITY.IMMEDIATE;
-    if (vis === RESULTS_VISIBILITY.MANUAL) {
-      throw new ApiError(403, 'Leaderboard results have not been released yet.');
-    }
-    if (vis === RESULTS_VISIBILITY.AFTER_END && new Date() < new Date(visibilityDoc.endTime)) {
-      throw new ApiError(403, 'Leaderboard will be available once the assessment window ends.');
+    if (!anyRoundReleased) {
+      if (vis === RESULTS_VISIBILITY.MANUAL) {
+        throw new ApiError(403, 'Leaderboard results have not been released yet.');
+      }
+      if (vis === RESULTS_VISIBILITY.AFTER_END && new Date() < new Date(visibilityDoc.endTime)) {
+        throw new ApiError(403, 'Leaderboard will be available once the assessment window ends.');
+      }
     }
   }
 
@@ -1213,10 +1392,16 @@ const getAssessmentLeaderboard = async (assessmentId, userOrId) => {
         const endTime = Math.min(rawEnd, expiresMs);
         const timeTakenSeconds = Math.max(0, Math.floor((endTime - startTime) / 1000));
         const questionsSolved = [...(s.submissions || []), ...(s.mcqResults || [])].filter((sub) => (sub.score || 0) > 0).length;
-        const totalQuestions = assessment.sections?.reduce((sum, section) => sum + section.questions.length, 0) || (s.submissions || []).length || (assessment.questions || []).length;
+        const roundNum = s.roundNumber || 1;
+        const roundDoc = Array.isArray(assessment.rounds)
+          ? assessment.rounds.find((r) => r.roundNumber === roundNum)
+          : null;
+        const effectiveSections = roundDoc ? roundDoc.sections : assessment.sections;
+        const totalQuestions = effectiveSections?.reduce((sum, section) => sum + section.questions.length, 0) || (s.submissions || []).length || (assessment.questions || []).length;
 
         return {
           sessionId: s._id,
+          roundNumber: roundNum,
           studentId: student._id,
           studentName: student.fullName
             ? (student.rollNumber ? `${student.fullName} (${student.rollNumber})` : student.fullName)
@@ -1254,19 +1439,28 @@ const getAssessmentLeaderboard = async (assessmentId, userOrId) => {
       assessmentId: assessment._id,
       title: assessment.title,
       durationMinutes: assessment.durationMinutes,
+      rounds: Array.isArray(assessment.rounds) && assessment.rounds.length > 0
+        ? assessment.rounds.map((r) => ({ roundNumber: r.roundNumber, title: r.title, status: r.status }))
+        : undefined,
       totalParticipants: leaderboard.length,
       leaderboard,
     };
   });
 
+  const now = new Date();
+  const visibleEntries = caller && caller.role === 'student' && Array.isArray(rawData.rounds) && rawData.rounds.length > 0
+    ? (rawData.leaderboard || []).filter((entry) => sectionResultsVisible(visibilityDoc, now, entry.roundNumber || 1))
+    : (rawData.leaderboard || []);
+
   // Dynamically set isCurrentUser for the requesting user
-  const leaderboardWithCurrentUser = (rawData.leaderboard || []).map((entry) => ({
+  const leaderboardWithCurrentUser = visibleEntries.map((entry) => ({
     ...entry,
     isCurrentUser: currentUserId ? entry.studentId?.toString() === currentUserId.toString() : false,
   }));
 
   return {
     ...rawData,
+    totalParticipants: leaderboardWithCurrentUser.length,
     leaderboard: leaderboardWithCurrentUser,
   };
 };
