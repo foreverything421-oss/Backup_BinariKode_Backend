@@ -92,6 +92,25 @@ const questionSchema = new mongoose.Schema(
       default: 'legacy_platform_copy',
       index: true,
     },
+    kind: {
+      type: String,
+      enum: ['programming', 'mcq'],
+      default: 'programming',
+      index: true,
+    },
+    mcq: {
+      type: {
+        prompt: { type: String, default: '' },
+        options: {
+          type: [{ id: { type: String, required: true, trim: true }, text: { type: String, required: true } }],
+          default: [],
+        },
+        correctOptionIds: { type: [String], default: [] },
+        multipleCorrect: { type: Boolean, default: false },
+        explanation: { type: String, default: '' },
+      },
+      default: undefined,
+    },
     departmentId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Department',
