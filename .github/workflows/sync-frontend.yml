@@ -1,0 +1,48 @@
+name: Sync Approved Frontend Into Monorepo
+
+on:
+  workflow_dispatch:
+    inputs:
+      frontend_ref:
+        description: 'Frontend repository branch or SHA to import'
+        required: true
+        default: 'main'
+  repository_dispatch:
+    types: [frontend-merged]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: sync-frontend
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - name: Sync allowlisted frontend paths and open PR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FRONTEND_REF: ${{ github.event.inputs.frontend_ref || github.event.client_payload.sha || 'main' }}
+        run: |
+          bash scripts/sync-frontend.sh "$FRONTEND_REF"
+          if git diff --quiet && git diff --cached --quiet; then
+            echo "No frontend changes to sync."
+            exit 0
+          fi
+          BRANCH="sync/frontend-$(date -u +%Y%m%d-%H%M%S)"
+          git checkout -b "$BRANCH"
+          git add client/ .github/frontend-sync-state.json
+          git commit -m "chore(sync): import approved frontend ($FRONTEND_REF)"
+          git push origin "$BRANCH"
+          gh pr create \
+            --base main \
+            --head "$BRANCH" \
+            --title "chore(sync): import approved frontend ($FRONTEND_REF)" \
+            --body "Automated pull-based sync from \`U-jjwal/Collage-Coding-Plateform-Frontend\` (\`$FRONTEND_REF\`). Triggers full monorepo CI before merge."

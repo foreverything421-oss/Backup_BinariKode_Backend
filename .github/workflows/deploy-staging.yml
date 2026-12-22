@@ -1,0 +1,30 @@
+name: Deploy Staging
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Verified commit SHA or branch'
+        required: true
+        default: 'main'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy-staging:
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ inputs.ref }}
+      - name: Verify readiness contract & staging prerequisites
+        run: |
+          echo "Deploying commit $(git rev-parse HEAD) to staging..."
+          echo "Requires STAGING_DEPLOY_WEBHOOK / Railway staging token configured in GitHub Environment 'staging'."

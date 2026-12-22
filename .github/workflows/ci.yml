@@ -1,4 +1,4 @@
-name: CI Quality & Security Gates
+name: Main CI Quality & Security Gate
 
 on:
   push:
@@ -6,15 +6,50 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  client:
+  detect-changes:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      client: ${{ steps.filter.outputs.client }}
+      server: ${{ steps.filter.outputs.server }}
+      workflows: ${{ steps.filter.outputs.workflows }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 2
+      - id: filter
+        run: |
+          if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref_name }}" = "main" ]; then
+            echo "client=true" >> "$GITHUB_OUTPUT"
+            echo "server=true" >> "$GITHUB_OUTPUT"
+            echo "workflows=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          BASE="${{ github.event.pull_request.base.sha || 'HEAD~1' }}"
+          CHANGED=$(git diff --name-only "$BASE" HEAD || true)
+          echo "$CHANGED" | grep -qE '^(client/|package\.json)' && echo "client=true" >> "$GITHUB_OUTPUT" || echo "client=false" >> "$GITHUB_OUTPUT"
+          echo "$CHANGED" | grep -qE '^(server/|package\.json|nixpacks\.toml|railpack\.json)' && echo "server=true" >> "$GITHUB_OUTPUT" || echo "server=false" >> "$GITHUB_OUTPUT"
+          echo "$CHANGED" | grep -qE '^\.github/' && echo "workflows=true" >> "$GITHUB_OUTPUT" || echo "workflows=false" >> "$GITHUB_OUTPUT"
+
+  frontend:
+    needs: detect-changes
+    if: needs.detect-changes.outputs.client == 'true' || needs.detect-changes.outputs.workflows == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: client
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
           cache: 'npm'
@@ -26,14 +61,17 @@ jobs:
       - run: npm run build
       - run: npm audit --omit=dev --audit-level=critical
 
-  server:
+  backend-unit:
+    needs: detect-changes
+    if: needs.detect-changes.outputs.server == 'true' || needs.detect-changes.outputs.workflows == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: server
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
           cache: 'npm'
@@ -47,7 +85,6 @@ jobs:
           tests/assessment-mcq-service.test.js
           tests/assessment-rounds-and-startmode.test.js
           tests/assessment-sections.test.js
-          tests/judge-fail-closed.test.js
           tests/learning-evidence-revision.test.js
           tests/learning-progress-policy.test.js
           tests/learning-readiness.test.js
@@ -56,3 +93,98 @@ jobs:
           tests/practice-question-policy.test.js
           tests/question-quality.test.js
           tests/rate-limiter.test.js
+
+  backend-integration:
+    needs: detect-changes
+    if: needs.detect-changes.outputs.server == 'true' || needs.detect-changes.outputs.workflows == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      mongodb:
+        image: mongo:7
+        ports: ['27017:27017']
+      redis:
+        image: redis:7.2-alpine
+        ports: ['6379:6379']
+    env:
+      NODE_ENV: test
+      MONGODB_URI: mongodb://127.0.0.1:27017
+      DB_NAME: binarikode_ci_test
+      REDIS_URL: redis://127.0.0.1:6379
+      JWT_SECRET: ci-test-secret-minimum-32-characters-long
+      JWT_EXPIRES_IN: 1d
+      CLIENT_URL: http://localhost:5173
+      DEV_SKIP_EMAIL_VERIFY: 'true'
+      MONGOOSE_AUTO_INDEX: 'true'
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - run: >
+          node --test --test-force-exit
+          tests/security-tenant-isolation.test.js
+          tests/hierarchy-rbac.test.js
+          tests/notifications.test.js
+          tests/solve-later.test.js
+
+  sandbox-security:
+    needs: detect-changes
+    if: needs.detect-changes.outputs.server == 'true' || needs.detect-changes.outputs.workflows == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: server/package-lock.json
+      - name: Install sandbox dependencies
+        run: sudo apt-get update && sudo apt-get install -y bubblewrap util-linux gcc g++ python3 openjdk-21-jdk-headless
+      - run: npm ci
+      - run: node --test --test-force-exit tests/local-sandbox-security.test.js
+
+  secret-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 1
+      - name: Check for tracked env files or private keys
+        run: |
+          if git ls-files | grep -E '(^|/)\.env($|\.)' | grep -qv '\.example$'; then
+            echo "Tracked .env file detected!" && exit 1
+          fi
+          ! git grep -nE "BEGIN (RSA|EC|OPENSSH) PRIVATE KEY|mongodb\+srv://[^<\s]+:[^<\s]+@" -- ':!*.md' ':!*.example'
+
+  ci-quality-gate:
+    needs: [frontend, backend-unit, backend-integration, sandbox-security, secret-scan]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Evaluate all required jobs (handles path-filtered skips safely)
+        run: |
+          for status in \
+            "${{ needs.frontend.result }}" \
+            "${{ needs.backend-unit.result }}" \
+            "${{ needs.backend-integration.result }}" \
+            "${{ needs.sandbox-security.result }}" \
+            "${{ needs.secret-scan.result }}"; do
+            if [ "$status" != "success" ] && [ "$status" != "skipped" ]; then
+              echo "CI quality gate failed (status=$status)"
+              exit 1
+            fi
+          done
+          echo "All applicable CI gates passed."

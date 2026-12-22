@@ -1,0 +1,33 @@
+name: Controlled Rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_sha:
+        description: 'Known-good commit SHA on main to roll back to'
+        required: true
+      reason:
+        description: 'Incident / rollback reason'
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ inputs.target_sha }}
+      - name: Validate rollback target
+        run: |
+          git fetch origin main --depth=100
+          git merge-base --is-ancestor "${{ inputs.target_sha }}" origin/main
+          echo "Rollback target verified: ${{ inputs.target_sha }} | Reason: ${{ inputs.reason }}"

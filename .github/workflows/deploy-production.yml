@@ -1,0 +1,33 @@
+name: Deploy Production
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_sha:
+        description: 'Verified commit SHA from main'
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy-production:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ inputs.release_sha }}
+      - name: Verify release commit is on main
+        run: |
+          git fetch origin main --depth=50
+          git merge-base --is-ancestor "${{ inputs.release_sha }}" origin/main
+      - name: Production deploy gate
+        run: |
+          echo "Promoted verified release SHA: ${{ inputs.release_sha }}"
+          echo "Configure hosting deploy hook in 'production' environment with manual reviewers."
