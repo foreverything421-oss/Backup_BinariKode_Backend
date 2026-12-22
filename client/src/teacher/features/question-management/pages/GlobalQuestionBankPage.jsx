@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Eye, Search, X, Lock, Code2, CheckSquare, Loader2 } from 'lucide-react';
 import { teacherService } from '@/teacher/services/teacherService';
+import { useInfiniteScroll } from '@/shared/hooks/useInfiniteScroll';
 import toast from 'react-hot-toast';
 
 export default function GlobalQuestionBankPage() {
@@ -9,7 +10,10 @@ export default function GlobalQuestionBankPage() {
   const [search, setSearch] = useState('');
   const [difficulty, setDifficulty] = useState('');
   const [kind, setKind] = useState('');
-  const [data, setData] = useState(null);
+  const [questions, setQuestions] = useState([]);
+  const [pagination, setPagination] = useState({ page: 1, totalPages: 1, total: 0 });
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState(false);
 
   const [selectedQuestion, setSelectedQuestion] = useState(null);
@@ -18,7 +22,11 @@ export default function GlobalQuestionBankPage() {
 
   useEffect(() => {
     let active = true;
+    const isFirstPage = page === 1;
     const timer = setTimeout(() => {
+      if (isFirstPage) setLoading(true);
+      else setLoadingMore(true);
+
       teacherService.getGlobalQuestionBank({
         page,
         limit: 25,
@@ -26,19 +34,41 @@ export default function GlobalQuestionBankPage() {
         difficulty: difficulty || undefined,
         kind: kind || undefined,
       }).then((response) => {
-        if (active) {
-          setError(false);
-          setData(response.data.data);
-        }
+        if (!active) return;
+        const payload = response.data?.data || {};
+        const incoming = payload.questions || [];
+        setError(false);
+        setQuestions((prev) => {
+          if (isFirstPage) return incoming;
+          const seen = new Set(prev.map((q) => q.masterQuestionId));
+          return [...prev, ...incoming.filter((q) => !seen.has(q.masterQuestionId))];
+        });
+        setPagination(payload.pagination || { page, totalPages: 1, total: incoming.length });
       }).catch(() => {
         if (active) setError(true);
+      }).finally(() => {
+        if (active) {
+          setLoading(false);
+          setLoadingMore(false);
+        }
       });
-    }, 200);
+    }, isFirstPage ? 200 : 0);
     return () => {
       active = false;
       clearTimeout(timer);
     };
   }, [page, search, difficulty, kind]);
+
+  const hasMore = page < (pagination.totalPages || 1);
+  const handleLoadMore = useCallback(() => {
+    setPage((p) => p + 1);
+  }, []);
+  const loadMoreRef = useInfiniteScroll({
+    hasMore,
+    loading,
+    loadingMore,
+    onLoadMore: handleLoadMore,
+  });
 
   const openQuestionPreview = async (question) => {
     setSelectedQuestion(question);
@@ -101,10 +131,17 @@ export default function GlobalQuestionBankPage() {
       </div>
 
       {error && <p className="text-sm text-red-500">Could not load global questions.</p>}
-      {!data && !error && <p className="text-sm text-stone-500">Loading questions…</p>}
+      {loading && questions.length === 0 && !error && (
+        <p className="text-sm text-stone-500 font-ibm-mono flex items-center gap-2">
+          <Loader2 size={14} className="animate-spin" /> Loading questions…
+        </p>
+      )}
+      {!loading && !error && questions.length === 0 && (
+        <p className="text-sm text-stone-500 font-ibm-mono">No global questions match your filters.</p>
+      )}
 
       <div className="space-y-2.5">
-        {data?.questions.map((question) => (
+        {questions.map((question) => (
           <div
             key={question.masterQuestionId}
             onClick={() => openQuestionPreview(question)}
@@ -156,11 +193,25 @@ export default function GlobalQuestionBankPage() {
         ))}
       </div>
 
-      {data && (
-        <div className="flex items-center justify-between pt-2 text-xs font-ibm-mono">
-          <button className="btn-secondary btn-sm" disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</button>
-          <span className="text-stone-500">Page {page} of {data.pagination.totalPages} · {data.pagination.total} questions</span>
-          <button className="btn-secondary btn-sm" disabled={page >= data.pagination.totalPages} onClick={() => setPage(page + 1)}>Next</button>
+      <div ref={loadMoreRef} className="h-2" />
+
+      {!loading && pagination.total > 0 && (
+        <div className="flex items-center justify-between card p-3.5 text-xs text-stone-600 dark:text-stone-300 font-ibm-mono">
+          <div>
+            Loaded {questions.length} of {pagination.total} questions
+          </div>
+          <div className="text-stone-500 dark:text-stone-400 flex items-center gap-2">
+            {loadingMore ? (
+              <>
+                <Loader2 size={13} className="animate-spin" />
+                <span>Loading more questions...</span>
+              </>
+            ) : hasMore ? (
+              'Scroll down to load more'
+            ) : (
+              'All questions loaded'
+            )}
+          </div>
         </div>
       )}
 
