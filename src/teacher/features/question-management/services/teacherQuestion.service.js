@@ -34,11 +34,52 @@ const canUserModifyQuestion = (question, user) => {
   return false;
 };
 
+const normalizeMcqPayload = (mcq) => {
+  if (!mcq || typeof mcq !== 'object') {
+    throw new ApiError(400, 'MCQ details are required.');
+  }
+  const prompt = typeof mcq.prompt === 'string' ? mcq.prompt.trim() : '';
+  if (prompt.length < 10) {
+    throw new ApiError(400, 'MCQ prompt must be at least 10 characters.');
+  }
+  const rawOptions = Array.isArray(mcq.options) ? mcq.options : [];
+  const options = rawOptions
+    .map((opt) => ({
+      id: String(opt?.id || '').trim(),
+      text: typeof opt?.text === 'string' ? opt.text.trim() : '',
+    }))
+    .filter((opt) => opt.id && opt.text);
+  if (options.length < 2 || options.length > 10) {
+    throw new ApiError(400, 'MCQ must have between 2 and 10 non-empty options.');
+  }
+  const optionIds = new Set(options.map((o) => o.id));
+  const multipleCorrect = Boolean(mcq.multipleCorrect);
+  const correctOptionIds = [...new Set((Array.isArray(mcq.correctOptionIds) ? mcq.correctOptionIds : []).map(String))]
+    .filter((id) => optionIds.has(id));
+  if (multipleCorrect ? correctOptionIds.length < 2 : correctOptionIds.length !== 1) {
+    throw new ApiError(
+      400,
+      multipleCorrect
+        ? 'Select at least 2 correct options for a multiple-answer MCQ.'
+        : 'Select exactly 1 correct option for a single-answer MCQ.'
+    );
+  }
+  return {
+    prompt,
+    options,
+    correctOptionIds,
+    multipleCorrect,
+    explanation: typeof mcq.explanation === 'string' ? mcq.explanation.trim() : '',
+  };
+};
+
 const createTeacherQuestion = async (userOrId, data) => {
   const userId = userOrId._id || userOrId;
   const departmentId = userOrId.departmentId || data.departmentId || null;
 
   const {
+    kind,
+    mcq,
     title,
     description,
     difficulty,
@@ -56,19 +97,24 @@ const createTeacherQuestion = async (userOrId, data) => {
     isAssessmentOnly,
   } = data;
 
+  const normalizedKind = kind === 'mcq' ? 'mcq' : 'programming';
+  const normalizedMcq = normalizedKind === 'mcq' ? normalizeMcqPayload(mcq) : undefined;
+
   const created = await Question.create({
     origin: 'faculty',
+    kind: normalizedKind,
+    ...(normalizedMcq ? { mcq: normalizedMcq } : {}),
     departmentId,
     title,
-    description,
+    description: (description && description.trim()) || normalizedMcq?.prompt || '',
     difficulty,
     tags: Array.isArray(tags) ? tags.map((t) => t.trim().toLowerCase()) : [],
-    inputFormat: inputFormat || '',
-    outputFormat: outputFormat || '',
-    constraints: Array.isArray(constraints) ? constraints : [],
-    examples: Array.isArray(examples) ? examples : [],
-    starterCode: starterCode || defaultStarterCode,
-    testCases: Array.isArray(testCases) ? testCases : [],
+    inputFormat: normalizedKind === 'mcq' ? '' : (inputFormat || ''),
+    outputFormat: normalizedKind === 'mcq' ? '' : (outputFormat || ''),
+    constraints: normalizedKind === 'mcq' ? [] : (Array.isArray(constraints) ? constraints : []),
+    examples: normalizedKind === 'mcq' ? [] : (Array.isArray(examples) ? examples : []),
+    starterCode: normalizedKind === 'mcq' ? {} : (starterCode || defaultStarterCode),
+    testCases: normalizedKind === 'mcq' ? [] : (Array.isArray(testCases) ? testCases : []),
     createdBy: userId,
     status: status || QUESTION_STATUS.DRAFT,
     timeLimitMs: timeLimitMs || 5000,
@@ -123,6 +169,12 @@ const listTeacherQuestions = async (userOrId, queryParams = {}) => {
       query.status = status;
     }
 
+    if (queryParams.kind === 'mcq') {
+      query.kind = 'mcq';
+    } else if (queryParams.kind === 'programming') {
+      query.kind = { $ne: 'mcq' };
+    }
+
     if (difficulty) query.difficulty = difficulty;
     for (const [parameter, field] of Object.entries({ level: 'level', topic: 'primaryTopicId', subtopic: 'subtopicIds', pool: 'pool', reviewStatus: 'reviewStatus' })) {
       if (typeof queryParams[parameter] === 'string') query[`learning.${field}`] = queryParams[parameter];
@@ -148,7 +200,7 @@ const listTeacherQuestions = async (userOrId, queryParams = {}) => {
       .limit(limit);
 
     if (isPickerMode) {
-      findQuery.select('title difficulty tags createdBy departmentId status createdAt').lean();
+      findQuery.select('title description kind mcq difficulty tags createdBy departmentId status createdAt').lean();
     }
 
     const [questions, total] = await Promise.all([
@@ -241,6 +293,8 @@ const updateTeacherQuestion = async (id, user, data) => {
   }
 
   const allowedUpdates = [
+    'kind',
+    'mcq',
     'title',
     'description',
     'difficulty',
@@ -263,6 +317,8 @@ const updateTeacherQuestion = async (id, user, data) => {
     if (data[field] !== undefined) {
       if (field === 'tags' && Array.isArray(data.tags)) {
         question.tags = data.tags.map((t) => t.trim().toLowerCase());
+      } else if (field === 'mcq') {
+        question.mcq = normalizeMcqPayload(data.mcq);
       } else {
         question[field] = data[field];
       }
