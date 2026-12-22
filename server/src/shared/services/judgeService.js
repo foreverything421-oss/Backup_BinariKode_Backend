@@ -156,20 +156,20 @@ const sandboxUsable = () => {
   }
   return sandboxProbe;
 };
-// 'bwrap' when the sandbox works on this host; 'host' only when ALLOW_UNSANDBOXED_LOCAL_EXECUTION=true (or in tests without bwrap).
+// 'bwrap' when the sandbox works on this host; otherwise fails closed ('none'). Unsandboxed host execution is permanently disabled.
 const localSandboxMode = () => {
   if (BWRAP && sandboxUsable()) return 'bwrap';
-  if (process.env.ALLOW_UNSANDBOXED_LOCAL_EXECUTION === 'true' || process.env.NODE_ENV === 'test') return 'host';
   return 'none';
 };
 const sandboxCommand = (command, args, cwd) => {
-  if (localSandboxMode() === 'host') return { command, args };   // explicit opt-in only (see gate); env is still scrubbed by the caller
-  if (!BWRAP) throw new ApiError(503, 'Code execution is temporarily unavailable. Please try again shortly.');
-  const limits = PRLIMIT ? [PRLIMIT, '--cpu=20', '--fsize=67108864', '--nofile=256', '--core=0', '--'] : [];
+  if (localSandboxMode() !== 'bwrap' || !BWRAP) {
+    throw new ApiError(503, 'Code execution sandbox is unavailable. Please try again shortly.');
+  }
+  const limits = PRLIMIT ? [PRLIMIT, '--cpu=10', '--nproc=64', '--fsize=16777216', '--nofile=64', '--core=0', '--'] : [];
   return {
     command: BWRAP,
     args: [
-      '--unshare-all', '--die-with-parent', '--new-session', '--clearenv',
+      '--unshare-all', '--die-with-parent', '--new-session', '--cap-drop', 'ALL', '--clearenv',
       '--setenv', 'PATH', '/usr/local/bin:/usr/bin:/bin', '--setenv', 'HOME', '/tmp', '--setenv', 'LANG', 'C.UTF-8',
       '--ro-bind', '/usr', '/usr', '--symlink', 'usr/lib', '/lib', '--symlink', 'usr/lib64', '/lib64',
       '--symlink', 'usr/bin', '/bin', '--symlink', 'usr/sbin', '/sbin',
@@ -240,16 +240,23 @@ const prepareLocalRunner = async (tmpDir, sourceCode, language) => {
 /**
  * Executes a single or batch of stdins via local runner, compiling once per batch.
  */
+const MAX_SOURCE_BYTES = 64 * 1024;
 const executeLocally = async (sourceCode, language, stdin = '', timeLimitMs = 5000) => {
+  if (typeof sourceCode !== 'string' || Buffer.byteLength(sourceCode, 'utf8') > MAX_SOURCE_BYTES) {
+    throw new ApiError(400, `Source code exceeds maximum allowed size (${MAX_SOURCE_BYTES / 1024} KB).`);
+  }
   const isBatch = Array.isArray(stdin);
   const inputs = isBatch ? stdin : [stdin];
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cp-exec-'));
   const startTime = Date.now();
+  let compileTimeMs = 0;
 
   try {
     let runner;
     try {
+      const compileStart = Date.now();
       runner = await prepareLocalRunner(tmpDir, sourceCode, language);
+      compileTimeMs = Date.now() - compileStart;
     } catch (err) {
       if (err instanceof ApiError) throw err;
       const compileFail = {
@@ -257,7 +264,8 @@ const executeLocally = async (sourceCode, language, stdin = '', timeLimitMs = 50
         stdout: '',
         stderr: '',
         compile_output: err.stderr || 'Compilation failed.',
-        executionTimeMs: Date.now() - startTime,
+        compileTimeMs: Date.now() - startTime,
+        executionTimeMs: 0,
         memoryKb: null,
       };
       return isBatch ? inputs.map(() => compileFail) : compileFail;
@@ -274,6 +282,7 @@ const executeLocally = async (sourceCode, language, stdin = '', timeLimitMs = 50
           return {
             ...res,
             compile_output: '',
+            compileTimeMs,
             executionTimeMs: Date.now() - runStart,
           };
         })
@@ -404,10 +413,14 @@ const clampTimeLimit = (ms, min = 500, max = 15000) => {
  * Direct unqueued code execution (invoked by the BullMQ / semaphore worker)
  */
 const runCodeDirect = async (sourceCode, language = 'java', stdin = '', timeLimitMs = 5000, memoryLimitKb = 262144) => {
-  const isJudge0Available = await checkJudge0Health();
   const safeTimeLimit = clampTimeLimit(timeLimitMs);
+  const useJudge0 = process.env.REQUIRE_JUDGE0 === 'true' || process.env.EXECUTION_PROVIDER === 'judge0';
 
-  if (isJudge0Available) {
+  if (useJudge0) {
+    const isJudge0Available = await checkJudge0Health();
+    if (!isJudge0Available) {
+      throw new ApiError(503, 'Code execution is temporarily unavailable. Please try again shortly.');
+    }
     if (Array.isArray(stdin)) {
       const CHUNK = 4;
       const results = new Array(stdin.length);
@@ -426,15 +439,9 @@ const runCodeDirect = async (sourceCode, language = 'java', stdin = '', timeLimi
     return executeViaJudge0(sourceCode, language, stdin, safeTimeLimit, memoryLimitKb);
   }
 
-  // The local runner executes student code directly on this host (no container, no network isolation).
-  // Set REQUIRE_JUDGE0=true wherever a Judge0 sandbox is deployed so code never runs on the API server.
-  // Fallback when Judge0 is unreachable. Needs ALLOW_LOCAL_CODE_EXECUTION=true (dev or production) and REQUIRE_JUDGE0 != 'true'.
-  // Runs inside bubblewrap when usable; otherwise only if ALLOW_UNSANDBOXED_LOCAL_EXECUTION=true; else fails closed.
-  const env = process.env.NODE_ENV;
-  const optedIn = process.env.ALLOW_LOCAL_CODE_EXECUTION === 'true' && (env === 'development' || env === 'production');
-  const trustedLocalExecution = env === 'test' || optedIn;
-  if (process.env.REQUIRE_JUDGE0 === 'true' || !trustedLocalExecution || (env !== 'test' && localSandboxMode() === 'none')) {
-    throw new ApiError(503, 'Code execution is temporarily unavailable. Please try again shortly.');
+  // Local sandbox execution (fail-closed if bubblewrap isolation is unavailable)
+  if (localSandboxMode() !== 'bwrap') {
+    throw new ApiError(503, 'Code execution sandbox is unavailable. Please try again shortly.');
   }
 
   return executeLocally(sourceCode, language, stdin, safeTimeLimit);
@@ -463,8 +470,10 @@ const runCode = async (sourceCode, language = 'java', stdin = '', timeLimitMs = 
 };
 
 const getExecutionEngine = async () => {
-  const isJudge0Available = await checkJudge0Health();
-  return isJudge0Available ? 'judge0' : 'unavailable';
+  if (process.env.REQUIRE_JUDGE0 === 'true' || process.env.EXECUTION_PROVIDER === 'judge0') {
+    return (await checkJudge0Health()) ? 'judge0' : 'unavailable';
+  }
+  return localSandboxMode() === 'bwrap' ? 'local_sandbox' : 'unavailable';
 };
 
 module.exports = {

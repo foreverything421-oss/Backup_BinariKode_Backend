@@ -109,11 +109,8 @@ export default function OtpVerificationPanel({
     setError('');
     try {
       const res = await authService.verifyOtp({ email, otp: fullCode });
-      const { user, token } = res.data?.data || {};
+      const { user } = res.data?.data || {};
 
-      if (token) {
-        localStorage.setItem('token', token);
-      }
       if (user?.collegeCode) {
         localStorage.setItem('collegeCode', user.collegeCode);
       }

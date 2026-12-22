@@ -29,6 +29,22 @@ const validateEnv = () => {
     process.exit(1);
   }
 
+  if (process.env.NODE_ENV === 'production') {
+    const secret = String(process.env.JWT_SECRET || '');
+    if (secret.length < 32 || /change_this|your_super_secret|dev-secret/i.test(secret)) {
+      console.error('❌ Insecure JWT_SECRET in production: must be at least 32 characters and non-placeholder.');
+      process.exit(1);
+    }
+    if (skipEmail) {
+      console.error('❌ DEV_SKIP_EMAIL_VERIFY=true is forbidden in production.');
+      process.exit(1);
+    }
+    if (process.env.ALLOW_UNSANDBOXED_LOCAL_EXECUTION === 'true') {
+      console.error('❌ ALLOW_UNSANDBOXED_LOCAL_EXECUTION=true is forbidden in production.');
+      process.exit(1);
+    }
+  }
+
   if (skipEmail) {
     console.warn('⚠️  DEV_SKIP_EMAIL_VERIFY=true — email verification is disabled');
   }

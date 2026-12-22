@@ -19,8 +19,19 @@ function setup(t, overrides = {}) {
   t.mock.method(cache, 'del', async () => {});
   t.mock.method(cache, 'delPattern', async () => {});
   t.mock.method(Session, 'updateOne', async () => ({ matchedCount: 1 }));
-  t.mock.method(Session, 'findOne', async (filter) => {
-    assert.equal(filter.assessmentId, 'assessment'); assert.equal(filter.studentId, 'student'); return session;
+  t.mock.method(Session, 'findOneAndUpdate', async (_filter, update) => {
+    Object.assign(session, update?.$set || {});
+    return session;
+  });
+  t.mock.method(Session, 'findOne', (filter) => {
+    assert.equal(filter.assessmentId, 'assessment'); assert.equal(filter.studentId, 'student');
+    const q = {
+      sort: () => q,
+      select: () => q,
+      lean: async () => session,
+      then: (res, rej) => Promise.resolve(session).then(res, rej),
+    };
+    return q;
   });
   const assessment = { sections, resultsVisibility: 'immediate', questions: [], proctoringConfig: {} };
   t.mock.method(Assessment, 'findById', () => ({
@@ -50,16 +61,22 @@ test('expired, terminated and unknown MCQ answers cannot save', async (t) => {
   }
   session.status = 'in_progress'; session.expiresAt = new Date(0);
   await assert.rejects(service.autosaveDraft('student', 'assessment', { questionId: 'q1', selectedOptionIds: [] }), { statusCode: 403 });
+  session.expiresAt = new Date(Date.now() + 60000);
   await assert.rejects(service.autosaveDraft('student', 'assessment', { questionId: 'foreign', selectedOptionIds: [] }), { statusCode: 400 });
 });
 
 test('final submission grades saved answers once, including MCQ-only exams', async (t) => {
   const session = setup(t, { mcqAnswers: [{ questionId: 'q1', selectedOptionIds: ['a'] }] });
-  let saves = 0; session.save = async () => { saves++; };
+  let finalizations = 0;
+  t.mock.method(Session, 'findOneAndUpdate', async (_filter, update) => {
+    finalizations++;
+    Object.assign(session, update?.$set || {});
+    return session;
+  });
   const result = await service.submitAssessment('student', 'assessment', {}, {});
   assert.equal(result.totalScore, 20); assert.equal(result.maxScore, 20); assert.ok(session.evaluatedAt);
   await service.submitAssessment('student', 'assessment', {}, {});
-  assert.equal(saves, 1);
+  assert.equal(finalizations, 1);
 });
 
 test('timeout grades saved answers and ignores late replacement answers', async (t) => {

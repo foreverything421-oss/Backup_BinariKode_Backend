@@ -1,0 +1,58 @@
+name: CI Quality & Security Gates
+
+on:
+  push:
+    branches: [main, 'audit/*']
+  pull_request:
+    branches: [main]
+
+jobs:
+  client:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: client/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: node --test tests/examSections.test.mjs
+      - run: npm run build
+      - run: npm audit --omit=dev --audit-level=critical
+
+  server:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm run test:taxonomy
+      - run: >
+          node --test --test-force-exit
+          tests/assessment-custom-input.test.js
+          tests/assessment-mcq-service.test.js
+          tests/assessment-rounds-and-startmode.test.js
+          tests/assessment-sections.test.js
+          tests/judge-fail-closed.test.js
+          tests/learning-evidence-revision.test.js
+          tests/learning-progress-policy.test.js
+          tests/learning-readiness.test.js
+          tests/mcq-variants.test.js
+          tests/practice-controller-security.test.js
+          tests/practice-question-policy.test.js
+          tests/question-quality.test.js
+          tests/rate-limiter.test.js

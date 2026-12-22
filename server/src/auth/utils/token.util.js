@@ -30,7 +30,7 @@ const signAuthToken = (
 const revokedTokenKey = (token) => `auth:revoked:${crypto.createHash('sha256').update(token).digest('hex')}`;
 
 const verifyAuthToken = (token, secret = process.env.JWT_SECRET) => {
-  return jwt.verify(token, secret);
+  return jwt.verify(token, secret, { algorithms: ['HS256'] });
 };
 
 module.exports = {

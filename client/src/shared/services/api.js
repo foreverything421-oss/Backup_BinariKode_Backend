@@ -38,15 +38,6 @@ api.interceptors.request.use(
       } else if (storedCollegeCode && !config.headers['X-College-Code']) {
         config.headers['X-College-Code'] = storedCollegeCode;
       }
-
-      // Dual-layer authentication defense: attach Bearer token if available
-      const storedToken =
-        localStorage.getItem('token') ||
-        sessionStorage.getItem('token');
-
-      if (storedToken && !config.headers['Authorization']) {
-        config.headers['Authorization'] = `Bearer ${storedToken}`;
-      }
     }
     return config;
   },
@@ -74,6 +65,8 @@ api.interceptors.response.use(
       error.response?.status === 401 &&
       !error.config?.url?.includes('/auth/')
     ) {
+      localStorage.removeItem('token');
+      sessionStorage.removeItem('token');
       window.location.href = '/login';
     }
 

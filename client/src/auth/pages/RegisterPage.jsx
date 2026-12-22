@@ -88,8 +88,7 @@ const RegisterPage = () => {
       const data = res.data?.data || {};
 
       // If registration is direct (students: zero Brevo emails consumed)
-      if (data.requiresVerification === false && data.token) {
-        localStorage.setItem('token', data.token);
+      if (data.requiresVerification === false) {
         if (data.user?.collegeCode) {
           localStorage.setItem('collegeCode', data.user.collegeCode);
         }

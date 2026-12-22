@@ -6,18 +6,24 @@ const { isRedisConnected } = require('../config/redis');
 const QUEUE_NAME = 'binarikode-judge-exec';
 const DEFAULT_CONCURRENCY = Math.max(2, Math.min(os.cpus().length || 4, 6));
 const JUDGE_CONCURRENCY = Math.max(1, parseInt(process.env.JUDGE_CONCURRENCY, 10) || DEFAULT_CONCURRENCY);
+const MAX_QUEUE_DEPTH = Math.max(10, parseInt(process.env.JUDGE_MAX_QUEUE, 10) || 100);
 const JOB_WAIT_TIMEOUT_MS = Math.max(10000, parseInt(process.env.JUDGE_QUEUE_TIMEOUT_MS, 10) || 60000);
+const ApiError = require('../utils/ApiError');
 
 // ── In-Memory Bounded Semaphore Queue (Fallback when Redis is offline) ────────
 class SemaphoreQueue {
-  constructor(concurrency) {
+  constructor(concurrency, maxWaiting = MAX_QUEUE_DEPTH) {
     this.concurrency = concurrency;
+    this.maxWaiting = maxWaiting;
     this.active = 0;
     this.waiting = [];
   }
 
   run(fn, priority = 5) {
     return new Promise((resolve, reject) => {
+      if (this.active >= this.concurrency && this.waiting.length >= this.maxWaiting) {
+        return reject(new ApiError(503, 'Execution queue is at capacity. Please retry in a few seconds.'));
+      }
       const task = { fn, priority, resolve, reject };
       if (this.active < this.concurrency) {
         this._execute(task);
@@ -166,9 +172,14 @@ const enqueueJudgeExecution = async (payload, { priority = 5, executor } = {}) =
 
   if (bullReady && queue && queueEvents) {
     try {
+      const counts = await queue.getJobCounts('waiting', 'delayed');
+      if ((counts.waiting || 0) + (counts.delayed || 0) >= MAX_QUEUE_DEPTH) {
+        throw new ApiError(503, 'Execution queue is at capacity. Please retry in a few seconds.');
+      }
       const job = await queue.add('exec', payload, { priority });
       return await job.waitUntilFinished(queueEvents, JOB_WAIT_TIMEOUT_MS);
     } catch (err) {
+      if (err instanceof ApiError) throw err;
       // If Redis dropped mid-flight, fall through to local bounded semaphore
       if (!bullReady || err.message?.includes('Connection is closed')) {
         return localSemaphore.run(

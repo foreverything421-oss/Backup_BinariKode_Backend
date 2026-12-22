@@ -37,22 +37,36 @@ app.use(
   })
 );
 
+const allowedOrigins = (process.env.CLIENT_URL
+  ? process.env.CLIENT_URL.split(',').map((url) => url.trim().replace(/\/$/, ''))
+  : ['http://localhost:5173']
+).filter((origin) => origin && origin !== '*');
+
 // ─── Security Middleware ───────────────────────────────────────────────────
 app.use(
   helmet({
-    contentSecurityPolicy: false, // Required for Monaco Editor web workers and font assets
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'", "'unsafe-inline'", 'blob:', 'https://cdn.jsdelivr.net'],
+        workerSrc: ["'self'", 'blob:'],
+        styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com', 'https://cdn.jsdelivr.net'],
+        fontSrc: ["'self'", 'data:', 'https://fonts.gstatic.com', 'https://cdn.jsdelivr.net'],
+        imgSrc: ["'self'", 'data:', 'blob:'],
+        connectSrc: ["'self'", ...allowedOrigins],
+        objectSrc: ["'none'"],
+        baseUri: ["'self'"],
+        frameAncestors: ["'none'"],
+      },
+    },
   })
 );
-
-const allowedOrigins = process.env.CLIENT_URL
-  ? process.env.CLIENT_URL.split(',').map((url) => url.trim().replace(/\/$/, ''))
-  : ['http://localhost:5173'];
 
 app.use(
   cors({
     origin: (origin, callback) => {
       // Allow same-origin / non-browser requests with no Origin header, or explicitly configured origins
-      if (!origin || allowedOrigins.includes(origin) || allowedOrigins.includes('*')) {
+      if (!origin || allowedOrigins.includes(origin)) {
         return callback(null, true);
       }
       if (process.env.NODE_ENV !== 'production' && /^http:\/\/localhost:\d+$/.test(origin)) {
@@ -67,8 +81,26 @@ app.use(
 );
 
 // ─── General Middleware ────────────────────────────────────────────────────
-app.use(express.json({ limit: '10mb' }));
+app.use(express.json({ limit: '1mb' }));
 app.use(cookieParser());
+
+// CSRF defense-in-depth for cookie-authenticated state-changing requests
+app.use('/api', (req, res, next) => {
+  if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) return next();
+  if (!req.cookies?.token || req.headers.authorization?.startsWith('Bearer ')) return next();
+  const rawOrigin = req.headers.origin || req.headers.referer;
+  if (!rawOrigin) {
+    if (process.env.NODE_ENV === 'production') {
+      return next(new ApiError(403, 'Missing request origin for cookie-authenticated mutation.'));
+    }
+    return next();
+  }
+  let origin;
+  try { origin = new URL(rawOrigin).origin; } catch { return next(new ApiError(403, 'Invalid request origin.')); }
+  const isLocalDev = process.env.NODE_ENV !== 'production' && /^http:\/\/localhost:\d+$/.test(origin);
+  if (allowedOrigins.includes(origin) || isLocalDev) return next();
+  return next(new ApiError(403, 'Cross-origin state-changing request blocked.'));
+});
 
 if (process.env.NODE_ENV === 'development') {
   app.use(morgan('dev'));
@@ -79,11 +111,36 @@ if (process.env.NODE_ENV === 'development') {
 // ─── Rate Limiting ─────────────────────────────────────────────────────────
 app.use('/api', apiLimiter);
 
-// ─── Health Check ──────────────────────────────────────────────────────────
+// ─── Health & Readiness Checks ─────────────────────────────────────────────
 app.get('/health', (req, res) => {
   res.json({
     success: true,
-    message: 'Server is running',
+    status: 'alive',
+    timestamp: new Date().toISOString(),
+  });
+});
+
+app.get('/ready', async (req, res) => {
+  const mongoose = require('mongoose');
+  const { isRedisConnected } = require('./shared/config/redis');
+  const { getExecutionEngine } = require('./shared/services/judgeService');
+  const { getJudgeQueueStats } = require('./shared/services/judgeQueue');
+
+  const mongoReady = mongoose.connection.readyState === 1;
+  const redisReady = isRedisConnected();
+  const executionEngine = await getExecutionEngine().catch(() => 'unavailable');
+  const queueStats = await getJudgeQueueStats().catch(() => null);
+  const ready = mongoReady && executionEngine !== 'unavailable';
+
+  res.status(ready ? 200 : 503).json({
+    success: ready,
+    status: ready ? 'ready' : 'degraded',
+    checks: {
+      mongodb: mongoReady ? 'connected' : 'disconnected',
+      redis: redisReady ? 'connected' : 'disconnected',
+      executionEngine,
+      judgeQueue: queueStats,
+    },
     timestamp: new Date().toISOString(),
   });
 });

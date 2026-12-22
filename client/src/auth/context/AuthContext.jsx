@@ -44,9 +44,6 @@ export const AuthProvider = ({ children }) => {
   const login = async (credentials) => {
     try {
       const { data } = await authService.login(credentials);
-      if (data?.data?.token) {
-        localStorage.setItem('token', data.data.token);
-      }
       if (data?.data?.collegeCode) {
         localStorage.setItem('collegeCode', data.data.collegeCode);
       }
@@ -84,9 +81,6 @@ export const AuthProvider = ({ children }) => {
   const updateFirstTimePassword = async ({ newPassword, confirmPassword }) => {
     try {
       const { data } = await authService.setFirstTimePassword({ newPassword, confirmPassword });
-      if (data?.data?.token) {
-        localStorage.setItem('token', data.data.token);
-      }
       if (data?.data?.collegeCode) {
         localStorage.setItem('collegeCode', data.data.collegeCode);
       }
