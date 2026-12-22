@@ -49,7 +49,7 @@ async function list(user, params = {}) {
       source: { $literal: 'global' } } },
   ];
   if (collegeId) {
-    const tenantMatch = { collegeId, $and: [
+    const tenantMatch = { collegeId, kind: { $ne: 'mcq' }, $and: [
       buildStudentQuestionFilter(user, params.collegeSettings), searchFilter(params, false),
     ] };
     // Hide a legacy copy only after its alias is explicitly verified. Unresolved records remain visible.

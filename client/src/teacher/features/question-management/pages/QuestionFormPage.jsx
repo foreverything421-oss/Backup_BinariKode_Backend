@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import {
   Terminal, Plus, Trash2, ArrowLeft, Save,
-  Code2, Clock, Cpu
+  Code2, Clock, Cpu, CheckSquare
 } from 'lucide-react';
 import { teacherService } from '@/teacher/services/teacherService';
 import toast from 'react-hot-toast';
@@ -43,11 +43,24 @@ const QuestionFormPage = ({ questionService = teacherService, basePath = '/teach
   const [activeLang, setActiveLang] = useState('java');
 
   const [formData, setFormData] = useState({
+    kind: 'programming',
     title: '',
     difficulty: 'Easy',
     status: 'published',
     tagsInput: '',
     description: '',
+    mcq: {
+      prompt: '',
+      multipleCorrect: false,
+      options: [
+        { id: 'opt-1', text: '' },
+        { id: 'opt-2', text: '' },
+        { id: 'opt-3', text: '' },
+        { id: 'opt-4', text: '' },
+      ],
+      correctOptionIds: [],
+      explanation: '',
+    },
     inputFormat: '',
     outputFormat: '',
     constraints: ['1 <= n <= 10^5'],
@@ -79,11 +92,33 @@ const QuestionFormPage = ({ questionService = teacherService, basePath = '/teach
           const res = await questionService.getQuestion(id);
           const q = res.data.data;
           setFormData({
+            kind: q.kind === 'mcq' ? 'mcq' : 'programming',
             title: q.title || '',
             difficulty: q.difficulty || 'Easy',
             status: q.status || 'published',
             tagsInput: (q.tags || []).join(', '),
             description: q.description || '',
+            mcq: q.mcq ? {
+              prompt: q.mcq.prompt || q.description || '',
+              multipleCorrect: Boolean(q.mcq.multipleCorrect),
+              options: q.mcq.options?.length ? q.mcq.options : [
+                { id: 'opt-1', text: '' },
+                { id: 'opt-2', text: '' },
+              ],
+              correctOptionIds: Array.isArray(q.mcq.correctOptionIds) ? q.mcq.correctOptionIds : [],
+              explanation: q.mcq.explanation || '',
+            } : {
+              prompt: '',
+              multipleCorrect: false,
+              options: [
+                { id: 'opt-1', text: '' },
+                { id: 'opt-2', text: '' },
+                { id: 'opt-3', text: '' },
+                { id: 'opt-4', text: '' },
+              ],
+              correctOptionIds: [],
+              explanation: '',
+            },
             inputFormat: q.inputFormat || '',
             outputFormat: q.outputFormat || '',
             constraints: q.constraints?.length ? q.constraints : [''],
@@ -165,12 +200,37 @@ const QuestionFormPage = ({ questionService = teacherService, basePath = '/teach
   };
 
   const handleSubmit = async (overrideStatus) => {
-    if (!formData.title.trim()) {
-      toast.error('Please enter a question title.');
+    if (!formData.title.trim() || formData.title.trim().length < 3) {
+      toast.error('Please enter a question title (at least 3 characters).');
       return;
     }
-    if (!formData.description.trim()) {
-      toast.error('Please write a question description.');
+
+    const isMcq = formData.kind === 'mcq';
+    if (isMcq) {
+      const prompt = (formData.mcq.prompt || formData.description || '').trim();
+      if (prompt.length < 10) {
+        toast.error('MCQ prompt must be at least 10 characters.');
+        return;
+      }
+      const validOptions = formData.mcq.options
+        .map((o) => ({ id: o.id, text: o.text.trim() }))
+        .filter((o) => o.text);
+      if (validOptions.length < 2) {
+        toast.error('MCQ must have at least 2 non-empty options.');
+        return;
+      }
+      const validIds = new Set(validOptions.map((o) => o.id));
+      const correctIds = formData.mcq.correctOptionIds.filter((cid) => validIds.has(cid));
+      if (formData.mcq.multipleCorrect ? correctIds.length < 2 : correctIds.length !== 1) {
+        toast.error(
+          formData.mcq.multipleCorrect
+            ? 'Select at least 2 correct options.'
+            : 'Select 1 correct option.'
+        );
+        return;
+      }
+    } else if (!formData.description.trim() || formData.description.trim().length < 10) {
+      toast.error('Please write a question description (at least 10 characters).');
       return;
     }
 
@@ -180,21 +240,40 @@ const QuestionFormPage = ({ questionService = teacherService, basePath = '/teach
       .map((t) => t.trim().toLowerCase())
       .filter(Boolean);
 
-    const payload = {
-      title: formData.title.trim(),
-      difficulty: formData.difficulty,
-      status: overrideStatus || formData.status,
-      tags,
-      description: formData.description.trim(),
-      inputFormat: formData.inputFormat.trim(),
-      outputFormat: formData.outputFormat.trim(),
-      constraints: formData.constraints.map((c) => c.trim()).filter(Boolean),
-      examples: formData.examples.filter((e) => e.input && e.output),
-      testCases: formData.testCases.filter((tc) => tc.input && tc.expectedOutput),
-      starterCode: formData.starterCode,
-      timeLimitMs: Number(formData.timeLimitMs) || 5000,
-      memoryLimitKb: Number(formData.memoryLimitKb) || 262144,
-    };
+    const payload = isMcq
+      ? {
+          kind: 'mcq',
+          title: formData.title.trim(),
+          difficulty: formData.difficulty,
+          status: overrideStatus || formData.status,
+          tags,
+          description: (formData.mcq.prompt || formData.description).trim(),
+          mcq: {
+            prompt: (formData.mcq.prompt || formData.description).trim(),
+            multipleCorrect: Boolean(formData.mcq.multipleCorrect),
+            options: formData.mcq.options
+              .map((o) => ({ id: o.id, text: o.text.trim() }))
+              .filter((o) => o.text),
+            correctOptionIds: formData.mcq.correctOptionIds,
+            explanation: formData.mcq.explanation.trim(),
+          },
+        }
+      : {
+          kind: 'programming',
+          title: formData.title.trim(),
+          difficulty: formData.difficulty,
+          status: overrideStatus || formData.status,
+          tags,
+          description: formData.description.trim(),
+          inputFormat: formData.inputFormat.trim(),
+          outputFormat: formData.outputFormat.trim(),
+          constraints: formData.constraints.map((c) => c.trim()).filter(Boolean),
+          examples: formData.examples.filter((e) => e.input && e.output),
+          testCases: formData.testCases.filter((tc) => tc.input && tc.expectedOutput),
+          starterCode: formData.starterCode,
+          timeLimitMs: Number(formData.timeLimitMs) || 5000,
+          memoryLimitKb: Number(formData.memoryLimitKb) || 262144,
+        };
 
     try {
       if (isEditing) {
@@ -234,11 +313,19 @@ const QuestionFormPage = ({ questionService = teacherService, basePath = '/teach
           </Link>
           <div>
             <h2 className="text-2xl font-extrabold text-stone-900 dark:text-stone-100 flex items-center gap-2 tracking-tight">
-              <Terminal className="text-amber-700 dark:text-amber-400" size={24} />
-              {isEditing ? 'Edit Coding Challenge' : 'Create New Coding Challenge'}
+              {formData.kind === 'mcq' ? (
+                <CheckSquare className="text-amber-700 dark:text-amber-400" size={24} />
+              ) : (
+                <Terminal className="text-amber-700 dark:text-amber-400" size={24} />
+              )}
+              {isEditing
+                ? formData.kind === 'mcq' ? 'Edit MCQ Question' : 'Edit Coding Challenge'
+                : formData.kind === 'mcq' ? 'Create New MCQ Question' : 'Create New Coding Challenge'}
             </h2>
             <p className="text-stone-600 dark:text-stone-400 text-xs mt-0.5">
-              Specify problem details, constraints, sample examples, and test cases for automated sandbox evaluation.
+              {formData.kind === 'mcq'
+                ? 'Author multiple-choice questions for your organisation question bank and assessments.'
+                : 'Specify problem details, constraints, sample examples, and test cases for automated sandbox evaluation.'}
             </p>
           </div>
         </div>
@@ -268,9 +355,35 @@ const QuestionFormPage = ({ questionService = teacherService, basePath = '/teach
       <div className="space-y-6">
         {/* Basic Info Card */}
         <div className="card shadow-sm space-y-4">
-          <h3 className="text-xs font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider font-ibm-mono">
-            1. Problem Overview
-          </h3>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="text-xs font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider font-ibm-mono">
+              1. Problem Overview
+            </h3>
+            <div className="inline-flex rounded-lg border border-[#e0dbce] dark:border-[#292524] p-0.5 bg-[#f6f4ee] dark:bg-[#1c1917]">
+              <button
+                type="button"
+                onClick={() => setFormData((p) => ({ ...p, kind: 'programming' }))}
+                className={`px-3 py-1 rounded-md text-xs font-ibm-mono font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
+                  formData.kind !== 'mcq'
+                    ? 'bg-amber-700 dark:bg-amber-600 text-white'
+                    : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100'
+                }`}
+              >
+                <Code2 size={13} /> Coding Challenge
+              </button>
+              <button
+                type="button"
+                onClick={() => setFormData((p) => ({ ...p, kind: 'mcq' }))}
+                className={`px-3 py-1 rounded-md text-xs font-ibm-mono font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
+                  formData.kind === 'mcq'
+                    ? 'bg-amber-700 dark:bg-amber-600 text-white'
+                    : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100'
+                }`}
+              >
+                <CheckSquare size={13} /> MCQ Question
+              </button>
+            </div>
+          </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="md:col-span-2 form-group">
@@ -325,19 +438,167 @@ const QuestionFormPage = ({ questionService = teacherService, basePath = '/teach
             </div>
           </div>
 
-          <div className="form-group">
-            <label className="label">Problem Description & Statement <span className="text-red-600">*</span></label>
-            <textarea
-              rows={6}
-              required
-              placeholder="Describe the problem, input specifications, and expected behavior in detail..."
-              value={formData.description}
-              onChange={(e) => setFormData((p) => ({ ...p, description: e.target.value }))}
-              className="input font-ibm-sans text-sm leading-relaxed"
-            />
-          </div>
+          {formData.kind === 'mcq' ? (
+            <>
+              <div className="form-group">
+                <label className="label">MCQ Question Prompt <span className="text-red-600">*</span></label>
+                <textarea
+                  rows={4}
+                  required
+                  placeholder="Write the MCQ question statement..."
+                  value={formData.mcq.prompt}
+                  onChange={(e) =>
+                    setFormData((p) => ({
+                      ...p,
+                      description: e.target.value,
+                      mcq: { ...p.mcq, prompt: e.target.value },
+                    }))
+                  }
+                  className="input font-ibm-sans text-sm leading-relaxed"
+                />
+              </div>
+
+              <div className="space-y-3 pt-2 border-t border-[#e0dbce] dark:border-[#292524]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="label !mb-0">Options & Correct Answer(s) <span className="text-red-600">*</span></label>
+                  <select
+                    value={formData.mcq.multipleCorrect ? 'multiple' : 'single'}
+                    onChange={(e) =>
+                      setFormData((p) => ({
+                        ...p,
+                        mcq: {
+                          ...p.mcq,
+                          multipleCorrect: e.target.value === 'multiple',
+                          correctOptionIds: [],
+                        },
+                      }))
+                    }
+                    className="input !w-auto !py-1 text-xs font-ibm-mono"
+                  >
+                    <option value="single">One correct answer</option>
+                    <option value="multiple">Multiple correct answers</option>
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {formData.mcq.options.map((opt, idx) => (
+                    <div key={opt.id} className="flex items-center gap-2">
+                      <input
+                        type={formData.mcq.multipleCorrect ? 'checkbox' : 'radio'}
+                        name="teacher-mcq-correct"
+                        checked={formData.mcq.correctOptionIds.includes(opt.id)}
+                        onChange={() =>
+                          setFormData((p) => {
+                            const next = p.mcq.multipleCorrect
+                              ? p.mcq.correctOptionIds.includes(opt.id)
+                                ? p.mcq.correctOptionIds.filter((cid) => cid !== opt.id)
+                                : [...p.mcq.correctOptionIds, opt.id]
+                              : [opt.id];
+                            return { ...p, mcq: { ...p.mcq, correctOptionIds: next } };
+                          })
+                        }
+                        aria-label={`Option ${idx + 1} is correct`}
+                      />
+                      <input
+                        type="text"
+                        placeholder={`Option ${idx + 1}`}
+                        value={opt.text}
+                        onChange={(e) =>
+                          setFormData((p) => ({
+                            ...p,
+                            mcq: {
+                              ...p.mcq,
+                              options: p.mcq.options.map((o) =>
+                                o.id === opt.id ? { ...o, text: e.target.value } : o
+                              ),
+                            },
+                          }))
+                        }
+                        className="input flex-1 min-w-0 !py-1.5 text-sm"
+                      />
+                      <button
+                        type="button"
+                        disabled={formData.mcq.options.length <= 2}
+                        onClick={() =>
+                          setFormData((p) => ({
+                            ...p,
+                            mcq: {
+                              ...p.mcq,
+                              options: p.mcq.options.filter((o) => o.id !== opt.id),
+                              correctOptionIds: p.mcq.correctOptionIds.filter((cid) => cid !== opt.id),
+                            },
+                          }))
+                        }
+                        className="btn-secondary btn-sm !py-1.5 !px-2 text-xs"
+                        title="Remove option"
+                      >
+                        −
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex items-center justify-between">
+                  <span className="text-xs text-stone-500">
+                    {formData.mcq.multipleCorrect
+                      ? 'Select at least 2 correct options.'
+                      : 'Select the single correct option.'}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={formData.mcq.options.length >= 10}
+                    onClick={() =>
+                      setFormData((p) => ({
+                        ...p,
+                        mcq: {
+                          ...p.mcq,
+                          options: [
+                            ...p.mcq.options,
+                            { id: `opt-${crypto.randomUUID().slice(0, 8)}`, text: '' },
+                          ],
+                        },
+                      }))
+                    }
+                    className="btn-secondary btn-sm text-xs"
+                  >
+                    + Add Option
+                  </button>
+                </div>
+
+                <div className="form-group pt-1">
+                  <label className="label">Explanation (Optional)</label>
+                  <textarea
+                    rows={2}
+                    placeholder="Explain why the correct answer is right..."
+                    value={formData.mcq.explanation}
+                    onChange={(e) =>
+                      setFormData((p) => ({
+                        ...p,
+                        mcq: { ...p.mcq, explanation: e.target.value },
+                      }))
+                    }
+                    className="input text-xs"
+                  />
+                </div>
+              </div>
+            </>
+          ) : (
+            <div className="form-group">
+              <label className="label">Problem Description & Statement <span className="text-red-600">*</span></label>
+              <textarea
+                rows={6}
+                required
+                placeholder="Describe the problem, input specifications, and expected behavior in detail..."
+                value={formData.description}
+                onChange={(e) => setFormData((p) => ({ ...p, description: e.target.value }))}
+                className="input font-ibm-sans text-sm leading-relaxed"
+              />
+            </div>
+          )}
         </div>
 
+        {formData.kind !== 'mcq' && (
+          <>
         {/* Input/Output Formats & Constraints */}
         <div className="card shadow-sm space-y-4">
           <h3 className="text-xs font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider font-ibm-mono">
@@ -610,6 +871,8 @@ const QuestionFormPage = ({ questionService = teacherService, basePath = '/teach
             <span>Memory Limit: <strong className="text-stone-900 dark:text-stone-100">256 MB RAM</strong></span>
           </div>
         </div>
+          </>
+        )}
       </div>
 
       {/* Floating Bottom Actions */}

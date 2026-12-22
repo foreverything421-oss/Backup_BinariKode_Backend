@@ -24,10 +24,21 @@ async function list(user, params = {}) {
       publicationState: practiceStateFilter(),
       ...optional,
     };
+    const tenantMcqMatch = {
+      collegeId,
+      kind: 'mcq',
+      status: 'published',
+      ...optional,
+    };
     const [mcqResult] = await runAsPlatform(() => MasterQuestion.aggregate([
       { $match: mcqMatch },
       { $project: { title: 1, description: 1, difficulty: 1, tags: 1, mcq: 1, status: 1, createdAt: 1,
         masterQuestionId: 1, source: { $literal: 'global' } } },
+      { $unionWith: { coll: Question.collection.name, pipeline: [
+        { $match: tenantMcqMatch },
+        { $project: { title: 1, description: 1, difficulty: 1, tags: 1, mcq: 1, status: 1, createdAt: 1,
+          createdBy: 1, source: { $literal: 'institution' } } },
+      ] } },
       { $sort: { createdAt: -1, _id: -1 } },
       { $facet: { rows: [{ $skip: (page - 1) * limit }, { $limit: limit }],
         total: [{ $count: 'count' }] } },
@@ -39,7 +50,7 @@ async function list(user, params = {}) {
 
   const globalMatch = { kind: 'programming', status: 'published', publicationState: practiceStateFilter(),
     accessClass: 'public_practice', ...optional };
-  const tenantMatch = { collegeId, status: 'published', ...optional };
+  const tenantMatch = { collegeId, status: 'published', kind: { $ne: 'mcq' }, ...optional };
   const [result] = await runAsPlatform(() => MasterQuestion.aggregate([
     { $match: globalMatch },
     { $project: { title: 1, difficulty: 1, tags: 1, status: 1, createdAt: 1,

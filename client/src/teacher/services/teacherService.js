@@ -7,6 +7,7 @@ export const teacherService = {
   createQuestion: (data) => api.post('/teacher/questions', data),
   getMyQuestions: (params) => api.get('/teacher/questions', { params }),
   getGlobalQuestionBank: (params) => api.get('/teacher/questions/global-bank', { params }),
+  getGlobalQuestionDetail: (masterQuestionId) => api.get(`/teacher/questions/global-bank/${masterQuestionId}`),
   getQuestionTags: () => api.get('/teacher/questions/tags'),
   getQuestion: (id) => api.get(`/teacher/questions/${id}`),
   updateQuestion: (id, data) => api.patch(`/teacher/questions/${id}`, data),

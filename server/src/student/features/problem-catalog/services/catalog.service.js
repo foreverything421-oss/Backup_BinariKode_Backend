@@ -27,6 +27,7 @@ const listPublishedQuestions = async (user, queryParams) => {
 
   // Build multi-tenant visibility filter based on student department & college settings
   const query = buildStudentQuestionFilter(user, queryParams.collegeSettings);
+  query.kind = { $ne: 'mcq' };
   if (companySlugs.length) query._id = { $exists: false }; // Legacy/faculty questions carry no verified company associations.
 
   if (difficulty) query.difficulty = difficulty;

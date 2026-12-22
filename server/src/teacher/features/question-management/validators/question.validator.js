@@ -2,6 +2,14 @@ const { body, param } = require('express-validator');
 const { DIFFICULTY, QUESTION_STATUS } = require('../../../../shared/utils/constants');
 
 const createQuestionValidators = [
+  body('kind')
+    .optional()
+    .isIn(['programming', 'mcq'])
+    .withMessage('Question kind must be programming or mcq.'),
+  body('mcq')
+    .optional()
+    .isObject()
+    .withMessage('MCQ payload must be an object.'),
   body('title')
     .trim()
     .notEmpty()
@@ -9,11 +17,17 @@ const createQuestionValidators = [
     .isLength({ min: 3, max: 200 })
     .withMessage('Title must be between 3 and 200 characters.'),
   body('description')
-    .trim()
-    .notEmpty()
-    .withMessage('Description is required.')
-    .isLength({ min: 10 })
-    .withMessage('Description must be at least 10 characters.'),
+    .custom((value, { req }) => {
+      const text = typeof value === 'string' && value.trim()
+        ? value.trim()
+        : req.body?.kind === 'mcq' && typeof req.body?.mcq?.prompt === 'string'
+        ? req.body.mcq.prompt.trim()
+        : '';
+      if (text.length < 10) {
+        throw new Error('Description / MCQ prompt must be at least 10 characters.');
+      }
+      return true;
+    }),
   body('difficulty')
     .customSanitizer((v) => {
       if (!v) return v;
@@ -69,6 +83,12 @@ const updateQuestionValidators = [
   param('id')
     .isMongoId()
     .withMessage('Invalid question ID format.'),
+  body('kind')
+    .optional()
+    .isIn(['programming', 'mcq']),
+  body('mcq')
+    .optional()
+    .isObject(),
   body('title')
     .optional()
     .trim()
