@@ -1,3 +1,5 @@
+const { resolveJudge0Config, validateJudge0ProviderConfig } = require('../services/judgeClient');
+
 const alwaysRequired = [
   'MONGODB_URI',
   'JWT_SECRET',
@@ -47,6 +49,17 @@ const validateEnv = () => {
 
   if (skipEmail) {
     console.warn('⚠️  DEV_SKIP_EMAIL_VERIFY=true — email verification is disabled');
+  }
+
+  try {
+    if (process.env.EXECUTION_PROVIDER === 'judge0' || process.env.REQUIRE_JUDGE0 === 'true') {
+      validateJudge0ProviderConfig();
+    } else if (process.env.JUDGE0_URL || process.env.JUDGE0_API_URL || process.env.JUDGE0_AUTH_TOKEN || process.env.JUDGE0_API_KEY || process.env.JUDGE0_CA_CERT || process.env.JUDGE0_CLIENT_CERT || process.env.JUDGE0_CLIENT_KEY) {
+      resolveJudge0Config();
+    }
+  } catch (err) {
+    console.error(`❌ Invalid Judge0 configuration: ${err.message}`);
+    process.exit(1);
   }
 
   console.log('✅ Environment variables validated');

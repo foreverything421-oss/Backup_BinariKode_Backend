@@ -6,15 +6,27 @@ const { LANGUAGE_IDS, SUBMISSION_STATUS } = require('../utils/constants');
 // Loaded lazily: importing the judge helpers (CLI/verification scripts) must not open BullMQ/Redis connections.
 const enqueueJudgeExecution = (...args) => require('./judgeQueue').enqueueJudgeExecution(...args);
 const ApiError = require('../utils/ApiError');
-
-const JUDGE0_API_URL = process.env.JUDGE0_API_URL || 'http://localhost:2358';
-const JUDGE0_API_KEY = process.env.JUDGE0_API_KEY || '';
+const { requestJudge0Json, closeJudge0Agent } = require('./judgeClient');
 
 let judge0Cache = { checkedAt: 0, available: false };
 const JUDGE0_CACHE_TTL_MS = 30000;
+const JUDGE0_BATCH_MAX = 20;
+const JUDGE0_MAX_BODY_BYTES = 1800 * 1024; // < 2 MiB Nginx limit
+const TERMINAL_JUDGE0_MIN_STATUS = 3;
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const clipJudgeOutput = (text, maxBytes = 256 * 1024) => {
+  if (typeof text !== 'string' || !text) return '';
+  if (Buffer.byteLength(text, 'utf8') <= maxBytes) return text;
+  return `${Buffer.from(text, 'utf8').subarray(0, maxBytes).toString('utf8')}\n...[output truncated]`;
+};
+
+const isJudge0Enabled = () =>
+  process.env.REQUIRE_JUDGE0 === 'true' || process.env.EXECUTION_PROVIDER === 'judge0';
 
 /**
- * Checks if Judge0 server is reachable (cached for 30s to avoid 1.5s probe latency per test case)
+ * Checks if Judge0 server is reachable via permitted GET /workers endpoint (cached for 30s).
  */
 const checkJudge0Health = async () => {
   const now = Date.now();
@@ -23,55 +35,22 @@ const checkJudge0Health = async () => {
   }
 
   try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 1500);
-    const headers = {};
-    if (JUDGE0_API_KEY) headers['X-Auth-Token'] = JUDGE0_API_KEY;
-
-    const res = await fetch(`${JUDGE0_API_URL}/about`, {
-      signal: controller.signal,
-      headers,
-    });
-    clearTimeout(timeout);
-    judge0Cache = { checkedAt: now, available: res.ok };
-    return res.ok;
+    const res = await requestJudge0Json('GET', '/workers', { timeoutMs: 3000 });
+    const ok = Boolean(res.ok && Array.isArray(res.data));
+    judge0Cache = { checkedAt: now, available: ok };
+    return ok;
   } catch {
     judge0Cache = { checkedAt: now, available: false };
     return false;
   }
 };
 
-/**
- * Executes code via Judge0 API
- */
-const executeViaJudge0 = async (sourceCode, language, stdin = '', timeLimitMs = 5000, memoryLimitKb = 262144) => {
-  const languageId = LANGUAGE_IDS[language.toLowerCase()] || 62; // 62 = Java
-  const cpuTimeLimit = Math.max(1, Math.ceil(timeLimitMs / 1000));
-  const memoryLimit = Math.max(1024, memoryLimitKb);
+const resetJudge0HealthCache = () => {
+  judge0Cache = { checkedAt: 0, available: false };
+};
 
-  const headers = { 'Content-Type': 'application/json' };
-  if (JUDGE0_API_KEY) headers['X-Auth-Token'] = JUDGE0_API_KEY;
-
-  const response = await fetch(`${JUDGE0_API_URL}/submissions?base64_encoded=false&wait=true`, {
-    method: 'POST',
-    headers,
-    signal: AbortSignal.timeout(timeLimitMs + 30000),
-    body: JSON.stringify({
-      source_code: sourceCode,
-      language_id: languageId,
-      stdin,
-      cpu_time_limit: cpuTimeLimit,
-      memory_limit: memoryLimit,
-    }),
-  });
-
-  if (!response.ok) {
-    throw new Error(`Judge0 responded with HTTP ${response.status}`);
-  }
-
-  const result = await response.json();
-  const judgeStatusId = result.status?.id;
-
+const mapJudge0Status = (result) => {
+  const judgeStatusId = result?.status?.id;
   let status = SUBMISSION_STATUS.INTERNAL_ERROR;
   if (judgeStatusId === 3) status = SUBMISSION_STATUS.ACCEPTED;
   else if (judgeStatusId === 4) status = SUBMISSION_STATUS.WRONG_ANSWER;
@@ -80,14 +59,169 @@ const executeViaJudge0 = async (sourceCode, language, stdin = '', timeLimitMs = 
   else if (judgeStatusId >= 7 && judgeStatusId <= 12) status = SUBMISSION_STATUS.RUNTIME_ERROR;
   else if (judgeStatusId >= 13) status = SUBMISSION_STATUS.INTERNAL_ERROR;
 
+  const stderrRaw = result?.stderr || (status === SUBMISSION_STATUS.RUNTIME_ERROR && result?.status?.description ? result.status.description : '');
   return {
     status,
-    stdout: result.stdout || '',
-    stderr: result.stderr || '',
-    compile_output: result.compile_output || '',
-    executionTimeMs: result.time ? Math.round(parseFloat(result.time) * 1000) : null,
-    memoryKb: result.memory || null,
+    stdout: clipJudgeOutput(result?.stdout || ''),
+    stderr: clipJudgeOutput(stderrRaw),
+    compile_output: clipJudgeOutput(result?.compile_output || ''),
+    executionTimeMs: result?.time ? Math.round(parseFloat(result.time) * 1000) : null,
+    memoryKb: result?.memory || null,
   };
+};
+
+const buildJudge0Submission = (sourceCode, language, stdin = '', timeLimitMs = 5000, memoryLimitKb = 262144) => {
+  if (typeof sourceCode !== 'string' || !sourceCode.trim()) {
+    throw new ApiError(400, 'Source code is required.');
+  }
+  if (Buffer.byteLength(sourceCode, 'utf8') > 64 * 1024) {
+    throw new ApiError(400, 'Source code exceeds maximum allowed size (64 KB).');
+  }
+  const normalizedLang = typeof language === 'string' ? language.toLowerCase().trim() : '';
+  const languageId = LANGUAGE_IDS[normalizedLang];
+  if (!languageId) {
+    throw new ApiError(400, `Unsupported execution language: ${language}. Supported: ${Object.keys(LANGUAGE_IDS).join(', ')}.`);
+  }
+  const safeStdin = typeof stdin === 'string' ? stdin : String(stdin ?? '');
+  if (Buffer.byteLength(safeStdin, 'utf8') > 64 * 1024) {
+    throw new ApiError(400, 'Test case input exceeds maximum allowed size (64 KB).');
+  }
+
+  const cpuTimeLimit = Math.max(1, Math.ceil(clampTimeLimit(timeLimitMs) / 1000));
+  const memoryLimit = Math.min(Math.max(1024, Number(memoryLimitKb) || 262144), 524288);
+
+  return {
+    source_code: sourceCode,
+    language_id: languageId,
+    stdin: safeStdin,
+    cpu_time_limit: cpuTimeLimit,
+    memory_limit: memoryLimit,
+  };
+};
+
+const assertJudge0HttpOk = (res, context) => {
+  if (res.ok) return;
+  if (res.status === 400 || res.status === 422) {
+    const msg = res.data?.error || res.data?.message || `Judge0 rejected ${context} payload (HTTP ${res.status}).`;
+    throw new ApiError(400, msg);
+  }
+  if (res.status === 429) {
+    throw new ApiError(503, 'Code execution service is temporarily rate-limited. Please retry shortly.');
+  }
+  throw new ApiError(503, `Judge0 ${context} failed with HTTP ${res.status}.`);
+};
+
+/**
+ * Executes a single submission via Judge0 async API (POST /submissions?wait=false + bounded polling).
+ */
+const executeViaJudge0 = async (sourceCode, language, stdin = '', timeLimitMs = 5000, memoryLimitKb = 262144) => {
+  const payload = buildJudge0Submission(sourceCode, language, stdin, timeLimitMs, memoryLimitKb);
+  const submitRes = await requestJudge0Json('POST', '/submissions?base64_encoded=false&wait=false', {
+    body: payload,
+    timeoutMs: 10000,
+  });
+  assertJudge0HttpOk(submitRes, 'submission');
+
+  const token = submitRes.data?.token;
+  if (typeof token !== 'string' || !token.trim()) {
+    throw new ApiError(503, 'Judge0 did not return a valid submission token.');
+  }
+
+  const deadline = Date.now() + Math.max(15000, clampTimeLimit(timeLimitMs) + 25000);
+  let delayMs = 150;
+  let lastResult = null;
+
+  while (Date.now() < deadline) {
+    const pollRes = await requestJudge0Json('GET', `/submissions/${encodeURIComponent(token)}?base64_encoded=false`, {
+      timeoutMs: 5000,
+    });
+    assertJudge0HttpOk(pollRes, 'poll');
+    lastResult = pollRes.data;
+    const statusId = lastResult?.status?.id;
+    if (typeof statusId === 'number' && statusId >= TERMINAL_JUDGE0_MIN_STATUS) {
+      return mapJudge0Status(lastResult);
+    }
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) break;
+    await sleep(Math.min(delayMs, remaining));
+    delayMs = Math.min(Math.round(delayMs * 1.6), 1000);
+  }
+
+  throw new ApiError(503, 'Code execution timed out waiting for Judge0 result.');
+};
+
+/**
+ * Executes a batch of inputs via Judge0 batch API (<= 20 per batch, < 2 MiB payload) with bounded polling.
+ */
+const executeBatchViaJudge0 = async (sourceCode, language, inputs = [], timeLimitMs = 5000, memoryLimitKb = 262144) => {
+  if (!inputs.length) return [];
+  const allSubmissions = inputs.map((tcInput) => buildJudge0Submission(sourceCode, language, tcInput, timeLimitMs, memoryLimitKb));
+
+  const chunks = [];
+  let current = [];
+  let currentBytes = 32;
+  for (const sub of allSubmissions) {
+    const subBytes = Buffer.byteLength(JSON.stringify(sub), 'utf8') + 2;
+    if (current.length >= JUDGE0_BATCH_MAX || (current.length > 0 && currentBytes + subBytes > JUDGE0_MAX_BODY_BYTES)) {
+      chunks.push(current);
+      current = [];
+      currentBytes = 32;
+    }
+    current.push(sub);
+    currentBytes += subBytes;
+  }
+  if (current.length) chunks.push(current);
+
+  const results = [];
+  for (const chunk of chunks) {
+    const submitRes = await requestJudge0Json('POST', '/submissions/batch?base64_encoded=false', {
+      body: { submissions: chunk },
+      timeoutMs: 15000,
+    });
+    assertJudge0HttpOk(submitRes, 'batch submission');
+
+    const created = Array.isArray(submitRes.data) ? submitRes.data : [];
+    const tokens = created.map((item) => item?.token).filter((t) => typeof t === 'string' && t.trim());
+    if (tokens.length !== chunk.length) {
+      throw new ApiError(503, 'Judge0 batch submission returned incomplete tokens.');
+    }
+
+    const deadline = Date.now() + Math.max(20000, clampTimeLimit(timeLimitMs) + 30000);
+    let delayMs = 200;
+    let chunkResults = null;
+
+    while (Date.now() < deadline) {
+      const pollRes = await requestJudge0Json(
+        'GET',
+        `/submissions/batch?tokens=${tokens.map(encodeURIComponent).join(',')}&base64_encoded=false`,
+        { timeoutMs: 8000 }
+      );
+      assertJudge0HttpOk(pollRes, 'batch poll');
+      const items = Array.isArray(pollRes.data?.submissions) ? pollRes.data.submissions : null;
+      if (!items || items.length !== tokens.length) {
+        throw new ApiError(503, 'Judge0 batch poll returned malformed submissions array.');
+      }
+      if (items.every((item) => typeof item?.status?.id === 'number' && item.status.id >= TERMINAL_JUDGE0_MIN_STATUS)) {
+        chunkResults = items.map(mapJudge0Status);
+        break;
+      }
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) break;
+      await sleep(Math.min(delayMs, remaining));
+      delayMs = Math.min(Math.round(delayMs * 1.6), 1200);
+    }
+
+    if (!chunkResults) {
+      throw new ApiError(503, 'Code execution timed out waiting for Judge0 batch result.');
+    }
+
+    results.push(...chunkResults);
+    if (chunkResults.some((r) => [SUBMISSION_STATUS.COMPILE_ERROR, SUBMISSION_STATUS.TIME_LIMIT_EXCEEDED, SUBMISSION_STATUS.RUNTIME_ERROR, SUBMISSION_STATUS.INTERNAL_ERROR].includes(r.status))) {
+      break;
+    }
+  }
+
+  return results;
 };
 
 /**
@@ -458,27 +592,11 @@ const clampTimeLimit = (ms, min = 500, max = 15000) => {
  */
 const runCodeDirect = async (sourceCode, language = 'java', stdin = '', timeLimitMs = 5000, memoryLimitKb = 262144) => {
   const safeTimeLimit = clampTimeLimit(timeLimitMs);
-  const useJudge0 = process.env.REQUIRE_JUDGE0 === 'true' || process.env.EXECUTION_PROVIDER === 'judge0';
+  const useJudge0 = isJudge0Enabled();
 
   if (useJudge0) {
-    const isJudge0Available = await checkJudge0Health();
-    if (!isJudge0Available) {
-      throw new ApiError(503, 'Code execution is temporarily unavailable. Please try again shortly.');
-    }
     if (Array.isArray(stdin)) {
-      const CHUNK = 4;
-      const results = new Array(stdin.length);
-      for (let start = 0; start < stdin.length; start += CHUNK) {
-        const slice = stdin.slice(start, start + CHUNK);
-        const chunkRes = await Promise.all(
-          slice.map((tcInput) => executeViaJudge0(sourceCode, language, tcInput, safeTimeLimit, memoryLimitKb))
-        );
-        for (let j = 0; j < chunkRes.length; j++) results[start + j] = chunkRes[j];
-        if (chunkRes.some((r) => r.status === SUBMISSION_STATUS.COMPILE_ERROR || r.status === SUBMISSION_STATUS.TIME_LIMIT_EXCEEDED || r.status === SUBMISSION_STATUS.RUNTIME_ERROR || r.status === SUBMISSION_STATUS.INTERNAL_ERROR)) {
-          break;
-        }
-      }
-      return results;
+      return executeBatchViaJudge0(sourceCode, language, stdin, safeTimeLimit, memoryLimitKb);
     }
     return executeViaJudge0(sourceCode, language, stdin, safeTimeLimit, memoryLimitKb);
   }
@@ -514,7 +632,7 @@ const runCode = async (sourceCode, language = 'java', stdin = '', timeLimitMs = 
 };
 
 const getExecutionEngine = async () => {
-  if (process.env.REQUIRE_JUDGE0 === 'true' || process.env.EXECUTION_PROVIDER === 'judge0') {
+  if (isJudge0Enabled()) {
     return (await checkJudge0Health()) ? 'judge0' : 'unavailable';
   }
   return localSandboxMode() === 'bwrap' ? 'local_sandbox' : 'unavailable';
@@ -529,6 +647,8 @@ module.exports = {
     return executeLocally(...args);
   },
   checkJudge0Health,
+  resetJudge0HealthCache,
+  closeJudge0Agent,
   getExecutionEngine,
   cgroupsV2Mode,
 };
