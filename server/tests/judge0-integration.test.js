@@ -53,19 +53,19 @@ test('config: rejects missing URL/token, conflicting aliases, partial mTLS, and 
   resetEnv();
   assert.throws(() => validateJudge0ProviderConfig(), { statusCode: 500 });
 
-  process.env.JUDGE0_URL = 'https://70.153.191.73';
+  process.env.JUDGE0_URL = 'https://198.51.100.10';
   assert.throws(() => validateJudge0ProviderConfig(), { statusCode: 500 });
 
   // Legacy compatibility
-  process.env.JUDGE0_API_URL = 'https://70.153.191.73';
+  process.env.JUDGE0_API_URL = 'https://198.51.100.10';
   process.env.JUDGE0_API_KEY = 'tok-1';
   delete process.env.JUDGE0_URL;
-  assert.equal(validateJudge0ProviderConfig().baseUrl, 'https://70.153.191.73');
+  assert.equal(validateJudge0ProviderConfig().baseUrl, 'https://198.51.100.10');
 
   // Conflicting URL & Token
   process.env.JUDGE0_URL = 'https://other.example.com';
   assert.throws(() => resolveJudge0Config(), /Conflicting Judge0 URL/);
-  process.env.JUDGE0_URL = 'https://70.153.191.73';
+  process.env.JUDGE0_URL = 'https://198.51.100.10';
   process.env.JUDGE0_AUTH_TOKEN = 'tok-2';
   assert.throws(() => resolveJudge0Config(), /Conflicting Judge0 auth token/);
   delete process.env.JUDGE0_API_KEY;
