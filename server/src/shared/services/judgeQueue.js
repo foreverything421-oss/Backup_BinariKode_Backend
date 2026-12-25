@@ -129,8 +129,8 @@ const initJudgeQueue = async (executorFn) => {
           if (!registeredExecutor) {
             throw new Error('Judge executor is not registered.');
           }
-          const { sourceCode, language, stdin, timeLimitMs, memoryLimitKb } = job.data;
-          return registeredExecutor(sourceCode, language, stdin, timeLimitMs, memoryLimitKb);
+          const { sourceCode, language, stdin, timeLimitMs, memoryLimitKb, provider } = job.data;
+          return registeredExecutor(sourceCode, language, stdin, timeLimitMs, memoryLimitKb, { provider });
         },
         {
           connection: bullConnection.duplicate(),
@@ -191,7 +191,7 @@ const enqueueJudgeExecution = async (payload, { priority = 5, executor } = {}) =
       // If Redis dropped mid-flight, fall through to local bounded semaphore
       if (!bullReady || err.message?.includes('Connection is closed')) {
         return localSemaphore.run(
-          () => execFn(payload.sourceCode, payload.language, payload.stdin, payload.timeLimitMs, payload.memoryLimitKb),
+          () => execFn(payload.sourceCode, payload.language, payload.stdin, payload.timeLimitMs, payload.memoryLimitKb, { provider: payload.provider }),
           priority
         );
       }
@@ -200,7 +200,7 @@ const enqueueJudgeExecution = async (payload, { priority = 5, executor } = {}) =
   }
 
   return localSemaphore.run(
-    () => execFn(payload.sourceCode, payload.language, payload.stdin, payload.timeLimitMs, payload.memoryLimitKb),
+    () => execFn(payload.sourceCode, payload.language, payload.stdin, payload.timeLimitMs, payload.memoryLimitKb, { provider: payload.provider }),
     priority
   );
 };

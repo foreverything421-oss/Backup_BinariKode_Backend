@@ -11,6 +11,11 @@ export const platformService = {
     return res.data;
   },
 
+  setExecutionProvider: async (provider, reason = '') => {
+    const res = await api.put('/platform/execution-provider', { provider, reason });
+    return res.data;
+  },
+
   getSubmissionsBreakdown: async () => {
     const res = await api.get('/platform/analytics/submissions-breakdown');
     return res.data;

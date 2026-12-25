@@ -30,8 +30,8 @@ async function startWorker() {
   const worker = new Worker(
     QUEUE_NAME,
     async (job) => {
-      const { sourceCode, language, stdin, timeLimitMs, memoryLimitKb } = job.data;
-      return runCodeDirect(sourceCode, language, stdin, timeLimitMs, memoryLimitKb);
+      const { sourceCode, language, stdin, timeLimitMs, memoryLimitKb, provider } = job.data;
+      return runCodeDirect(sourceCode, language, stdin, timeLimitMs, memoryLimitKb, { provider });
     },
     {
       connection,

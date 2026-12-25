@@ -254,8 +254,27 @@ export const PlatformTelemetryView = ({ overview, onRefreshOverview }) => {
   const engagement = overview?.engagement || {};
   const activity = overview?.activity || {};
   const judgeQueue = telemetry?.judgeQueue || {};
+  const executionProviders = telemetry?.executionProviders || {};
+  const activeProvider = executionProviders.activeProvider || 'local_sandbox';
+  const [switchingProvider, setSwitchingProvider] = useState(null);
+  const [switchReason, setSwitchReason] = useState('');
   const infra = telemetry?.infrastructure || {};
   const assessments = telemetry?.assessments || {};
+
+  const handleSwitchProvider = async (target) => {
+    if (switchingProvider || target === activeProvider) return;
+    setSwitchingProvider(target);
+    try {
+      const res = await platformService.setExecutionProvider(target, switchReason.trim());
+      toast.success(res.message || `Switched execution engine to ${target}`);
+      setSwitchReason('');
+      await loadTelemetry(true);
+    } catch (err) {
+      toast.error(err.response?.data?.message || `Failed to switch to ${target}`);
+    } finally {
+      setSwitchingProvider(null);
+    }
+  };
 
   const totalVerdicts = (breakdown?.verdicts || []).reduce((s, v) => s + v.count, 0) || 1;
   const totalLangs = (breakdown?.languages || []).reduce((s, l) => s + l.count, 0) || 1;
@@ -665,6 +684,94 @@ export const PlatformTelemetryView = ({ overview, onRefreshOverview }) => {
               <span className="font-ibm-mono text-stone-800 dark:text-stone-200">
                 {formatUptime(infra.server?.uptimeSec)} • {infra.server?.cpuCount ?? '—'} cores
               </span>
+            </div>
+          </div>
+
+          {/* Execution Engine Comparison & Super Admin Toggle */}
+          <div className="pt-3 border-t border-[#e0dbce] dark:border-[#292524] space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-stone-500">
+                Execution Engine
+              </span>
+              <span className="text-[10px] font-ibm-mono text-stone-400">
+                Active: <strong className="text-amber-600">{activeProvider === 'judge0' ? 'Judge0' : 'Local Sandbox'}</strong>
+                {executionProviders.requireJudge0Locked ? ' • Locked' : ''}
+              </span>
+            </div>
+
+            <input
+              type="text"
+              value={switchReason}
+              onChange={(e) => setSwitchReason(e.target.value)}
+              placeholder="Audit reason for switch (optional)"
+              maxLength={200}
+              className="w-full px-2.5 py-1 rounded border border-[#e0dbce] dark:border-[#292524] bg-white dark:bg-[#141210] text-[11px] text-stone-800 dark:text-stone-200 outline-none focus:border-amber-500"
+            />
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div className={`p-2.5 rounded-lg border text-xs space-y-1.5 ${activeProvider === 'judge0' ? 'border-amber-500 bg-amber-500/5' : 'border-[#e0dbce] dark:border-[#292524] bg-stone-50/70 dark:bg-stone-900/40'}`}>
+                <div className="flex items-center justify-between gap-1">
+                  <span className="font-bold text-stone-900 dark:text-stone-100">Azure Judge0</span>
+                  <span className={`px-1.5 py-0.5 rounded text-[9px] font-ibm-mono font-bold uppercase ${
+                    executionProviders.judge0?.healthy
+                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                      : executionProviders.judge0?.configured
+                      ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                      : 'bg-stone-200 dark:bg-stone-800 text-stone-500'
+                  }`}>
+                    {executionProviders.judge0?.healthy ? 'Healthy' : executionProviders.judge0?.configured ? 'Offline' : 'Unconfigured'}
+                  </span>
+                </div>
+                <p className="text-[10px] text-stone-500 leading-snug">
+                  Dedicated VM • {executionProviders.judge0?.hasMtls ? 'mTLS Ready' : 'No mTLS'} • Async/Batch
+                </p>
+                <p className="text-[10px] font-ibm-mono text-stone-500 leading-snug">
+                  {(executionProviders.judge0?.languages || []).map((l) => `${l.label} (${l.compilerId})`).join(' · ') || 'Java · C++ · C · Python'}
+                </p>
+                <button
+                  type="button"
+                  disabled={activeProvider === 'judge0' || !executionProviders.judge0?.healthy || Boolean(switchingProvider)}
+                  onClick={() => handleSwitchProvider('judge0')}
+                  className={`w-full py-1 rounded text-[11px] font-semibold transition-colors ${
+                    activeProvider === 'judge0'
+                      ? 'bg-amber-600 text-white cursor-default'
+                      : 'bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed'
+                  }`}
+                >
+                  {switchingProvider === 'judge0' ? 'Switching…' : activeProvider === 'judge0' ? 'Active' : 'Use Judge0'}
+                </button>
+              </div>
+
+              <div className={`p-2.5 rounded-lg border text-xs space-y-1.5 ${activeProvider === 'local_sandbox' ? 'border-amber-500 bg-amber-500/5' : 'border-[#e0dbce] dark:border-[#292524] bg-stone-50/70 dark:bg-stone-900/40'}`}>
+                <div className="flex items-center justify-between gap-1">
+                  <span className="font-bold text-stone-900 dark:text-stone-100">Local Sandbox</span>
+                  <span className={`px-1.5 py-0.5 rounded text-[9px] font-ibm-mono font-bold uppercase ${
+                    executionProviders.localSandbox?.available
+                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                      : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                  }`}>
+                    {executionProviders.localSandbox?.available ? 'Available' : 'Unavailable'}
+                  </span>
+                </div>
+                <p className="text-[10px] text-stone-500 leading-snug">
+                  Host bwrap • cgroups v2 ({executionProviders.localSandbox?.cgroupsV2 || 'none'})
+                </p>
+                <p className="text-[10px] font-ibm-mono text-stone-500 leading-snug">
+                  {(executionProviders.localSandbox?.languages || []).map((l) => l.label).join(' · ') || 'Java · C++ · C · Python'}
+                </p>
+                <button
+                  type="button"
+                  disabled={activeProvider === 'local_sandbox' || executionProviders.requireJudge0Locked || !executionProviders.localSandbox?.available || Boolean(switchingProvider)}
+                  onClick={() => handleSwitchProvider('local_sandbox')}
+                  className={`w-full py-1 rounded text-[11px] font-semibold transition-colors ${
+                    activeProvider === 'local_sandbox'
+                      ? 'bg-amber-600 text-white cursor-default'
+                      : 'bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed'
+                  }`}
+                >
+                  {switchingProvider === 'local_sandbox' ? 'Switching…' : activeProvider === 'local_sandbox' ? 'Active' : 'Use Local Sandbox'}
+                </button>
+              </div>
             </div>
           </div>
         </div>

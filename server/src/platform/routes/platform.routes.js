@@ -31,6 +31,17 @@ router.post('/auth/logout', platformAuthController.logout);
 // Analytics & Audit
 router.get('/analytics/overview', platformAnalyticsController.getOverview);
 router.get('/analytics/telemetry', platformAnalyticsController.getTelemetry);
+router.get('/execution-provider', require('../../shared/utils/asyncHandler')(async (req, res) => {
+  const { getExecutionProviderStatus } = require('../../shared/services/judgeService');
+  const ApiResponse = require('../../shared/utils/ApiResponse');
+  res.json(new ApiResponse(200, await getExecutionProviderStatus()));
+}));
+router.put('/execution-provider', require('../../shared/utils/asyncHandler')(async (req, res) => {
+  const { setExecutionProvider } = require('../../shared/services/judgeService');
+  const ApiResponse = require('../../shared/utils/ApiResponse');
+  const status = await setExecutionProvider(req.body?.provider, req.platformUser || req.user, req.body?.reason);
+  res.json(new ApiResponse(200, status, `Execution provider switched to ${status.activeProvider}.`));
+}));
 router.get('/analytics/submissions-breakdown', platformAnalyticsController.getSubmissionsBreakdown);
 router.get('/analytics/tenant-health', platformAnalyticsController.getTenantHealth);
 router.get('/analytics/online-users', platformAnalyticsController.getOnlineUsers);

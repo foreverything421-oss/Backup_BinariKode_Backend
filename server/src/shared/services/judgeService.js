@@ -25,6 +25,58 @@ const clipJudgeOutput = (text, maxBytes = 256 * 1024) => {
 const isJudge0Enabled = () =>
   process.env.REQUIRE_JUDGE0 === 'true' || process.env.EXECUTION_PROVIDER === 'judge0';
 
+const EXECUTION_PROVIDER_FLAG_KEY = 'execution_provider_judge0';
+const EXECUTION_PROVIDER_REDIS_KEY = 'binarikode:execution_provider';
+let providerOverrideCache = { checkedAt: 0, provider: null };
+const PROVIDER_CACHE_TTL_MS = 5000;
+
+const invalidateExecutionProviderCache = () => {
+  providerOverrideCache = { checkedAt: 0, provider: null };
+};
+
+const resolveActiveProvider = async () => {
+  if (process.env.REQUIRE_JUDGE0 === 'true') {
+    return 'judge0';
+  }
+  if (process.env.NODE_ENV === 'test' && process.env.ALLOW_DYNAMIC_PROVIDER_IN_TEST !== 'true') {
+    return isJudge0Enabled() ? 'judge0' : 'local_sandbox';
+  }
+  const now = Date.now();
+  if (providerOverrideCache.provider && now - providerOverrideCache.checkedAt < PROVIDER_CACHE_TTL_MS) {
+    return providerOverrideCache.provider;
+  }
+  try {
+    const { redis, isRedisConnected } = require('../config/redis');
+    if (isRedisConnected()) {
+      const cached = await redis.get(EXECUTION_PROVIDER_REDIS_KEY);
+      if (cached === 'judge0' || cached === 'local_sandbox') {
+        providerOverrideCache = { checkedAt: now, provider: cached };
+        return cached;
+      }
+    }
+  } catch {
+    // Fall through to MongoDB FeatureFlag
+  }
+  try {
+    const mongoose = require('mongoose');
+    if (mongoose.connection.readyState === 1) {
+      const FeatureFlag = require('../../models/FeatureFlag');
+      const { runAsPlatform } = require('../context/tenantContext');
+      const doc = await runAsPlatform(() => FeatureFlag.findOne({ key: EXECUTION_PROVIDER_FLAG_KEY }).select('mode').lean());
+      if (doc && (doc.mode === 'global' || doc.mode === 'disabled')) {
+        const resolved = doc.mode === 'global' ? 'judge0' : 'local_sandbox';
+        providerOverrideCache = { checkedAt: now, provider: resolved };
+        return resolved;
+      }
+    }
+  } catch {
+    // Fall back to env default if DB/flag lookup is unavailable
+  }
+  const envDefault = isJudge0Enabled() ? 'judge0' : 'local_sandbox';
+  providerOverrideCache = { checkedAt: now, provider: envDefault };
+  return envDefault;
+};
+
 /**
  * Checks if Judge0 server is reachable via permitted GET /workers endpoint (cached for 30s).
  */
@@ -610,9 +662,12 @@ const clampTimeLimit = (ms, min = 500, max = 15000) => {
 /**
  * Direct unqueued code execution (invoked by the BullMQ / semaphore worker)
  */
-const runCodeDirect = async (sourceCode, language = 'java', stdin = '', timeLimitMs = 5000, memoryLimitKb = 262144) => {
+const runCodeDirect = async (sourceCode, language = 'java', stdin = '', timeLimitMs = 5000, memoryLimitKb = 262144, options = {}) => {
   const safeTimeLimit = clampTimeLimit(timeLimitMs);
-  const useJudge0 = isJudge0Enabled();
+  const pinnedProvider = ['judge0', 'local_sandbox'].includes(options?.provider)
+    ? options.provider
+    : await resolveActiveProvider();
+  const useJudge0 = process.env.REQUIRE_JUDGE0 === 'true' || pinnedProvider === 'judge0';
 
   if (useJudge0) {
     if (Array.isArray(stdin)) {
@@ -639,6 +694,9 @@ const runBatch = async (sourceCode, language = 'java', inputs = [], timeLimitMs 
  */
 const runCode = async (sourceCode, language = 'java', stdin = '', timeLimitMs = 5000, memoryLimitKb = 262144, options = {}) => {
   const priority = options.priority ?? 5;
+  const provider = ['judge0', 'local_sandbox'].includes(options.provider)
+    ? options.provider
+    : await resolveActiveProvider();
   return enqueueJudgeExecution(
     {
       sourceCode,
@@ -646,16 +704,136 @@ const runCode = async (sourceCode, language = 'java', stdin = '', timeLimitMs = 
       stdin,
       timeLimitMs: clampTimeLimit(timeLimitMs),
       memoryLimitKb,
+      provider,
     },
     { priority, executor: runCodeDirect }
   );
 };
 
 const getExecutionEngine = async () => {
-  if (isJudge0Enabled()) {
+  if ((await resolveActiveProvider()) === 'judge0') {
     return (await checkJudge0Health()) ? 'judge0' : 'unavailable';
   }
   return localSandboxMode() === 'bwrap' ? 'local_sandbox' : 'unavailable';
+};
+
+const getExecutionProviderStatus = async () => {
+  const { resolveJudge0Config, validateJudge0ProviderConfig } = require('./judgeClient');
+  const activeProvider = await resolveActiveProvider();
+  let judge0Configured = false;
+  let hasMtls = false;
+  try {
+    const cfg = validateJudge0ProviderConfig();
+    judge0Configured = Boolean(cfg.hasExplicitUrl && cfg.authToken);
+    hasMtls = cfg.hasMtls;
+  } catch {
+    try {
+      const cfg = resolveJudge0Config();
+      hasMtls = cfg.hasMtls;
+    } catch {
+      // ignore
+    }
+  }
+  const judge0Healthy = judge0Configured ? await checkJudge0Health().catch(() => false) : false;
+  const localMode = localSandboxMode();
+
+  return {
+    activeProvider,
+    requireJudge0Locked: process.env.REQUIRE_JUDGE0 === 'true',
+    envDefaultProvider: isJudge0Enabled() ? 'judge0' : 'local_sandbox',
+    judge0: {
+      configured: judge0Configured,
+      healthy: judge0Healthy,
+      hasMtls,
+      languages: [
+        { id: 'java', label: 'Java', compilerId: 62, note: 'Main.java (Solution shim active)' },
+        { id: 'cpp', label: 'C++', compilerId: 54 },
+        { id: 'c', label: 'C', compilerId: 50 },
+        { id: 'python', label: 'Python', compilerId: 71 },
+      ],
+    },
+    localSandbox: {
+      available: localMode === 'bwrap',
+      mode: localMode,
+      cgroupsV2: cgroupsV2Mode(),
+      languages: [
+        { id: 'java', label: 'Java', note: 'Host javac / java' },
+        { id: 'cpp', label: 'C++', note: 'Host g++ -O2' },
+        { id: 'c', label: 'C', note: 'Host gcc -O2' },
+        { id: 'python', label: 'Python', note: 'Host python3 -I' },
+      ],
+    },
+  };
+};
+
+const setExecutionProvider = async (provider, actor = null, reason = '') => {
+  if (!['judge0', 'local_sandbox'].includes(provider)) {
+    throw new ApiError(400, "Execution provider must be 'judge0' or 'local_sandbox'.");
+  }
+  if (process.env.REQUIRE_JUDGE0 === 'true' && provider !== 'judge0') {
+    throw new ApiError(403, 'Cannot switch to local_sandbox while REQUIRE_JUDGE0=true is enforced.');
+  }
+  const previousProvider = await resolveActiveProvider();
+  if (provider === 'judge0') {
+    const { validateJudge0ProviderConfig } = require('./judgeClient');
+    validateJudge0ProviderConfig();
+    resetJudge0HealthCache();
+    const healthy = await checkJudge0Health();
+    if (!healthy) {
+      throw new ApiError(503, 'Cannot switch to Judge0: Azure Judge0 server is currently unreachable or has no active queues.');
+    }
+  } else if (localSandboxMode() !== 'bwrap') {
+    throw new ApiError(503, 'Cannot switch to local_sandbox: bubblewrap isolation is unavailable on this host.');
+  }
+
+  const FeatureFlag = require('../../models/FeatureFlag');
+  const AuditLog = require('../../models/AuditLog');
+  const { runAsPlatform } = require('../context/tenantContext');
+  const { redis, isRedisConnected } = require('../config/redis');
+  const mode = provider === 'judge0' ? 'global' : 'disabled';
+  const cleanReason = typeof reason === 'string' && reason.trim() ? reason.trim().slice(0, 300) : 'Super Admin runtime toggle';
+
+  const updated = await runAsPlatform(() =>
+    FeatureFlag.findOneAndUpdate(
+      { key: EXECUTION_PROVIDER_FLAG_KEY },
+      {
+        $set: {
+          mode,
+          updatedAt: new Date(),
+          updatedBy: actor?._id || null,
+        },
+        $inc: { version: 1 },
+      },
+      { upsert: true, returnDocument: 'after' }
+    ).lean()
+  );
+
+  if (isRedisConnected()) {
+    await redis.set(EXECUTION_PROVIDER_REDIS_KEY, provider).catch(() => {});
+  }
+
+  if (actor?._id) {
+    await runAsPlatform(() =>
+      AuditLog.create({
+        collegeId: null,
+        actorId: actor._id,
+        actorRole: 'super_admin',
+        action: 'EXECUTION_PROVIDER_UPDATED',
+        targetType: 'FeatureFlag',
+        targetId: updated._id,
+        meta: {
+          adminId: String(actor._id),
+          previousProvider,
+          newProvider: provider,
+          reason: cleanReason,
+          timestamp: new Date().toISOString(),
+        },
+      })
+    ).catch(() => {});
+  }
+
+  invalidateExecutionProviderCache();
+  return getExecutionProviderStatus();
 };
 
 module.exports = {
@@ -670,5 +848,8 @@ module.exports = {
   resetJudge0HealthCache,
   closeJudge0Agent,
   getExecutionEngine,
+  getExecutionProviderStatus,
+  setExecutionProvider,
+  invalidateExecutionProviderCache,
   cgroupsV2Mode,
 };
