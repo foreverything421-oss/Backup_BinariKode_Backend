@@ -134,6 +134,7 @@ const getExecutionEnv = () => {
  */
 const BWRAP = ['/usr/bin/bwrap', '/bin/bwrap'].find((b) => fs.existsSync(b));
 const PRLIMIT = ['/usr/bin/prlimit', '/bin/prlimit'].find((b) => fs.existsSync(b));
+const SYSTEMD_RUN = ['/usr/bin/systemd-run', '/bin/systemd-run'].find((b) => fs.existsSync(b));
 const javaEtcBinds = (() => {
   try { return fs.readdirSync('/etc').filter((n) => /^java-[\w.-]+$/.test(n)).flatMap((n) => ['--ro-bind-try', `/etc/${n}`, `/etc/${n}`]); } catch { return []; }
 })();
@@ -156,35 +157,76 @@ const sandboxUsable = () => {
   }
   return sandboxProbe;
 };
+// Probe cgroups v2 per-job scope enforcement via systemd-run (--user or system scope)
+let cgroupProbe = null;
+let cgroupProbeAt = 0;
+const cgroupsV2Mode = () => {
+  if (process.env.DISABLE_CGROUPS_V2 === 'true') return 'none';
+  if (cgroupProbe === null || (cgroupProbe === 'none' && Date.now() - cgroupProbeAt > 30000)) {
+    cgroupProbeAt = Date.now();
+    cgroupProbe = 'none';
+    if (SYSTEMD_RUN) {
+      const { execFileSync } = require('child_process');
+      for (const scopeArgs of [['--user', '--scope'], ['--scope']]) {
+        try {
+          execFileSync(SYSTEMD_RUN, [...scopeArgs, '--quiet', '-p', 'MemoryMax=64M', '-p', 'TasksMax=16', '-p', 'CPUQuota=100%', '--', '/usr/bin/true'], { timeout: 5000, stdio: 'ignore' });
+          cgroupProbe = scopeArgs.includes('--user') ? 'user' : 'system';
+          break;
+        } catch {
+          // try next scope mode
+        }
+      }
+    }
+  }
+  return cgroupProbe;
+};
 // 'bwrap' when the sandbox works on this host; otherwise fails closed ('none'). Unsandboxed host execution is permanently disabled.
 const localSandboxMode = () => {
-  if (BWRAP && sandboxUsable()) return 'bwrap';
+  if (BWRAP && sandboxUsable()) {
+    if (process.env.REQUIRE_CGROUPS_V2 === 'true' && cgroupsV2Mode() === 'none') return 'none';
+    return 'bwrap';
+  }
   return 'none';
 };
-const sandboxCommand = (command, args, cwd) => {
+const sandboxCommand = (command, args, cwd, memoryLimitKb = 262144) => {
   if (localSandboxMode() !== 'bwrap' || !BWRAP) {
     throw new ApiError(503, 'Code execution sandbox is unavailable. Please try again shortly.');
   }
   const limits = PRLIMIT ? [PRLIMIT, '--cpu=10', '--nproc=64', '--fsize=16777216', '--nofile=64', '--core=0', '--'] : [];
-  return {
-    command: BWRAP,
-    args: [
-      '--unshare-all', '--die-with-parent', '--new-session', '--cap-drop', 'ALL', '--clearenv',
-      '--setenv', 'PATH', '/usr/local/bin:/usr/bin:/bin', '--setenv', 'HOME', '/tmp', '--setenv', 'LANG', 'C.UTF-8',
-      '--ro-bind', '/usr', '/usr', '--symlink', 'usr/lib', '/lib', '--symlink', 'usr/lib64', '/lib64',
-      '--symlink', 'usr/bin', '/bin', '--symlink', 'usr/sbin', '/sbin',
-      '--ro-bind-try', '/etc/alternatives', '/etc/alternatives', ...javaEtcBinds,
-      '--ro-bind-try', '/etc/ld.so.cache', '/etc/ld.so.cache',
-      '--proc', '/proc', '--dev', '/dev', '--tmpfs', '/tmp', '--bind', cwd, '/work', '--chdir', '/work',
-      ...limits, command, ...args,
-    ],
-  };
+  const bwrapArgs = [
+    '--unshare-all', '--die-with-parent', '--new-session', '--cap-drop', 'ALL', '--clearenv',
+    '--setenv', 'PATH', '/usr/local/bin:/usr/bin:/bin', '--setenv', 'HOME', '/tmp', '--setenv', 'LANG', 'C.UTF-8',
+    '--ro-bind', '/usr', '/usr', '--symlink', 'usr/lib', '/lib', '--symlink', 'usr/lib64', '/lib64',
+    '--symlink', 'usr/bin', '/bin', '--symlink', 'usr/sbin', '/sbin',
+    '--ro-bind-try', '/etc/alternatives', '/etc/alternatives', ...javaEtcBinds,
+    '--ro-bind-try', '/etc/ld.so.cache', '/etc/ld.so.cache',
+    '--proc', '/proc', '--dev', '/dev', '--tmpfs', '/tmp', '--bind', cwd, '/work', '--chdir', '/work',
+    ...limits, command, ...args,
+  ];
+  const cgMode = cgroupsV2Mode();
+  if (cgMode !== 'none' && SYSTEMD_RUN) {
+    const safeMemKb = Math.min(Math.max(Number(memoryLimitKb) || 262144, 32768), 524288);
+    const scopeFlags = cgMode === 'user' ? ['--user', '--scope'] : ['--scope'];
+    return {
+      command: SYSTEMD_RUN,
+      args: [
+        ...scopeFlags, '--quiet',
+        '-p', `MemoryMax=${safeMemKb}K`,
+        '-p', 'MemorySwapMax=0',
+        '-p', 'TasksMax=64',
+        '-p', 'CPUQuota=100%',
+        '--', BWRAP, ...bwrapArgs,
+      ],
+    };
+  }
+  return { command: BWRAP, args: bwrapArgs };
 };
 
 const runCompiler = (bin, args, cwd, timeoutMs = 8000, customEnv) =>
   new Promise((resolve, reject) => {
-    const sb = sandboxCommand(bin, args, cwd);
-    execFile(sb.command, sb.args, { cwd, timeout: timeoutMs, env: customEnv, maxBuffer: 512 * 1024 }, (err, _stdout, stderr) => {
+    const sb = sandboxCommand(bin, args, cwd, 524288);
+    const hostEnv = sb.command === SYSTEMD_RUN ? { ...customEnv, XDG_RUNTIME_DIR: process.env.XDG_RUNTIME_DIR, DBUS_SESSION_BUS_ADDRESS: process.env.DBUS_SESSION_BUS_ADDRESS } : customEnv;
+    execFile(sb.command, sb.args, { cwd, timeout: timeoutMs, env: hostEnv, maxBuffer: 512 * 1024 }, (err, _stdout, stderr) => {
       if (err) return reject({ compile: true, stderr: stderr || err.message });
       resolve();
     });
@@ -241,7 +283,7 @@ const prepareLocalRunner = async (tmpDir, sourceCode, language) => {
  * Executes a single or batch of stdins via local runner, compiling once per batch.
  */
 const MAX_SOURCE_BYTES = 64 * 1024;
-const executeLocally = async (sourceCode, language, stdin = '', timeLimitMs = 5000) => {
+const executeLocally = async (sourceCode, language, stdin = '', timeLimitMs = 5000, memoryLimitKb = 262144) => {
   if (typeof sourceCode !== 'string' || Buffer.byteLength(sourceCode, 'utf8') > MAX_SOURCE_BYTES) {
     throw new ApiError(400, `Source code exceeds maximum allowed size (${MAX_SOURCE_BYTES / 1024} KB).`);
   }
@@ -278,7 +320,7 @@ const executeLocally = async (sourceCode, language, stdin = '', timeLimitMs = 50
       const chunkRes = await Promise.all(
         slice.map(async (tcInput) => {
           const runStart = Date.now();
-          const res = await runProcessWithStdin(runner.cmd, runner.args, tmpDir, tcInput, timeLimitMs, runner.execEnv);
+          const res = await runProcessWithStdin(runner.cmd, runner.args, tmpDir, tcInput, timeLimitMs, runner.execEnv, memoryLimitKb);
           return {
             ...res,
             compile_output: '',
@@ -310,17 +352,19 @@ const executeLocally = async (sourceCode, language, stdin = '', timeLimitMs = 50
  * Runs a child process with stdin piping, bounded output size, and process-group timeout kill
  */
 const MAX_OUTPUT_BYTES = 256 * 1024;
-const runProcessWithStdin = (command, args, cwd, stdin, timeoutMs, customEnv) => {
+const runProcessWithStdin = (command, args, cwd, stdin, timeoutMs, customEnv, memoryLimitKb = 262144) => {
   return new Promise((resolve) => {
     let stdout = '';
     let stderr = '';
     let timedOut = false;
     let outputExceeded = false;
 
-    const sb = sandboxCommand(command, args, cwd);
+    const sb = sandboxCommand(command, args, cwd, memoryLimitKb);
+    const baseEnv = customEnv || getExecutionEnv();
+    const hostEnv = sb.command === SYSTEMD_RUN ? { ...baseEnv, XDG_RUNTIME_DIR: process.env.XDG_RUNTIME_DIR, DBUS_SESSION_BUS_ADDRESS: process.env.DBUS_SESSION_BUS_ADDRESS } : baseEnv;
     const child = spawn(sb.command, sb.args, {
       cwd,
-      env: customEnv || getExecutionEnv(),
+      env: hostEnv,
       detached: true,
     });
 
@@ -444,7 +488,7 @@ const runCodeDirect = async (sourceCode, language = 'java', stdin = '', timeLimi
     throw new ApiError(503, 'Code execution sandbox is unavailable. Please try again shortly.');
   }
 
-  return executeLocally(sourceCode, language, stdin, safeTimeLimit);
+  return executeLocally(sourceCode, language, stdin, safeTimeLimit, memoryLimitKb);
 };
 
 const runBatch = async (sourceCode, language = 'java', inputs = [], timeLimitMs = 5000, memoryLimitKb = 262144, options = {}) => {
@@ -486,4 +530,5 @@ module.exports = {
   },
   checkJudge0Health,
   getExecutionEngine,
+  cgroupsV2Mode,
 };

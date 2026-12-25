@@ -121,29 +121,37 @@ const initJudgeQueue = async (executorFn) => {
       bullReady = false;
     });
 
-    worker = new Worker(
-      QUEUE_NAME,
-      async (job) => {
-        if (!registeredExecutor) {
-          throw new Error('Judge executor is not registered.');
+    const externalWorkerMode = process.env.JUDGE_WORKER_MODE === 'external';
+    if (!externalWorkerMode) {
+      worker = new Worker(
+        QUEUE_NAME,
+        async (job) => {
+          if (!registeredExecutor) {
+            throw new Error('Judge executor is not registered.');
+          }
+          const { sourceCode, language, stdin, timeLimitMs, memoryLimitKb } = job.data;
+          return registeredExecutor(sourceCode, language, stdin, timeLimitMs, memoryLimitKb);
+        },
+        {
+          connection: bullConnection.duplicate(),
+          concurrency: JUDGE_CONCURRENCY,
         }
-        const { sourceCode, language, stdin, timeLimitMs, memoryLimitKb } = job.data;
-        return registeredExecutor(sourceCode, language, stdin, timeLimitMs, memoryLimitKb);
-      },
-      {
-        connection: bullConnection.duplicate(),
-        concurrency: JUDGE_CONCURRENCY,
-      }
-    );
+      );
 
-    worker.on('error', () => {
-      bullReady = false;
-    });
+      worker.on('error', () => {
+        bullReady = false;
+      });
+    }
 
-    await Promise.all([queueEvents.waitUntilReady(), worker.waitUntilReady()]);
+    await Promise.all([
+      queueEvents.waitUntilReady(),
+      ...(worker ? [worker.waitUntilReady()] : []),
+    ]);
     bullReady = true;
     lastInitFailedAt = 0;
-    console.log(`✅ Judge BullMQ worker ready (concurrency: ${JUDGE_CONCURRENCY})`);
+    console.log(externalWorkerMode
+      ? `✅ Judge BullMQ producer ready (external worker mode, queue=${QUEUE_NAME})`
+      : `✅ Judge BullMQ worker ready (concurrency: ${JUDGE_CONCURRENCY})`);
   } catch (err) {
     bullReady = false;
     lastInitFailedAt = Date.now();
