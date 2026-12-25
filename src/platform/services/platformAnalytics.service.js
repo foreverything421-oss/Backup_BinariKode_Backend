@@ -167,8 +167,10 @@ const getPlatformTelemetry = async () => {
         redisPingMs = Date.now() - t0;
       }
 
-      const [judgeQueue, activeExamSessions, liveAssessments, upcomingAssessments] = await Promise.all([
+      const { getExecutionProviderStatus } = require('../../shared/services/judgeService');
+      const [judgeQueue, executionProviders, activeExamSessions, liveAssessments, upcomingAssessments] = await Promise.all([
         getJudgeQueueStats(),
+        getExecutionProviderStatus(),
         AssessmentSession.countDocuments({ status: SESSION_STATUS.IN_PROGRESS }),
         Assessment.find({
           status: ASSESSMENT_STATUS.PUBLISHED,
@@ -196,6 +198,7 @@ const getPlatformTelemetry = async () => {
       return {
         telemetry: {
           judgeQueue,
+          executionProviders,
           infrastructure: {
             mongodb: {
               status: mongoReady ? 'connected' : 'disconnected',

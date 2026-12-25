@@ -174,7 +174,10 @@ test('empty cases and unknown or incomplete judge results cannot be accepted', a
 test('assessment submission ignores the legacy teacher disclosure setting', async (t) => {
   const session = { status: 'in_progress', expiresAt: new Date(Date.now() + 60000), drafts: [], submissions: [], save: async () => {} };
   t.mock.method(Session, 'updateOne', async () => ({ matchedCount: 1 }));
-  t.mock.method(Session, 'findOne', async () => session);
+  t.mock.method(Session, 'findOne', () => {
+    const q = { sort: () => q, select: () => q, lean: async () => session, then: (r, j) => Promise.resolve(session).then(r, j) };
+    return q;
+  });
   t.mock.method(Assessment, 'findById', () => ({ populate: () => ({ lean: async () => ({
     revealFailedTestCase: true,
     questionSnapshots: [{ questionId: 'q1', points: 100, frozenContent: question }],

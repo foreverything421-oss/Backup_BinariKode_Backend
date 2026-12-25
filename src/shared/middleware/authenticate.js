@@ -10,7 +10,7 @@ const { revokedTokenKey } = require('../../auth/utils/token.util');
 
 const authenticate = asyncHandler(async (req, res, next) => {
   // Extract token from httpOnly cookie or Authorization header (for dev/testing)
-  let token = req.cookies?.token;
+  let token = req.cookies?.token || req.cookies?.platformToken;
 
   if (!token && req.headers.authorization?.startsWith('Bearer ')) {
     token = req.headers.authorization.split(' ')[1];
@@ -22,7 +22,7 @@ const authenticate = asyncHandler(async (req, res, next) => {
 
   let decoded;
   try {
-    decoded = jwt.verify(token, process.env.JWT_SECRET);
+    decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
   } catch (err) {
     if (err.name === 'TokenExpiredError') {
       throw new ApiError(401, 'Token expired. Please log in again.');

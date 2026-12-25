@@ -67,6 +67,7 @@ const submitAndEvaluateCodeInScope = async (
   language = normalizedLang;
 
   const independent = isIndependentLearner(user);
+  const noCollegeOwner = independent || (user?.role === 'super_admin' && !user?.collegeId);
   if (independent && (questionOverride || !sharedBankEnabled())) {
     throw new ApiError(403, 'Independent learners may only submit to the shared global question bank.');
   }
@@ -76,7 +77,7 @@ const submitAndEvaluateCodeInScope = async (
     ? questionOverride.frozenContent
       ? { ...questionOverride.frozenContent, ...questionOverride }
       : questionOverride
-    : resolved?.question || await Question.findById(questionId);
+    : resolved?.question || (user?.role === 'super_admin' ? await runAsPlatform(() => Question.findById(questionId)) : await Question.findById(questionId));
   if (!question) {
     throw new ApiError(404, 'Question not found.');
   }
@@ -107,7 +108,7 @@ const submitAndEvaluateCodeInScope = async (
 
   // 1. Immediately create submission record in DB as QUEUED
   const submission = await Submission.create({
-    ...(independent ? { ownerType: 'independent' } : {}),
+    ...(noCollegeOwner ? { ownerType: 'independent' } : {}),
     questionId: isGlobal ? null : question._id || questionId,
     questionRef: globalRef || {
       kind: questionOverride ? 'legacy' : question.createdBy ? 'faculty' : 'legacy',
@@ -290,7 +291,7 @@ const submitAndEvaluateCodeInScope = async (
 };
 
 /** Independent learners have no tenant; their records are reached only through user-scoped platform queries. */
-const submitAndEvaluateCode = (questionId, user, options) => isIndependentLearner(user)
+const submitAndEvaluateCode = (questionId, user, options) => (isIndependentLearner(user) || (user?.role === 'super_admin' && !user?.collegeId))
   ? runAsPlatform(() => submitAndEvaluateCodeInScope(questionId, user, options))
   : submitAndEvaluateCodeInScope(questionId, user, options);
 

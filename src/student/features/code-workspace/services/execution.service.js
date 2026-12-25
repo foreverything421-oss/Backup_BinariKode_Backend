@@ -150,7 +150,9 @@ const executeCustomCode = async (
       ? (await require('../../../../shared/services/questionResolver').resolveQuestion(questionId, {
         user, collegeSettings, purpose: 'practice', allowHistoricalGlobal: true,
       })).question
-      : await Question.findById(questionId).lean();
+      : user?.role === 'super_admin'
+        ? await require('../../../../shared/context/tenantContext').runAsPlatform(() => Question.findById(questionId).lean())
+        : await Question.findById(questionId).lean();
 
   if (!question) {
     throw new ApiError(404, 'Question not found.');
