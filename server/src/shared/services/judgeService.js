@@ -36,7 +36,12 @@ const checkJudge0Health = async () => {
 
   try {
     const res = await requestJudge0Json('GET', '/workers', { timeoutMs: 3000 });
-    const ok = Boolean(res.ok && Array.isArray(res.data));
+    const ok = Boolean(
+      res.ok &&
+      Array.isArray(res.data) &&
+      res.data.length > 0 &&
+      res.data.some((w) => Number(w?.available ?? ((w?.idle || 0) + (w?.working || 0))) > 0)
+    );
     judge0Cache = { checkedAt: now, available: ok };
     return ok;
   } catch {
@@ -51,13 +56,15 @@ const resetJudge0HealthCache = () => {
 
 const mapJudge0Status = (result) => {
   const judgeStatusId = result?.status?.id;
+  if (typeof judgeStatusId !== 'number' || judgeStatusId < 3 || judgeStatusId >= 13) {
+    throw new ApiError(503, `Judge0 execution failed with infrastructure status (${judgeStatusId ?? 'unknown'}). Please retry.`);
+  }
   let status = SUBMISSION_STATUS.INTERNAL_ERROR;
   if (judgeStatusId === 3) status = SUBMISSION_STATUS.ACCEPTED;
   else if (judgeStatusId === 4) status = SUBMISSION_STATUS.WRONG_ANSWER;
   else if (judgeStatusId === 5) status = SUBMISSION_STATUS.TIME_LIMIT_EXCEEDED;
   else if (judgeStatusId === 6) status = SUBMISSION_STATUS.COMPILE_ERROR;
   else if (judgeStatusId >= 7 && judgeStatusId <= 12) status = SUBMISSION_STATUS.RUNTIME_ERROR;
-  else if (judgeStatusId >= 13) status = SUBMISSION_STATUS.INTERNAL_ERROR;
 
   const stderrRaw = result?.stderr || (status === SUBMISSION_STATUS.RUNTIME_ERROR && result?.status?.description ? result.status.description : '');
   return {
@@ -128,7 +135,7 @@ const executeViaJudge0 = async (sourceCode, language, stdin = '', timeLimitMs = 
   }
 
   const deadline = Date.now() + Math.max(15000, clampTimeLimit(timeLimitMs) + 25000);
-  let delayMs = 150;
+  let delayMs = 300;
   let lastResult = null;
 
   while (Date.now() < deadline) {
@@ -143,8 +150,9 @@ const executeViaJudge0 = async (sourceCode, language, stdin = '', timeLimitMs = 
     }
     const remaining = deadline - Date.now();
     if (remaining <= 0) break;
-    await sleep(Math.min(delayMs, remaining));
-    delayMs = Math.min(Math.round(delayMs * 1.6), 1000);
+    const jitter = Math.round(delayMs * (0.85 + Math.random() * 0.3));
+    await sleep(Math.min(jitter, remaining));
+    delayMs = Math.min(Math.round(delayMs * 1.6), 1500);
   }
 
   throw new ApiError(503, 'Code execution timed out waiting for Judge0 result.');
@@ -187,7 +195,7 @@ const executeBatchViaJudge0 = async (sourceCode, language, inputs = [], timeLimi
     }
 
     const deadline = Date.now() + Math.max(20000, clampTimeLimit(timeLimitMs) + 30000);
-    let delayMs = 200;
+    let delayMs = 300;
     let chunkResults = null;
 
     while (Date.now() < deadline) {
@@ -207,8 +215,9 @@ const executeBatchViaJudge0 = async (sourceCode, language, inputs = [], timeLimi
       }
       const remaining = deadline - Date.now();
       if (remaining <= 0) break;
-      await sleep(Math.min(delayMs, remaining));
-      delayMs = Math.min(Math.round(delayMs * 1.6), 1200);
+      const jitter = Math.round(delayMs * (0.85 + Math.random() * 0.3));
+      await sleep(Math.min(jitter, remaining));
+      delayMs = Math.min(Math.round(delayMs * 1.6), 1500);
     }
 
     if (!chunkResults) {

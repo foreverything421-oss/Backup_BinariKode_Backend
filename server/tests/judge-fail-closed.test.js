@@ -58,7 +58,7 @@ test('production never falls back to host execution when the isolated judge is u
   }
 });
 
-test('non-terminal or unknown terminal judge statuses never become accepted', async () => {
+test('internal error (13+) or unknown judge statuses fail closed with 503 and never produce student verdicts', async () => {
   for (const id of [13, 14, 99]) {
     handler = async (req) => {
       if (req.method === 'POST' && req.url.startsWith('/submissions')) {
@@ -69,8 +69,7 @@ test('non-terminal or unknown terminal judge statuses never become accepted', as
       }
       return { status: 404 };
     };
-    const result = await runCodeDirect('print(1)', 'python', '');
-    assert.equal(result.status, 'internal_error');
+    await assert.rejects(runCodeDirect('print(1)', 'python', ''), { statusCode: 503 });
   }
 });
 

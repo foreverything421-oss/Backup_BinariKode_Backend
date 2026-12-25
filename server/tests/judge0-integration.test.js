@@ -251,14 +251,26 @@ test('async polling, batching (<=20), 4 languages, verdicts, error codes, redire
     assert.deepEqual(seenLangIds, [62, 54, 50, 71]);
     await assert.rejects(runCodeDirect('console.log(1)', 'javascript', ''), { statusCode: 400 });
 
-    // 2. Verdicts: WA (4), TLE (5), CE (6), RE/OOM (7..12), Internal (13)
-    for (const [id, expected] of [[4, 'wrong_answer'], [5, 'time_limit_exceeded'], [6, 'compile_error'], [7, 'runtime_error'], [11, 'runtime_error'], [13, 'internal_error']]) {
+    // 2. Verdicts: WA (4), TLE (5), CE (6), RE/OOM (7..12); Internal (13) fails closed with 503
+    for (const [id, expected] of [[4, 'wrong_answer'], [5, 'time_limit_exceeded'], [6, 'compile_error'], [7, 'runtime_error'], [11, 'runtime_error']]) {
       routeHandler = (req) => req.method === 'POST'
         ? { status: 201, body: { token: 'tv' } }
         : { status: 200, body: { status: { id, description: 'Signal' } } };
       const r = await runCodeDirect('code', 'python', '');
       assert.equal(r.status, expected);
     }
+    routeHandler = (req) => req.method === 'POST'
+      ? { status: 201, body: { token: 'tv13' } }
+      : { status: 200, body: { status: { id: 13, description: 'Internal Error' } } };
+    await assert.rejects(runCodeDirect('code', 'python', ''), { statusCode: 503 });
+
+    // 2b. /workers returning [] or available=0 reports unhealthy (false)
+    resetJudge0HealthCache();
+    routeHandler = () => ({ status: 200, body: [] });
+    assert.equal(await checkJudge0Health(), false);
+    resetJudge0HealthCache();
+    routeHandler = () => ({ status: 200, body: [{ queue: 'default', available: 0, idle: 0, working: 0 }] });
+    assert.equal(await checkJudge0Health(), false);
 
     // 3. Batching: 25 inputs splits into 2 batches (20 + 5)
     const batchSizes = [];
@@ -289,6 +301,19 @@ test('async polling, batching (<=20), 4 languages, verdicts, error codes, redire
 
     routeHandler = () => ({ status: 201, body: {} });
     await assert.rejects(runCodeDirect('print(1)', 'python', ''), { statusCode: 503 });
+
+    // 5. Partial/conflicting Judge0 env vars do not disrupt local_sandbox
+    resetEnv();
+    process.env.JUDGE0_CLIENT_CERT = 'malformed-partial';
+    process.env.MONGODB_URI = 'mongodb://127.0.0.1:27017/test';
+    process.env.JWT_SECRET = 'test_secret_at_least_32_characters_long';
+    process.env.JWT_EXPIRES_IN = '1d';
+    process.env.CLIENT_URL = 'http://localhost:5173';
+    process.env.DEV_SKIP_EMAIL_VERIFY = 'true';
+    require('../src/shared/config/env')();
+    const localRes = await runCodeDirect('print(21*2)', 'python', '');
+    assert.equal(localRes.status, 'accepted');
+    assert.equal(localRes.stdout.trim(), '42');
   } finally {
     closeJudge0Agent();
     await new Promise((r) => mockSrv.close(r));
