@@ -251,6 +251,21 @@ test('async polling, batching (<=20), 4 languages, verdicts, error codes, redire
     assert.deepEqual(seenLangIds, [62, 54, 50, 71]);
     await assert.rejects(runCodeDirect('console.log(1)', 'javascript', ''), { statusCode: 400 });
 
+    // 1b. Java Solution -> Main shim preserves Solution & line numbers while leaving Main untouched
+    let capturedJava = [];
+    routeHandler = (req, body) => {
+      if (req.method === 'POST' && req.url.startsWith('/submissions')) {
+        capturedJava.push(body.source_code);
+        return { status: 201, body: { token: 'tj' } };
+      }
+      return { status: 200, body: { status: { id: 3 }, stdout: 'ok' } };
+    };
+    await runCodeDirect('public class Solution {\n  public static void main(String[] a) {}\n}', 'java', '');
+    await runCodeDirect('public class Main {\n  public static void main(String[] a) {}\n}', 'java', '');
+    assert.ok(capturedJava[0].startsWith('class Solution {'));
+    assert.ok(capturedJava[0].includes('public class Main { public static void main(String[] args) throws Exception { Solution.main(args); } }'));
+    assert.equal(capturedJava[1], 'public class Main {\n  public static void main(String[] a) {}\n}');
+
     // 2. Verdicts: WA (4), TLE (5), CE (6), RE/OOM (7..12); Internal (13) fails closed with 503
     for (const [id, expected] of [[4, 'wrong_answer'], [5, 'time_limit_exceeded'], [6, 'compile_error'], [7, 'runtime_error'], [11, 'runtime_error']]) {
       routeHandler = (req) => req.method === 'POST'

@@ -77,17 +77,26 @@ const mapJudge0Status = (result) => {
   };
 };
 
+const normalizeJavaForJudge0 = (sourceCode) => {
+  if (typeof sourceCode !== 'string') return sourceCode;
+  if (/\bclass\s+Main\b/.test(sourceCode)) return sourceCode;
+  if (!/\bpublic\s+class\s+Solution\b/.test(sourceCode)) return sourceCode;
+  const demoted = sourceCode.replace(/\bpublic\s+class\s+Solution\b/, 'class Solution');
+  return `${demoted}\npublic class Main { public static void main(String[] args) throws Exception { Solution.main(args); } }\n`;
+};
+
 const buildJudge0Submission = (sourceCode, language, stdin = '', timeLimitMs = 5000, memoryLimitKb = 262144) => {
   if (typeof sourceCode !== 'string' || !sourceCode.trim()) {
     throw new ApiError(400, 'Source code is required.');
-  }
-  if (Buffer.byteLength(sourceCode, 'utf8') > 64 * 1024) {
-    throw new ApiError(400, 'Source code exceeds maximum allowed size (64 KB).');
   }
   const normalizedLang = typeof language === 'string' ? language.toLowerCase().trim() : '';
   const languageId = LANGUAGE_IDS[normalizedLang];
   if (!languageId) {
     throw new ApiError(400, `Unsupported execution language: ${language}. Supported: ${Object.keys(LANGUAGE_IDS).join(', ')}.`);
+  }
+  const preparedSource = normalizedLang === 'java' ? normalizeJavaForJudge0(sourceCode) : sourceCode;
+  if (Buffer.byteLength(preparedSource, 'utf8') > 64 * 1024) {
+    throw new ApiError(400, 'Source code exceeds maximum allowed size (64 KB).');
   }
   const safeStdin = typeof stdin === 'string' ? stdin : String(stdin ?? '');
   if (Buffer.byteLength(safeStdin, 'utf8') > 64 * 1024) {
@@ -98,7 +107,7 @@ const buildJudge0Submission = (sourceCode, language, stdin = '', timeLimitMs = 5
   const memoryLimit = Math.min(Math.max(1024, Number(memoryLimitKb) || 262144), 524288);
 
   return {
-    source_code: sourceCode,
+    source_code: preparedSource,
     language_id: languageId,
     stdin: safeStdin,
     cpu_time_limit: cpuTimeLimit,
