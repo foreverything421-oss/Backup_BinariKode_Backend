@@ -279,13 +279,13 @@ test('async polling, batching (<=20), 4 languages, verdicts, error codes, redire
       : { status: 200, body: { status: { id: 13, description: 'Internal Error' } } };
     await assert.rejects(runCodeDirect('code', 'python', ''), { statusCode: 503 });
 
-    // 2b. /workers returning [] or available=0 reports unhealthy (false)
+    // 2b. /workers returning [] reports unhealthy (false); non-empty queue array reports healthy
     resetJudge0HealthCache();
     routeHandler = () => ({ status: 200, body: [] });
     assert.equal(await checkJudge0Health(), false);
     resetJudge0HealthCache();
-    routeHandler = () => ({ status: 200, body: [{ queue: 'default', available: 0, idle: 0, working: 0 }] });
-    assert.equal(await checkJudge0Health(), false);
+    routeHandler = () => ({ status: 200, body: [{ queue: '1.13.1', available: 0, idle: 0, working: 0 }] });
+    assert.equal(await checkJudge0Health(), true);
 
     // 3. Batching: 25 inputs splits into 2 batches (20 + 5)
     const batchSizes = [];

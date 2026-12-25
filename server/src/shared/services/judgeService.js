@@ -36,12 +36,7 @@ const checkJudge0Health = async () => {
 
   try {
     const res = await requestJudge0Json('GET', '/workers', { timeoutMs: 3000 });
-    const ok = Boolean(
-      res.ok &&
-      Array.isArray(res.data) &&
-      res.data.length > 0 &&
-      res.data.some((w) => Number(w?.available ?? ((w?.idle || 0) + (w?.working || 0))) > 0)
-    );
+    const ok = Boolean(res.ok && Array.isArray(res.data) && res.data.length > 0);
     judge0Cache = { checkedAt: now, available: ok };
     return ok;
   } catch {
@@ -60,7 +55,7 @@ const fromBase64 = (text) => {
   return Buffer.from(text.replace(/\s+/g, ''), 'base64').toString('utf8');
 };
 
-const mapJudge0Status = (result, isBase64 = true) => {
+const mapJudge0Status = (result) => {
   const judgeStatusId = result?.status?.id;
   if (typeof judgeStatusId !== 'number' || judgeStatusId < 3 || judgeStatusId >= 13) {
     throw new ApiError(503, `Judge0 execution failed with infrastructure status (${judgeStatusId ?? 'unknown'}). Please retry.`);
@@ -72,14 +67,13 @@ const mapJudge0Status = (result, isBase64 = true) => {
   else if (judgeStatusId === 6) status = SUBMISSION_STATUS.COMPILE_ERROR;
   else if (judgeStatusId >= 7 && judgeStatusId <= 12) status = SUBMISSION_STATUS.RUNTIME_ERROR;
 
-  const decode = (v) => (isBase64 ? fromBase64(v) : (v || ''));
-  const decodedStderr = decode(result?.stderr);
+  const decodedStderr = fromBase64(result?.stderr);
   const stderrRaw = decodedStderr || (status === SUBMISSION_STATUS.RUNTIME_ERROR && result?.status?.description ? result.status.description : '');
   return {
     status,
-    stdout: clipJudgeOutput(decode(result?.stdout)),
+    stdout: clipJudgeOutput(fromBase64(result?.stdout)),
     stderr: clipJudgeOutput(stderrRaw),
-    compile_output: clipJudgeOutput(decode(result?.compile_output)),
+    compile_output: clipJudgeOutput(fromBase64(result?.compile_output)),
     executionTimeMs: result?.time ? Math.round(parseFloat(result.time) * 1000) : null,
     memoryKb: result?.memory || null,
   };
