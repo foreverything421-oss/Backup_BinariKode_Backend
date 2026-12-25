@@ -181,6 +181,15 @@ export default function GlobalQuestionBankPage() {
               <span className="text-xs font-ibm-mono text-stone-400 inline-flex items-center gap-1">
                 <Lock size={12} /> Read-only
               </span>
+              {question.kind !== 'mcq' && (
+                <Link
+                  to={`/student/workspace/${question.masterQuestionId}`}
+                  onClick={(e) => e.stopPropagation()}
+                  className="btn-primary btn-sm text-xs inline-flex items-center gap-1.5"
+                >
+                  <Code2 size={13} /> Solve
+                </Link>
+              )}
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); openQuestionPreview(question); }}

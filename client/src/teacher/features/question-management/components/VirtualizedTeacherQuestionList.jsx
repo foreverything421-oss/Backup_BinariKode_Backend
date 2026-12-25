@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { BarChart2, Edit2, Trash2 } from 'lucide-react';
+import { BarChart2, Code2, Edit2, Trash2 } from 'lucide-react';
 
 const ROW_HEIGHT = 80;
 const OVERSCAN = 6;
@@ -228,8 +228,17 @@ const VirtualizedTeacherQuestionList = ({
                 )}
               </div>
 
-              <div className="w-24 text-right shrink-0">
+              <div className="w-28 text-right shrink-0">
                 <div className="flex items-center justify-end gap-1.5">
+                  {q.kind !== 'mcq' && (
+                    <Link
+                      to={`/student/workspace/${q._id}`}
+                      className="p-1.5 text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30 rounded-md transition-colors"
+                      title="Solve in IDE Workspace"
+                    >
+                      <Code2 size={16} />
+                    </Link>
+                  )}
                   <Link
                     to={`/teacher/questions/${q._id}/dashboard`}
                     className="p-1.5 text-stone-500 dark:text-stone-400 hover:text-amber-800 dark:hover:text-amber-400 hover:bg-[#edeae1] dark:hover:bg-[#1c1917] rounded-md transition-colors"

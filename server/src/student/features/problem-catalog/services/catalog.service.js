@@ -141,16 +141,18 @@ const getPublishedQuestionDetail = async (id, user, collegeSettings = {}) => {
   if (require('../../../../shared/services/questionResolver').sharedBankEnabled() || String(id).startsWith('mq_')) {
     return require('./sharedCatalog.service').detail(id, user, collegeSettings);
   }
+  const { runAsPlatform } = require('../../../../shared/context/tenantContext');
   const filter = mongoose.Types.ObjectId.isValid(id) ? { _id: id } : { slug: id };
-  const q = await Question.findOne(filter)
+  const findQ = () => Question.findOne(filter)
     .populate('createdBy', 'fullName role')
     .populate('departmentId', 'name code');
+  const q = user?.role === 'super_admin' ? await runAsPlatform(findQ) : await findQ();
   if (!q) throw new ApiError(404, 'Question not found.');
   if (user?.role === 'student' && !canStudentSeeQuestion(q, user, collegeSettings)) {
     throw new ApiError(404, 'Question not found.');
   }
   if (user?.role !== 'student' && q.status !== QUESTION_STATUS.PUBLISHED &&
-    !['admin', 'college_admin'].includes(user?.role) && String(q.createdBy?._id) !== String(user?._id)) {
+    !['admin', 'college_admin', 'super_admin', 'hod'].includes(user?.role) && String(q.createdBy?._id) !== String(user?._id)) {
     throw new ApiError(404, 'Question not found.');
   }
   const publicQuestion = q.toPublicDTO();

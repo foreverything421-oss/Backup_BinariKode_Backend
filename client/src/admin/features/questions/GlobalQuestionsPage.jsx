@@ -38,7 +38,12 @@ export default function GlobalQuestionsPage() {
     {items.map(question => <div className="card p-4 flex justify-between items-center" key={question.masterQuestionId}>
       <div><p className="font-semibold">{question.title}</p><p className="text-xs">{question.masterQuestionId} · v{question.version} · {question.status} · {question.publicationState} · {question.accessClass} · {question.provenance?.reviewStatus || 'provenance pending'}</p>
         <p className="text-xs text-stone-500">{[question.kind, question.difficulty, question.learning?.level, question.learning?.primaryTopicId, question.learning?.pool, question.sourceType].filter(Boolean).join(' · ')}</p></div>
-      <Link className="btn-secondary btn-sm" to={`/admin/global-questions/${question.masterQuestionId}/edit`}>Manage</Link>
+      <div className="flex gap-2 shrink-0">
+        {question.kind !== 'mcq' && (
+          <Link className="btn-primary btn-sm" to={`/student/workspace/${question.masterQuestionId}`}>Solve</Link>
+        )}
+        <Link className="btn-secondary btn-sm" to={`/admin/global-questions/${question.masterQuestionId}/edit`}>Manage</Link>
+      </div>
     </div>)}
     {!loading && items.length === 0 && <p>No questions found.</p>}
     <div ref={sentinel} className="py-3 text-center text-sm">{loading ? 'Loading…' : pagination && `Showing ${items.length} of ${pagination.total} questions`}</div>

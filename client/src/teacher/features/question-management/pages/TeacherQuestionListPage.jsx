@@ -227,7 +227,7 @@ const TenantQuestionListPage = () => {
               <div className="w-32 shrink-0 hidden md:block">
                 {scopeTab === 'me' ? 'Student Submissions' : 'Submissions'}
               </div>
-              <div className="w-24 text-right shrink-0">Actions</div>
+              <div className="w-28 text-right shrink-0">Actions</div>
             </div>
             <TeacherQuestionRowSkeleton count={10} />
           </div>

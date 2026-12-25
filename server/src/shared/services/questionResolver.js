@@ -119,11 +119,27 @@ async function resolveQuestion(reference, { user, collegeSettings = {}, purpose 
     }
   }
 
-  if (!collegeId) throw new ApiError(404, 'Question not found.');
+  const isSuperAdmin = user.role === 'super_admin';
+  if (!collegeId && !isSuperAdmin) throw new ApiError(404, 'Question not found.');
   const filter = isObjectId(id) ? { _id: id } : { slug: id };
-  const question = await Question.findOne(filter).lean();
-  if (!question || String(question.collegeId) !== String(collegeId)) throw new ApiError(404, 'Question not found.');
-  if (purpose === 'practice' && !canStudentSeeQuestion(question, user, collegeSettings)) throw new ApiError(404, 'Question not found.');
+  const question = isSuperAdmin
+    ? await runAsPlatform(() => Question.findOne(filter).lean())
+    : await Question.findOne(filter).lean();
+  if (!question || (!isSuperAdmin && String(question.collegeId) !== String(collegeId))) {
+    throw new ApiError(404, 'Question not found.');
+  }
+  if (purpose === 'practice') {
+    if (user.role === 'student') {
+      if (!canStudentSeeQuestion(question, user, collegeSettings)) throw new ApiError(404, 'Question not found.');
+    } else if (!['super_admin', 'college_admin', 'admin'].includes(user.role)) {
+      const isAuthor = String(question.createdBy) === String(user._id);
+      const isHodDept = user.role === 'hod' && user.departmentId && String(question.departmentId) === String(user.departmentId);
+      const isCollegePublished = question.status === 'published' && question.visibility?.scope !== 'private';
+      if (!isAuthor && !isHodDept && !isCollegePublished) {
+        throw new ApiError(404, 'Question not found.');
+      }
+    }
+  }
   return { source: question.origin === 'faculty' || Boolean(question.createdBy) ? 'faculty' : 'legacy',
     question, routeId: String(question._id), questionRef: {
       kind: question.origin === 'faculty' || question.createdBy ? 'faculty' : 'legacy',

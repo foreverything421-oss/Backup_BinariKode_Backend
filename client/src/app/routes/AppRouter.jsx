@@ -115,7 +115,7 @@ const AppRouter = () => {
           <Route
             path="/student/workspace/:id"
             element={
-              <ProtectedRoute allowedRoles={['student', 'teacher', 'admin']}>
+              <ProtectedRoute allowedRoles={['student', 'teacher', 'hod', 'college_admin', 'admin', 'super_admin']}>
                 <CodingWorkspacePage />
               </ProtectedRoute>
             }

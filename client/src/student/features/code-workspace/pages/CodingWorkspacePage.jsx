@@ -239,9 +239,15 @@ const CodingWorkspacePage = () => {
       <header className="h-14 bg-white dark:bg-[#141210] border-b border-[#e0dbce] dark:border-[#292524] px-4 flex items-center justify-between flex-shrink-0 z-20">
         <div className="flex items-center gap-3">
           <Link
-            to={`/student/questions/${question._id}`}
+            to={
+              user?.role === 'super_admin'
+                ? '/admin/questions'
+                : ['teacher', 'hod', 'college_admin', 'admin'].includes(user?.role)
+                  ? '/teacher/questions'
+                  : `/student/questions/${question._id}`
+            }
             className="p-1.5 rounded-lg text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-100 dark:hover:bg-[#1c1917] transition-colors"
-            title="Back to problem details"
+            title={user?.role === 'student' ? 'Back to problem details' : 'Back to questions'}
           >
             <ArrowLeft size={18} />
           </Link>

@@ -99,7 +99,7 @@ export default function PlatformQuestionsPage() {
       {result.questions.length === 0 && <p>No questions found.</p>}
       {result.questions.map(q => <div key={q._id} className="card p-4 flex items-center justify-between gap-3">
         <div><p className="font-semibold">{q.title}</p><p className="text-xs">{q.difficulty} · {q.status} · {colleges.find(c => c._id === q.collegeId)?.name || q.collegeId}</p></div>
-        <div className="flex gap-2"><Link className="btn-secondary btn-sm" to={`/admin/questions/${q._id}/edit`}>Edit</Link><button className="btn-secondary btn-sm" onClick={() => remove(q._id)}>Delete</button></div>
+        <div className="flex gap-2">{q.kind !== 'mcq' && <Link className="btn-primary btn-sm" to={`/student/workspace/${q._id}`}>Solve</Link>}<Link className="btn-secondary btn-sm" to={`/admin/questions/${q._id}/edit`}>Edit</Link><button className="btn-secondary btn-sm" onClick={() => remove(q._id)}>Delete</button></div>
       </div>)}
       <div className="flex justify-between"><button className="btn-secondary" disabled={page === 1} onClick={() => setPage(n => n - 1)}>Previous</button><span>Page {page} · {result.pagination.total} questions</span><button className="btn-secondary" disabled={page >= result.pagination.totalPages} onClick={() => setPage(n => n + 1)}>Next</button></div>
     </>}
