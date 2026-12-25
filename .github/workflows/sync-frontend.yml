@@ -29,8 +29,12 @@ jobs:
       - name: Sync allowlisted frontend paths and open PR
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FRONTEND_SYNC_TOKEN: ${{ secrets.FRONTEND_SYNC_TOKEN }}
           FRONTEND_REF: ${{ github.event.inputs.frontend_ref || github.event.client_payload.sha || 'main' }}
         run: |
+          if [ -n "$FRONTEND_SYNC_TOKEN" ]; then
+            export FRONTEND_REPO_URL="https://x-access-token:${FRONTEND_SYNC_TOKEN}@github.com/U-jjwal/Collage-Coding-Plateform-Frontend.git"
+          fi
           bash scripts/sync-frontend.sh "$FRONTEND_REF"
           if git diff --quiet && git diff --cached --quiet; then
             echo "No frontend changes to sync."
