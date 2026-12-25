@@ -54,7 +54,13 @@ const resetJudge0HealthCache = () => {
   judge0Cache = { checkedAt: 0, available: false };
 };
 
-const mapJudge0Status = (result) => {
+const toBase64 = (text) => Buffer.from(String(text ?? ''), 'utf8').toString('base64');
+const fromBase64 = (text) => {
+  if (typeof text !== 'string' || !text) return '';
+  return Buffer.from(text.replace(/\s+/g, ''), 'base64').toString('utf8');
+};
+
+const mapJudge0Status = (result, isBase64 = true) => {
   const judgeStatusId = result?.status?.id;
   if (typeof judgeStatusId !== 'number' || judgeStatusId < 3 || judgeStatusId >= 13) {
     throw new ApiError(503, `Judge0 execution failed with infrastructure status (${judgeStatusId ?? 'unknown'}). Please retry.`);
@@ -66,12 +72,14 @@ const mapJudge0Status = (result) => {
   else if (judgeStatusId === 6) status = SUBMISSION_STATUS.COMPILE_ERROR;
   else if (judgeStatusId >= 7 && judgeStatusId <= 12) status = SUBMISSION_STATUS.RUNTIME_ERROR;
 
-  const stderrRaw = result?.stderr || (status === SUBMISSION_STATUS.RUNTIME_ERROR && result?.status?.description ? result.status.description : '');
+  const decode = (v) => (isBase64 ? fromBase64(v) : (v || ''));
+  const decodedStderr = decode(result?.stderr);
+  const stderrRaw = decodedStderr || (status === SUBMISSION_STATUS.RUNTIME_ERROR && result?.status?.description ? result.status.description : '');
   return {
     status,
-    stdout: clipJudgeOutput(result?.stdout || ''),
+    stdout: clipJudgeOutput(decode(result?.stdout)),
     stderr: clipJudgeOutput(stderrRaw),
-    compile_output: clipJudgeOutput(result?.compile_output || ''),
+    compile_output: clipJudgeOutput(decode(result?.compile_output)),
     executionTimeMs: result?.time ? Math.round(parseFloat(result.time) * 1000) : null,
     memoryKb: result?.memory || null,
   };
@@ -107,9 +115,9 @@ const buildJudge0Submission = (sourceCode, language, stdin = '', timeLimitMs = 5
   const memoryLimit = Math.min(Math.max(1024, Number(memoryLimitKb) || 262144), 524288);
 
   return {
-    source_code: preparedSource,
+    source_code: toBase64(preparedSource),
     language_id: languageId,
-    stdin: safeStdin,
+    stdin: toBase64(safeStdin),
     cpu_time_limit: cpuTimeLimit,
     memory_limit: memoryLimit,
   };
@@ -132,7 +140,7 @@ const assertJudge0HttpOk = (res, context) => {
  */
 const executeViaJudge0 = async (sourceCode, language, stdin = '', timeLimitMs = 5000, memoryLimitKb = 262144) => {
   const payload = buildJudge0Submission(sourceCode, language, stdin, timeLimitMs, memoryLimitKb);
-  const submitRes = await requestJudge0Json('POST', '/submissions?base64_encoded=false&wait=false', {
+  const submitRes = await requestJudge0Json('POST', '/submissions?base64_encoded=true&wait=false', {
     body: payload,
     timeoutMs: 10000,
   });
@@ -148,7 +156,7 @@ const executeViaJudge0 = async (sourceCode, language, stdin = '', timeLimitMs = 
   let lastResult = null;
 
   while (Date.now() < deadline) {
-    const pollRes = await requestJudge0Json('GET', `/submissions/${encodeURIComponent(token)}?base64_encoded=false`, {
+    const pollRes = await requestJudge0Json('GET', `/submissions/${encodeURIComponent(token)}?base64_encoded=true`, {
       timeoutMs: 5000,
     });
     assertJudge0HttpOk(pollRes, 'poll');
@@ -191,7 +199,7 @@ const executeBatchViaJudge0 = async (sourceCode, language, inputs = [], timeLimi
 
   const results = [];
   for (const chunk of chunks) {
-    const submitRes = await requestJudge0Json('POST', '/submissions/batch?base64_encoded=false', {
+    const submitRes = await requestJudge0Json('POST', '/submissions/batch?base64_encoded=true', {
       body: { submissions: chunk },
       timeoutMs: 15000,
     });
@@ -210,7 +218,7 @@ const executeBatchViaJudge0 = async (sourceCode, language, inputs = [], timeLimi
     while (Date.now() < deadline) {
       const pollRes = await requestJudge0Json(
         'GET',
-        `/submissions/batch?tokens=${tokens.map(encodeURIComponent).join(',')}&base64_encoded=false`,
+        `/submissions/batch?tokens=${tokens.map(encodeURIComponent).join(',')}&base64_encoded=true`,
         { timeoutMs: 8000 }
       );
       assertJudge0HttpOk(pollRes, 'batch poll');

@@ -79,7 +79,7 @@ test('terminal async judge acceptance remains compatible', async () => {
       return { status: 201, body: { token: 'tok-ok' } };
     }
     if (req.method === 'GET' && req.url.startsWith('/submissions/tok-ok')) {
-      return { status: 200, body: { status: { id: 3 }, stdout: '1', time: '0.01', memory: 1024 } };
+      return { status: 200, body: { status: { id: 3 }, stdout: Buffer.from('1').toString('base64'), time: '0.01', memory: 1024 } };
     }
     return { status: 404 };
   };

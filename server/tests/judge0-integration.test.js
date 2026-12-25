@@ -224,7 +224,7 @@ test('async polling, batching (<=20), 4 languages, verdicts, error codes, redire
     const seenLangIds = [];
     let pollStep = 0;
     routeHandler = (req, body) => {
-      if (req.method === 'POST' && req.url === '/submissions?base64_encoded=false&wait=false') {
+      if (req.method === 'POST' && req.url === '/submissions?base64_encoded=true&wait=false') {
         assert.equal(body.enable_network, undefined);
         assert.equal(body.callback_url, undefined);
         assert.equal(body.compiler_options, undefined);
@@ -238,7 +238,7 @@ test('async polling, batching (<=20), 4 languages, verdicts, error codes, redire
         pollStep++;
         if (pollStep === 1) return { status: 200, body: { status: { id: 1 } } }; // In Queue
         if (pollStep === 2) return { status: 200, body: { status: { id: 2 } } }; // Processing
-        return { status: 200, body: { status: { id: 3 }, stdout: 'ok', time: '0.02', memory: 2048 } };
+        return { status: 200, body: { status: { id: 3 }, stdout: Buffer.from('ok').toString('base64'), time: '0.02', memory: 2048 } };
       }
       return { status: 404 };
     };
@@ -255,10 +255,10 @@ test('async polling, batching (<=20), 4 languages, verdicts, error codes, redire
     let capturedJava = [];
     routeHandler = (req, body) => {
       if (req.method === 'POST' && req.url.startsWith('/submissions')) {
-        capturedJava.push(body.source_code);
+        capturedJava.push(Buffer.from(body.source_code, 'base64').toString('utf8'));
         return { status: 201, body: { token: 'tj' } };
       }
-      return { status: 200, body: { status: { id: 3 }, stdout: 'ok' } };
+      return { status: 200, body: { status: { id: 3 }, stdout: Buffer.from('ok').toString('base64') } };
     };
     await runCodeDirect('public class Solution {\n  public static void main(String[] a) {}\n}', 'java', '');
     await runCodeDirect('public class Main {\n  public static void main(String[] a) {}\n}', 'java', '');
@@ -296,7 +296,7 @@ test('async polling, batching (<=20), 4 languages, verdicts, error codes, redire
       }
       if (req.method === 'GET' && req.url.startsWith('/submissions/batch')) {
         const tokens = new URL(req.url, url).searchParams.get('tokens').split(',');
-        return { status: 200, body: { submissions: tokens.map(() => ({ status: { id: 3 }, stdout: '42' })) } };
+        return { status: 200, body: { submissions: tokens.map(() => ({ status: { id: 3 }, stdout: Buffer.from('42').toString('base64') })) } };
       }
       return { status: 404 };
     };
