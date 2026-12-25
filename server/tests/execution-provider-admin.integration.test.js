@@ -177,14 +177,46 @@ test('Super Admin execution provider toggle: auth, health gate, audit log, queue
   assert.equal(lockedSwitch.status, 403);
   delete process.env.REQUIRE_JUDGE0;
 
-  // 8. Rollback to local_sandbox succeeds and executes on local_sandbox
+  // 8. Rollback / manual failover to local_sandbox logs isFallback=true & executes on local_sandbox
+  await fetch(`${apiBase}/api/v1/platform/execution-provider`, {
+    method: 'PUT',
+    headers: { ...origin, Cookie: `platformToken=${superAdminToken}` },
+    body: JSON.stringify({ provider: 'judge0', reason: 'Re-enable for failover test' }),
+  });
+  j0Healthy = false;
+  resetJudge0HealthCache();
+  const unhealthyStatus = await (await fetch(`${apiBase}/api/v1/platform/execution-provider`, {
+    headers: { Cookie: `platformToken=${superAdminToken}` },
+  })).json();
+  assert.equal(unhealthyStatus.data.activeHealthy, false);
+  assert.ok(unhealthyStatus.data.activeAlert.includes('unhealthy'));
+  assert.ok(unhealthyStatus.data.judge0.lastError);
+
   const rb = await fetch(`${apiBase}/api/v1/platform/execution-provider`, {
     method: 'PUT',
     headers: { ...origin, Cookie: `platformToken=${superAdminToken}` },
-    body: JSON.stringify({ provider: 'local_sandbox', reason: 'Rollback test' }),
+    body: JSON.stringify({ provider: 'local_sandbox', reason: 'Manual failover' }),
   });
   assert.equal(rb.status, 200);
-  assert.equal((await rb.json()).data.activeProvider, 'local_sandbox');
+  const rbJson = await rb.json();
+  assert.equal(rbJson.data.activeProvider, 'local_sandbox');
+  assert.equal(rbJson.data.fallbackActive, true);
+  const fbLog = await runAsPlatform(() => AuditLog.findOne({ action: 'EXECUTION_PROVIDER_UPDATED' }).sort({ createdAt: -1 }).lean());
+  assert.equal(fbLog.meta.isFallback, true);
   const localExec = await runCode('print(9+1)', 'python', '');
   assert.equal(localExec.stdout.trim(), '10');
+
+  // 9. Restore Judge0 once healthy -> clears alert & resumes Judge0 execution
+  j0Healthy = true;
+  resetJudge0HealthCache();
+  const restore = await fetch(`${apiBase}/api/v1/platform/execution-provider`, {
+    method: 'PUT',
+    headers: { ...origin, Cookie: `platformToken=${superAdminToken}` },
+    body: JSON.stringify({ provider: 'judge0', reason: 'Restore Judge0' }),
+  });
+  assert.equal(restore.status, 200);
+  const restoreJson = await restore.json();
+  assert.equal(restoreJson.data.activeProvider, 'judge0');
+  assert.equal(restoreJson.data.activeAlert, null);
+  assert.equal(restoreJson.data.judge0.lastError, null);
 });

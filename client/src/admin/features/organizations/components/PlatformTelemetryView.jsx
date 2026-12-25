@@ -695,9 +695,24 @@ export const PlatformTelemetryView = ({ overview, onRefreshOverview }) => {
               </span>
               <span className="text-[10px] font-ibm-mono text-stone-400">
                 Active: <strong className="text-amber-600">{activeProvider === 'judge0' ? 'Judge0' : 'Local Sandbox'}</strong>
+                {executionProviders.fallbackActive ? ' (Fallback)' : ''}
                 {executionProviders.requireJudge0Locked ? ' • Locked' : ''}
               </span>
             </div>
+
+            {executionProviders.activeAlert && (
+              <div className="flex items-start gap-2 p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-[11px] text-rose-700 dark:text-rose-300">
+                <AlertTriangle size={14} className="shrink-0 mt-0.5" />
+                <div className="space-y-0.5">
+                  <p className="font-semibold">{executionProviders.activeAlert}</p>
+                  {executionProviders.judge0?.lastError?.message && (
+                    <p className="text-[10px] font-ibm-mono opacity-80">
+                      Last Judge0 error ({executionProviders.judge0.lastError.statusCode}): {executionProviders.judge0.lastError.message}
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
 
             <input
               type="text"

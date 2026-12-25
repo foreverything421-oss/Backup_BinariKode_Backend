@@ -9,10 +9,23 @@ const ApiError = require('../utils/ApiError');
 const { requestJudge0Json, closeJudge0Agent } = require('./judgeClient');
 
 let judge0Cache = { checkedAt: 0, available: false };
+let lastJudge0InfraError = null;
 const JUDGE0_CACHE_TTL_MS = 30000;
 const JUDGE0_BATCH_MAX = 20;
 const JUDGE0_MAX_BODY_BYTES = 1800 * 1024; // < 2 MiB Nginx limit
 const TERMINAL_JUDGE0_MIN_STATUS = 3;
+
+const recordJudge0InfraError = (message, statusCode = 503) => {
+  lastJudge0InfraError = {
+    message: String(message || 'Judge0 infrastructure error').slice(0, 200),
+    statusCode: Number(statusCode) || 503,
+    at: new Date().toISOString(),
+  };
+};
+
+const clearJudge0InfraError = () => {
+  lastJudge0InfraError = null;
+};
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -89,9 +102,12 @@ const checkJudge0Health = async () => {
   try {
     const res = await requestJudge0Json('GET', '/workers', { timeoutMs: 3000 });
     const ok = Boolean(res.ok && Array.isArray(res.data) && res.data.length > 0);
+    if (ok) clearJudge0InfraError();
+    else recordJudge0InfraError(`Judge0 /workers returned HTTP ${res.status} with no active queues.`, res.status || 503);
     judge0Cache = { checkedAt: now, available: ok };
     return ok;
-  } catch {
+  } catch (err) {
+    recordJudge0InfraError(err?.message || 'Judge0 unreachable', err?.statusCode || 503);
     judge0Cache = { checkedAt: now, available: false };
     return false;
   }
@@ -176,8 +192,10 @@ const assertJudge0HttpOk = (res, context) => {
     throw new ApiError(400, msg);
   }
   if (res.status === 429) {
+    recordJudge0InfraError(`Judge0 rate-limited (HTTP 429) during ${context}`, 429);
     throw new ApiError(503, 'Code execution service is temporarily rate-limited. Please retry shortly.');
   }
+  recordJudge0InfraError(`Judge0 ${context} failed with HTTP ${res.status}`, res.status || 503);
   throw new ApiError(503, `Judge0 ${context} failed with HTTP ${res.status}.`);
 };
 
@@ -736,15 +754,26 @@ const getExecutionProviderStatus = async () => {
   }
   const judge0Healthy = judge0Configured ? await checkJudge0Health().catch(() => false) : false;
   const localMode = localSandboxMode();
+  const localAvailable = localMode === 'bwrap';
+  const activeHealthy = activeProvider === 'judge0' ? judge0Healthy : localAvailable;
+  const activeAlert = !activeHealthy
+    ? activeProvider === 'judge0'
+      ? 'Active provider Azure Judge0 is unhealthy. Manual failover to Local Sandbox is recommended.'
+      : 'Active provider Local Sandbox is unavailable on this host.'
+    : null;
 
   return {
     activeProvider,
+    activeHealthy,
+    activeAlert,
+    fallbackActive: activeProvider === 'local_sandbox' && judge0Configured,
     requireJudge0Locked: process.env.REQUIRE_JUDGE0 === 'true',
     envDefaultProvider: isJudge0Enabled() ? 'judge0' : 'local_sandbox',
     judge0: {
       configured: judge0Configured,
       healthy: judge0Healthy,
       hasMtls,
+      lastError: lastJudge0InfraError,
       languages: [
         { id: 'java', label: 'Java', compilerId: 62, note: 'Main.java (Solution shim active)' },
         { id: 'cpp', label: 'C++', compilerId: 54 },
@@ -753,7 +782,7 @@ const getExecutionProviderStatus = async () => {
       ],
     },
     localSandbox: {
-      available: localMode === 'bwrap',
+      available: localAvailable,
       mode: localMode,
       cgroupsV2: cgroupsV2Mode(),
       languages: [
@@ -825,6 +854,7 @@ const setExecutionProvider = async (provider, actor = null, reason = '') => {
           adminId: String(actor._id),
           previousProvider,
           newProvider: provider,
+          isFallback: previousProvider === 'judge0' && provider === 'local_sandbox',
           reason: cleanReason,
           timestamp: new Date().toISOString(),
         },
