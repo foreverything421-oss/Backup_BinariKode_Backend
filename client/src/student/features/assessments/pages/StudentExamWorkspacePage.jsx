@@ -1049,9 +1049,9 @@ const StudentExamWorkspacePage = ({ adapter = null } = {}) => {
                 onChange={(e) => handleLanguageSwitch(e.target.value)}
                 className="bg-white dark:bg-[#141210] border border-[#e0dbce] dark:border-[#292524] text-stone-800 dark:text-stone-200 text-xs rounded px-2 py-1 outline-none cursor-pointer font-ibm-mono"
               >
-                <option value="java">Java (OpenJDK 21)</option>
-                <option value="python">Python 3.12</option>
-                <option value="cpp">C++ (GCC 14)</option>
+                <option value="java">Java</option>
+                <option value="python">Python</option>
+                <option value="cpp">C++</option>
               </select>
 
               {confirmResetQId === qId ? (

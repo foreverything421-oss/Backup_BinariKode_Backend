@@ -3,9 +3,9 @@
  */
 
 export const SUPPORTED_LANGUAGES = [
-  { id: 'java', label: 'Java (OpenJDK 21)', monacoId: 'java' },
-  { id: 'python', label: 'Python 3.12', monacoId: 'python' },
-  { id: 'cpp', label: 'C++ (GCC 14)', monacoId: 'cpp' },
+  { id: 'java', label: 'Java', monacoId: 'java' },
+  { id: 'python', label: 'Python', monacoId: 'python' },
+  { id: 'cpp', label: 'C++', monacoId: 'cpp' },
 ];
 
 export const DEFAULT_STARTER_CODE = {

@@ -279,9 +279,9 @@ const CodingWorkspacePage = () => {
             onChange={(e) => handleLanguageChange(e.target.value)}
             className="bg-[#f6f4ee] dark:bg-[#1c1917] border border-[#e0dbce] dark:border-[#292524] text-stone-800 dark:text-stone-200 text-xs rounded-lg px-2.5 py-1.5 outline-none cursor-pointer focus:border-amber-600 font-ibm-sans"
           >
-            <option value="java">Java (OpenJDK 21)</option>
-            <option value="python">Python 3.12</option>
-            <option value="cpp">C++ (GCC 14)</option>
+            <option value="java">Java</option>
+            <option value="python">Python</option>
+            <option value="cpp">C++</option>
           </select>
 
           {/* Reset button */}
